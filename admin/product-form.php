@@ -101,6 +101,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $colorId = (int) ($_POST['color_id'] ?? 0) ?: null;
     $status = ($_POST['status'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
     $price = (float) ($_POST['price'] ?? 0);
+    $gstPercent = round((float) ($_POST['gst_percent'] ?? 0), 2);
+    $hsnCode = preg_replace('/\s+/', '', (string) ($_POST['hsn_code'] ?? ''));
     $bv = (float) ($_POST['bv'] ?? 0);
     // Product Only hides package link — preserve existing package_id on edit
     if ($productOnly) {
@@ -149,6 +151,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Product title me kam se kam 2 shabd hone chahiye.';
     }
     if ($price < 0) $errors[] = 'Price cannot be negative.';
+    if (!in_array($gstPercent, array_map('floatval', gst_rates()), true)) $errors[] = 'Select a valid GST rate.';
+    if ($hsnCode !== '' && !preg_match('/^\d{4,8}$/', $hsnCode)) $errors[] = 'HSN code must be 4 to 8 digits.';
     if ($bv < 0) $errors[] = 'PV cannot be negative.';
     if ($skuMode === 'manual' && $sku === '') {
         $errors[] = 'Manual SKU mode me SKU required hai.';
@@ -194,13 +198,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare('
                     UPDATE products SET
                         name=?, slug=?, sku=?, sku_mode=?, category_id=?, subcategory_id=?, size_id=?, color_id=?,
-                        price=?, bv=?, package_id=?, mrp=?, discount_percent=?, offer_flash_text=?, offer_countdown=?, offer_bank_text=?,
+                        price=?, gst_percent=?, hsn_code=?, bv=?, package_id=?, mrp=?, discount_percent=?, offer_flash_text=?, offer_countdown=?, offer_bank_text=?,
                         stock_qty=?, description=?, thumbnail=?,
                         meta_title=?, meta_description=?, weight=?, length=?, width=?, height=?, status=?
                     WHERE id=?
                 ')->execute([
                     $name, $slug, $sku ?: null, $skuMode, $categoryId, $subcategoryId, $sizeId, $colorId,
-                    $price, $bv, $packageId, $mrp, $discount, $offerFlash ?: null, $offerCountdown ?: null, $offerBank ?: null,
+                    $price, $gstPercent, $hsnCode !== '' ? $hsnCode : null, $bv, $packageId, $mrp, $discount, $offerFlash ?: null, $offerCountdown ?: null, $offerBank ?: null,
                     $stockQty, $description ?: null, $thumbPath,
                     $metaTitle ?: null, $metaDescription ?: null, $weight, $length, $width, $height, $status, $id
                 ]);
@@ -211,13 +215,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare('
                     INSERT INTO products (
                         name, slug, sku, sku_mode, category_id, subcategory_id, size_id, color_id,
-                        price, bv, package_id, mrp, discount_percent, offer_flash_text, offer_countdown, offer_bank_text,
+                        price, gst_percent, hsn_code, bv, package_id, mrp, discount_percent, offer_flash_text, offer_countdown, offer_bank_text,
                         stock_qty, description, thumbnail,
                         meta_title, meta_description, weight, length, width, height, status
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ')->execute([
                     $name, $slug, $sku ?: null, $skuMode, $categoryId, $subcategoryId, $sizeId, $colorId,
-                    $price, $bv, $packageId, $mrp, $discount, $offerFlash ?: null, $offerCountdown ?: null, $offerBank ?: null,
+                    $price, $gstPercent, $hsnCode !== '' ? $hsnCode : null, $bv, $packageId, $mrp, $discount, $offerFlash ?: null, $offerCountdown ?: null, $offerBank ?: null,
                     $stockQty, $description ?: null, $thumbPath,
                     $metaTitle ?: null, $metaDescription ?: null, $weight, $length, $width, $height, $status
                 ]);
@@ -278,6 +282,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'size_id' => $sizeId,
         'color_id' => $colorId,
         'price' => $price,
+        'gst_percent' => $gstPercent,
+        'hsn_code' => $hsnCode,
         'bv' => $bv,
         'mrp' => $mrp,
         'discount_percent' => $discount,
@@ -564,8 +570,44 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="number" step="0.01" min="0" name="mrp" id="pfMrp" value="<?= e((string)$v('mrp', '0')) ?>">
                         </div>
                         <div class="form-group">
-                            <label>Selling Price *</label>
+                            <label>Selling Price * <span class="pf-auto-tag">Incl. GST</span></label>
                             <input type="number" step="0.01" min="0" name="price" id="pfPrice" value="<?= e((string)$v('price', '0')) ?>" required>
+                            <p class="pf-help">Final price member pays — GST is already included in this amount.</p>
+                        </div>
+                        <?php $curGst = (float) $v('gst_percent', 0); ?>
+                        <div class="form-group">
+                            <label>GST Rate</label>
+                            <select name="gst_percent" id="pfGst">
+                                <?php foreach (gst_rates() as $rate): ?>
+                                <option value="<?= $rate ?>" <?= abs($curGst - $rate) < 0.001 ? 'selected' : '' ?>><?= $rate === 0 ? 'No GST (0%)' : 'GST ' . $rate . '%' ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>HSN Code</label>
+                            <input type="text" name="hsn_code" id="pfHsn" maxlength="8" inputmode="numeric" pattern="\d{4,8}" title="4 to 8 digits" value="<?= e((string)$v('hsn_code', '')) ?>" placeholder="e.g. 3004">
+                            <p class="pf-help">4–8 digit HSN code printed on the invoice.</p>
+                        </div>
+                        <div class="pf-gst-box" style="grid-column:1/-1">
+                            <div class="pf-gst-card">
+                                <span>Taxable value</span>
+                                <strong id="pfGstBase">—</strong>
+                            </div>
+                            <span class="pf-gst-op" aria-hidden="true">+</span>
+                            <div class="pf-gst-card">
+                                <span>CGST <b data-gst-half>0%</b></span>
+                                <strong id="pfGstCgst">—</strong>
+                            </div>
+                            <span class="pf-gst-op" aria-hidden="true">+</span>
+                            <div class="pf-gst-card">
+                                <span>SGST <b data-gst-half>0%</b></span>
+                                <strong id="pfGstSgst">—</strong>
+                            </div>
+                            <span class="pf-gst-op" aria-hidden="true">=</span>
+                            <div class="pf-gst-card is-total">
+                                <span>Selling price (incl. GST)</span>
+                                <strong id="pfGstTotal">—</strong>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>PV (Point Value)</label>
@@ -656,5 +698,27 @@ require_once __DIR__ . '/../includes/header.php';
 window.PF_SUBCATEGORIES = <?= json_encode(array_map(static function ($s) {
     return ['id' => (int)$s['id'], 'category_id' => (int)$s['category_id'], 'name' => $s['name']];
 }, $subcategories), JSON_UNESCAPED_UNICODE) ?>;
+(function () {
+    var price = document.getElementById('pfPrice');
+    var gst = document.getElementById('pfGst');
+    if (!price || !gst) return;
+    var sym = <?= json_encode(currency_symbol(), JSON_UNESCAPED_UNICODE) ?>;
+    var fmt = function (n) { return sym + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var sync = function () {
+        var p = Math.max(0, parseFloat(price.value) || 0);
+        var r = parseFloat(gst.value) || 0;
+        var base = r > 0 ? Math.round(p * 100 / (100 + r) * 100) / 100 : p;
+        var tax = Math.round((p - base) * 100) / 100;
+        var cgst = Math.round(tax / 2 * 100) / 100;
+        document.getElementById('pfGstBase').textContent = fmt(base);
+        document.getElementById('pfGstCgst').textContent = fmt(cgst);
+        document.getElementById('pfGstSgst').textContent = fmt(Math.round((tax - cgst) * 100) / 100);
+        document.querySelectorAll('[data-gst-half]').forEach(function (b) { b.textContent = (r / 2) + '%'; });
+        document.getElementById('pfGstTotal').textContent = fmt(p);
+    };
+    price.addEventListener('input', sync);
+    gst.addEventListener('change', sync);
+    sync();
+})();
 </script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

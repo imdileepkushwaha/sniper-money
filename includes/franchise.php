@@ -844,8 +844,10 @@ function franchise_pw_find_for_reset(PDO $pdo, string $login, string $verify): ?
     $cleanPan = strtoupper(trim((string) ($fr['pan_no'] ?? '')));
     $cleanGst = strtoupper(trim((string) ($fr['gst_no'] ?? '')));
 
+    $verifyDigits = preg_replace('/[^0-9]/', '', $verify);
     $matched = false;
-    if ($cleanPhone !== '' && str_ends_with($cleanPhone, preg_replace('/[^0-9]/', '', $verify))) {
+    if (strlen($cleanPhone) >= 10 && strlen($verifyDigits) >= 10
+        && substr($cleanPhone, -10) === substr($verifyDigits, -10)) {
         $matched = true;
     } elseif ($cleanEmail !== '' && strtolower($verify) === $cleanEmail) {
         $matched = true;

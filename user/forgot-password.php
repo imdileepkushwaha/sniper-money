@@ -17,17 +17,22 @@ $devLink = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $login = trim($_POST['login'] ?? '');
 
+    $wait = $login === '' ? 0 : pw_reset_throttle_wait($pdo, 'pwreset', $login);
     if ($login === '') {
         $error = 'Enter your username, email, or Member ID.';
+    } elseif ($wait > 0) {
+        $error = 'Too many reset requests. Please try again after ' . $wait . ' minute(s).';
     } else {
         $member = pw_reset_find_member($pdo, $login);
 
         if ($member) {
             $token = pw_reset_create_token($pdo, (int) $member['id']);
             $url = pw_reset_url($token);
-            $mailed = pw_reset_send_mail($member, $url);
+            if ($url !== '') {
+                pw_reset_send_mail($member, $url);
+            }
 
-            if (!$mailed || pw_reset_is_local()) {
+            if ($url !== '' && pw_reset_is_local()) {
                 $_SESSION['pw_reset_dev_link'] = $url;
             }
 

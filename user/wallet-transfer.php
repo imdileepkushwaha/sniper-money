@@ -32,7 +32,9 @@ $to = (string) ($_POST['to_wallet'] ?? (in_array($toGet, $allowedTo, true) ? $to
 $amount = (float) ($_POST['amount'] ?? ($amountGet > 0 ? $amountGet : 0));
 $note = trim((string) ($_POST['note'] ?? ($next === 'shop' ? 'Transfer for product purchase' : '')));
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify()) {
+    $errors[] = 'Your session expired. Please reload the page and try again.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $res = wallet_transfer($pdo, $uid, $from, $to, $amount, $note !== '' ? $note : null);
     if ($res['ok']) {
         if ($next === 'shop' && $to === 'shopping') {
@@ -118,6 +120,7 @@ $flash = get_flash();
                 <div class="up-alert up-alert-err"><?= e($err) ?></div>
             <?php endforeach; ?>
             <form method="post" class="wal-form">
+                <?= csrf_field() ?>
                 <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
                 <div class="up-form-grid">
                     <div class="up-field">

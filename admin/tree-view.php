@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/procedures.php';
 require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/activation.php';
 require_admin();
 feature_guard_admin_page('tree-view');
 $pageTitle = 'Tree View';
@@ -127,19 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
         $newId = (int) $pdo->lastInsertId();
         tv_updateUplineCounts($pdo, $placementId, $position);
 
-        if ($sponsorId && $packageId && feature_enabled('feature_referral_income')) {
+        if ($sponsorId && $packageId) {
             $pkg = $pdo->prepare('SELECT amount FROM packages WHERE id = ?');
             $pkg->execute([$packageId]);
-            $amount = (float) ($pkg->fetch()['amount'] ?? 0);
-            $pct = (float) setting('referral_commission_percent', '5');
-            $comm = round($amount * $pct / 100, 2);
-            if ($comm > 0) {
-                $desc = "Referral bonus from $memberCode";
-                $pdo->prepare('INSERT INTO commissions (member_id, from_member_id, type, amount, description, status) VALUES (?,?,?,?,?,?)')
-                    ->execute([$sponsorId, $newId, 'referral', $comm, $desc, 'paid']);
-                $cid = (int) $pdo->lastInsertId();
-                wallet_credit($pdo, $sponsorId, 'income', $comm, 'commission', $cid ?: null, $desc);
-            }
+            activation_pay_referral($pdo, (int) $sponsorId, $newId, $memberCode, (float) ($pkg->fetch()['amount'] ?? 0));
         }
 
         log_activity('member_add', "Tree add $memberCode under parent #$placementId ($position)");

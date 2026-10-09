@@ -4,6 +4,7 @@
  */
 require_once dirname(__DIR__) . '/config/database.php';
 require_once dirname(__DIR__) . '/includes/franchise.php';
+require_once dirname(__DIR__) . '/includes/password-reset.php';
 
 if (!empty($_SESSION['franchise_id'])) {
     header('Location: index.php');
@@ -15,21 +16,35 @@ $logoUrl = company_logo_url();
 $favUrl = company_favicon_url();
 
 $error = '';
+$done = false;
+$devLink = '';
 $loginVal = trim($_POST['login'] ?? '');
 $verifyVal = trim($_POST['verify'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $wait = $loginVal === '' ? 0 : pw_reset_throttle_wait($pdo, 'fr_pwreset', $loginVal);
     if ($loginVal === '' || $verifyVal === '') {
         $error = 'Please enter both your Franchise Code/Username and your registered verification detail.';
+    } elseif ($wait > 0) {
+        $error = 'Too many reset requests. Please try again after ' . $wait . ' minute(s).';
     } else {
         $fr = franchise_pw_find_for_reset($pdo, $loginVal, $verifyVal);
         if ($fr) {
             $token = franchise_pw_create_token($pdo, (int) $fr['id']);
-            header('Location: reset-password.php?token=' . rawurlencode($token));
-            exit;
-        } else {
-            $error = 'No matching active franchise found. Please verify your Franchise Code and registered Mobile / Email / PAN / GST.';
+            $url = pw_reset_url($token, '/franchise/reset-password.php');
+            if ($url !== '') {
+                pw_reset_send_mail([
+                    'email' => $fr['email'] ?? '',
+                    'full_name' => $fr['name'] ?? 'Franchise',
+                    'username' => $fr['username'] ?? '',
+                    'member_id' => $fr['franchisee_code'] ?? '',
+                ], $url, 'Franchise Code');
+                if (pw_reset_is_local()) {
+                    $devLink = $url;
+                }
+            }
         }
+        $done = true;
     }
 }
 ?>
@@ -258,6 +273,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
+        <?php if ($done): ?>
+            <div class="alert-error" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">
+                <span>If the details match an active franchise, a reset link has been sent to its registered email. The link expires in 1 hour. No email on file? Please contact the admin.</span>
+            </div>
+            <?php if ($devLink !== ''): ?>
+                <p style="font-size:0.85rem;word-break:break-all;margin:0 0 1rem">
+                    <strong>Local only:</strong> <a href="<?= e($devLink) ?>"><?= e($devLink) ?></a>
+                </p>
+            <?php endif; ?>
+        <?php else: ?>
         <form method="post" action="forgot-password.php">
             <div class="form-group">
                 <label for="frLogin">Franchise Code or Username</label>
@@ -283,6 +308,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
         </form>
+        <?php endif; ?>
 
         <div class="card-foot">
             <p>Remembered your password? <a href="login.php">Back to Login →</a></p>

@@ -15,6 +15,67 @@ function activation_packages(PDO $pdo): array
     }
 }
 
+/** Must run outside a transaction: CREATE TABLE commits implicitly in MySQL. */
+function income_lapse_ensure_table(PDO $pdo): void
+{
+    static $done = false;
+    if ($done || $pdo->inTransaction()) {
+        return;
+    }
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS lapsed_income (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                member_id INT NOT NULL,
+                from_member_id INT NULL,
+                type VARCHAR(20) NOT NULL,
+                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                reason VARCHAR(30) NOT NULL,
+                description VARCHAR(255) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_li_member (member_id),
+                KEY idx_li_created (created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+    $done = true;
+}
+
+/** Null when the sponsor may earn; otherwise the lapse reason (blocked / inactive / not_activated / not_found). */
+function income_sponsor_block_reason(PDO $pdo, int $sponsorId): ?string
+{
+    $stmt = $pdo->prepare('SELECT status, package_id FROM members WHERE id = ? LIMIT 1');
+    $stmt->execute([$sponsorId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return 'not_found';
+    }
+    $status = (string) ($row['status'] ?? '');
+    if ($status === 'blocked') {
+        return 'blocked';
+    }
+    if ($status !== 'active') {
+        return 'inactive';
+    }
+    if (empty($row['package_id'])) {
+        return 'not_activated';
+    }
+    return null;
+}
+
+function income_lapse_reason_label(string $reason): string
+{
+    return match ($reason) {
+        'blocked' => 'Sponsor ID blocked',
+        'inactive' => 'Sponsor ID inactive',
+        'not_activated' => 'Sponsor ID not activated',
+        'not_found' => 'Sponsor not found',
+        default => ucwords(str_replace('_', ' ', $reason)),
+    };
+}
+
 function activation_pay_referral(PDO $pdo, int $sponsorId, int $fromMemberId, string $memberCode, float $packageAmount): void
 {
     if (!feature_enabled('feature_referral_income')) {
@@ -26,6 +87,17 @@ function activation_pay_referral(PDO $pdo, int $sponsorId, int $fromMemberId, st
     $pct = (float) setting('referral_commission_percent', '5');
     $comm = round($packageAmount * $pct / 100, 2);
     if ($comm <= 0) {
+        return;
+    }
+    $reason = income_sponsor_block_reason($pdo, $sponsorId);
+    if ($reason !== null) {
+        income_lapse_ensure_table($pdo);
+        try {
+            $pdo->prepare('INSERT INTO lapsed_income (member_id, from_member_id, type, amount, reason, description) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$sponsorId, $fromMemberId, 'referral', $comm, $reason, "Referral lapsed from $memberCode (" . income_lapse_reason_label($reason) . ')']);
+        } catch (Throwable $e) {
+            // lapsed_income missing: income is still not paid
+        }
         return;
     }
     $desc = "Referral bonus from $memberCode";
@@ -65,25 +137,9 @@ function activation_apply(PDO $pdo, array $user, int $packageId): array
 
     $uid = (int) $user['id'];
     closing_ensure_tables($pdo);
+    income_lapse_ensure_table($pdo);
 
-    // Prefer stored procedure only when referral income is enabled (SP always pays referral).
-    $sp = ['message' => 'Procedure unavailable', 'ok' => false];
-    if (feature_enabled('feature_referral_income')) {
-        $sp = sp_call_activate_member($pdo, $uid, $packageId);
-    }
-    if ($sp['message'] !== 'Procedure unavailable') {
-        if ($sp['ok']) {
-            try {
-                closing_on_activation($pdo, $user, $pkg);
-            } catch (Throwable $e) {
-                // Activation already committed; BV/level can be rebuilt from admin closing page
-            }
-            return ['ok' => true, 'error' => null, 'package' => $pkg];
-        }
-        return ['ok' => false, 'error' => $sp['message'] ?: 'Activation failed.'];
-    }
-
-    // PHP fallback
+    // The sp_activate_member procedure pays referral without checking the sponsor, so it is not used here.
     $amount = (float) $pkg['amount'];
     $memberCode = (string) ($user['member_id'] ?? '');
 
@@ -488,6 +544,7 @@ function activation_apply_upgrade(PDO $pdo, array $user, int $newPackageId, ?int
     $uid = (int) $user['id'];
     $memberCode = (string) ($user['member_id'] ?? '');
     closing_ensure_tables($pdo);
+    income_lapse_ensure_table($pdo);
 
     try {
         $pdo->beginTransaction();

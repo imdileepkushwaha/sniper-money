@@ -104,13 +104,17 @@ function pw_reset_mark_used(PDO $pdo, int $resetId): void
     $pdo->prepare('UPDATE password_resets SET used_at = NOW() WHERE id = ?')->execute([$resetId]);
 }
 
-function pw_reset_url(string $token): string
+/** Returns '' when no trusted site URL is configured (link must not be sent). */
+function pw_reset_url(string $token, string $path = '/user/reset-password.php'): string
 {
-    $base = rtrim(APP_URL, '/');
-    return $base . '/user/reset-password.php?token=' . rawurlencode($token);
+    $base = app_trusted_url();
+    if ($base === '') {
+        return '';
+    }
+    return $base . $path . '?token=' . rawurlencode($token);
 }
 
-function pw_reset_send_mail(array $member, string $resetUrl): bool
+function pw_reset_send_mail(array $member, string $resetUrl, string $idLabel = 'Member ID'): bool
 {
     $to = trim((string) ($member['email'] ?? ''));
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
@@ -125,7 +129,7 @@ function pw_reset_send_mail(array $member, string $resetUrl): bool
     $body = "Hello {$name},\n\n"
         . "We received a request to reset your password for {$company}.\n\n"
         . "Username: " . ($member['username'] ?? '') . "\n"
-        . "Member ID: " . ($member['member_id'] ?? '') . "\n\n"
+        . $idLabel . ": " . ($member['member_id'] ?? '') . "\n\n"
         . "Reset your password using this link (valid for 1 hour):\n"
         . "{$resetUrl}\n\n"
         . "If you did not request this, you can ignore this email.\n\n"
@@ -146,9 +150,18 @@ function pw_reset_send_mail(array $member, string $resetUrl): bool
     }
 }
 
+/** Only a browser on this same machine may see the link on screen. */
 function pw_reset_is_local(): bool
 {
-    $host = parse_url(APP_URL, PHP_URL_HOST) ?: '';
-    return in_array(strtolower($host), ['localhost', '127.0.0.1', '::1'], true)
-        || str_ends_with(strtolower($host), '.local');
+    return request_from_loopback();
+}
+
+/** Throttle reset requests per IP and per account (generic response is kept). */
+function pw_reset_throttle_wait(PDO $pdo, string $scope, string $login): int
+{
+    $wait = login_throttle_wait_minutes($pdo, $scope, $login);
+    if ($wait === 0) {
+        login_throttle_fail($pdo, $scope, $login);
+    }
+    return $wait;
 }

@@ -201,7 +201,46 @@ function products_ensure_columns(PDO $pdo): void
     } catch (Throwable $e) {
         // ignore
     }
+    try {
+        $gstCol = $pdo->query("SHOW COLUMNS FROM products LIKE 'gst_percent'")->fetch();
+        if (!$gstCol) {
+            $pdo->exec('ALTER TABLE products ADD COLUMN gst_percent DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER price');
+        }
+        $hsnCol = $pdo->query("SHOW COLUMNS FROM products LIKE 'hsn_code'")->fetch();
+        if (!$hsnCol) {
+            $pdo->exec('ALTER TABLE products ADD COLUMN hsn_code VARCHAR(8) NULL DEFAULT NULL AFTER gst_percent');
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
     $done = true;
+}
+
+/** GST slabs offered on the product form. */
+function gst_rates(): array
+{
+    return [0, 5, 12, 18, 28];
+}
+
+/**
+ * Split a GST-inclusive amount into taxable value + GST.
+ * e.g. 299 @ 18% → taxable 253.39, gst 45.61.
+ * @return array{taxable: float, gst: float}
+ */
+function gst_split_inclusive(float $amount, float $rate): array
+{
+    $amount = round($amount, 2);
+    if ($rate <= 0 || $amount <= 0) {
+        return ['taxable' => $amount, 'gst' => 0.0];
+    }
+    $taxable = round($amount * 100 / (100 + $rate), 2);
+    return ['taxable' => $taxable, 'gst' => round($amount - $taxable, 2)];
+}
+
+/** "18" / "2.5" style label without trailing zeros. */
+function gst_rate_label(float $rate): string
+{
+    return rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.');
 }
 
 /**

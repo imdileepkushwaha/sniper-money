@@ -49,8 +49,15 @@ $planNavPending = (bool) $actPendingNav;
 $isDash = ($currentPage === 'index');
 $isActivate = ($currentPage === 'activate');
 $isTpin = ($currentPage === 'tpin');
-$isSupport = ($currentPage === 'support');
+$isSupport = in_array($currentPage, ['support', 'support-ticket'], true);
+require_once __DIR__ . '/../../includes/support.php';
+$supportUnread = support_member_unread_count($pdo, (int) $user['id']);
+$featP2p = feature_module_allowed('p2p');
+$featTxnPwd = feature_module_allowed('txn_password');
 $profilePages = ['profile', 'edit-profile', 'change-password', 'upload-photo', 'id-card', 'welcome-letter'];
+if ($featTxnPwd) {
+    $profilePages[] = 'transaction-password';
+}
 $profileOpen = in_array($currentPage, $profilePages, true);
 $profileBadge = count($profilePages);
 $kycPages = ['kyc-pan', 'kyc-bank', 'kyc-aadhar', 'kyc-upi'];
@@ -87,6 +94,9 @@ if ($featWalletActivate) {
 }
 if ($featProducts) {
     $walletPages[] = 'wallet-shopping';
+}
+if ($featP2p) {
+    $walletPages[] = 'wallet-p2p';
 }
 $walletOpen = in_array($currentPage, $walletPages, true);
 $walletBadge = count($walletPages);
@@ -260,6 +270,9 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <a href="id-card.php" class="up-nav-sublink<?= $currentPage === 'id-card' ? ' is-active' : '' ?>">ID Card</a>
                             <a href="welcome-letter.php" class="up-nav-sublink<?= $currentPage === 'welcome-letter' ? ' is-active' : '' ?>">Welcome Letter</a>
                             <a href="change-password.php" class="up-nav-sublink<?= $currentPage === 'change-password' ? ' is-active' : '' ?>">Change Password</a>
+                            <?php if ($featTxnPwd): ?>
+                            <a href="transaction-password.php" class="up-nav-sublink<?= $currentPage === 'transaction-password' ? ' is-active' : '' ?>">Transaction Password</a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -359,6 +372,9 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <a href="wallet-shopping.php" class="up-nav-sublink<?= $currentPage === 'wallet-shopping' ? ' is-active' : '' ?>">Shopping Wallet</a>
                             <?php endif; ?>
                             <a href="wallet-transfer.php" class="up-nav-sublink<?= $currentPage === 'wallet-transfer' ? ' is-active' : '' ?>">Transfer</a>
+                            <?php if ($featP2p): ?>
+                            <a href="wallet-p2p.php" class="up-nav-sublink<?= $currentPage === 'wallet-p2p' ? ' is-active' : '' ?>">P2P Transfer</a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -429,6 +445,9 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                 <a href="support.php" class="up-nav-item<?= $isSupport ? ' is-active' : '' ?>">
                     <span class="up-nav-ico"><?= $icoSupport ?></span>
                     <span class="up-nav-text">Support</span>
+                    <?php if ($supportUnread > 0): ?>
+                        <span class="up-nav-badge is-alert"><?= $supportUnread > 9 ? '9+' : $supportUnread ?></span>
+                    <?php endif; ?>
                 </a>
                 <a href="logout.php" class="up-nav-item">
                     <span class="up-nav-ico"><?= $icoLogout ?></span>
@@ -494,6 +513,12 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="purchase-invoice.php" data-search="purchase invoice bill">Purchase Invoice</a>
                     <?php endif; ?>
                     <a href="wallet-transfer.php" data-search="wallet transfer fund">Wallet Transfer</a>
+                    <?php if ($featP2p): ?>
+                    <a href="wallet-p2p.php" data-search="p2p member transfer send fund">P2P Transfer</a>
+                    <?php endif; ?>
+                    <?php if ($featTxnPwd): ?>
+                    <a href="transaction-password.php" data-search="transaction password txn security">Transaction Password</a>
+                    <?php endif; ?>
                     <?php if ($featKyc): ?>
                     <a href="kyc-pan.php" data-search="kyc pan card">Pan Card KYC</a>
                     <a href="kyc-bank.php" data-search="kyc bank detail account">Bank Detail KYC</a>
@@ -586,6 +611,12 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
                             Change Password
                         </a>
+                        <?php if ($featTxnPwd): ?>
+                        <a href="transaction-password.php" class="up-user-item" role="menuitem">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            Transaction Password
+                        </a>
+                        <?php endif; ?>
                         <div class="up-user-divider"></div>
                         <a href="logout.php" class="up-user-item danger" role="menuitem">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>

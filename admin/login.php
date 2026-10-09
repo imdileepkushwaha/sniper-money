@@ -22,8 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
+    $waitMin = $username !== '' ? login_throttle_wait_minutes($pdo, 'admin', $username) : 0;
     if ($username === '' || $password === '') {
         $error = 'Username and password are required.';
+    } elseif ($waitMin > 0) {
+        $error = login_throttle_message($waitMin);
     } else {
         try {
             $stmt = $pdo->prepare('SELECT * FROM admins WHERE username = ? AND status = ? LIMIT 1');
@@ -36,9 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (empty($error) && $admin && password_verify($password, $admin['password'])) {
+            $blockReason = admin_login_block_reason($admin);
             if (!client_license_ok()) {
                 $error = client_license_message() ?: 'Access is temporarily unavailable. Please contact support.';
+            } elseif ($blockReason !== '') {
+                $error = $blockReason;
             } else {
+                login_throttle_clear($pdo, 'admin', $username);
+                session_login_regenerate();
+                site_url_learn($pdo);
                 $_SESSION['admin_id'] = $admin['id'];
                 $_SESSION['admin_name'] = $admin['full_name'];
                 $_SESSION['admin_username'] = $admin['username'];
@@ -52,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         if (empty($error)) {
+            login_throttle_fail($pdo, 'admin', $username);
             $error = 'Invalid username or password.';
         }
     }

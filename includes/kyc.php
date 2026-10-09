@@ -341,22 +341,42 @@ function kyc_doc_fs_path(?string $path): ?string
     return is_file($full) ? $full : null;
 }
 
-/** Web path from user/ pages. */
+/** Link from user/ pages (served through the logged-in kyc-file.php). */
 function kyc_doc_url(?string $path): ?string
 {
     if (!kyc_doc_fs_path($path)) {
         return null;
     }
-    return '../' . ltrim(str_replace('\\', '/', (string) $path), '/');
+    return 'kyc-file.php?f=' . rawurlencode(basename(str_replace('\\', '/', (string) $path)));
 }
 
-/** Web path from admin/ pages. */
+/** Link from admin/ pages (served through the admin-only kyc-file.php). */
 function kyc_doc_admin_url(?string $path): ?string
 {
-    if (!kyc_doc_fs_path($path)) {
-        return null;
+    return kyc_doc_url($path);
+}
+
+/**
+ * Stream a KYC file. $memberId limits access to that member's own files
+ * (names are generated as "<type>_m<id>_..."); null means admin access.
+ */
+function kyc_doc_send(string $name, ?int $memberId): void
+{
+    $name = basename($name);
+    $ok = preg_match('/^[a-z0-9_]+_m(\d+)_\d{14}_[a-f0-9]{8}\.(jpg|png|webp|pdf)$/i', $name, $m);
+    $full = BASE_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'kyc' . DIRECTORY_SEPARATOR . $name;
+    if (!$ok || ($memberId !== null && (int) $m[1] !== $memberId) || !is_file($full)) {
+        http_response_code(404);
+        exit('File not found.');
     }
-    return '../' . ltrim(str_replace('\\', '/', (string) $path), '/');
+    $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'];
+    header('Content-Type: ' . $types[strtolower($m[2])]);
+    header('Content-Length: ' . filesize($full));
+    header('Content-Disposition: inline; filename="' . $name . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+    readfile($full);
+    exit;
 }
 
 function kyc_store_document(array $file, int $memberId, string $docType, string $uploadDir): array

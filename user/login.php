@@ -37,8 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $login = trim($_POST['login'] ?? '');
         $password = $_POST['password'] ?? '';
 
+        $waitMin = $login !== '' ? login_throttle_wait_minutes($pdo, 'user', $login) : 0;
         if ($login === '' || $password === '') {
             $error = 'Member ID and password are required.';
+        } elseif ($waitMin > 0) {
+            $error = login_throttle_message($waitMin);
         } else {
             $stmt = $pdo->prepare('
                 SELECT * FROM members
@@ -59,6 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (($member['status'] ?? '') === 'blocked') {
                     $error = 'Your account has been blocked. Contact support.';
                 } else {
+                    login_throttle_clear($pdo, 'user', $login);
+                    session_login_regenerate();
                     $_SESSION['user_id'] = (int) $member['id'];
                     $_SESSION['user_name'] = $member['full_name'];
                     $_SESSION['user_code'] = $member['member_id'];
@@ -67,6 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     exit;
                 }
             } else {
+                login_throttle_fail($pdo, 'user', $login);
                 $error = 'Invalid Member ID or password.';
             }
         }

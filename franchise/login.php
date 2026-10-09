@@ -19,8 +19,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $login = trim($_POST['login'] ?? '');
     $password = (string) ($_POST['password'] ?? '');
 
+    $waitMin = $login !== '' ? login_throttle_wait_minutes($pdo, 'franchise', $login) : 0;
     if ($login === '' || $password === '') {
         $error = 'Please enter your Franchise Code or Username and Password.';
+    } elseif ($waitMin > 0) {
+        $error = login_throttle_message($waitMin);
     } else {
         // Find franchise by franchisee_code OR username
         $stmt = $pdo->prepare('
@@ -37,6 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (($franchise['status'] ?? '') !== 'active') {
                 $error = 'Your franchise account is currently inactive. Please contact administrator.';
             } else {
+                login_throttle_clear($pdo, 'franchise', $login);
+                session_login_regenerate();
                 $_SESSION['franchise_id'] = (int) $franchise['id'];
                 $_SESSION['franchise_code'] = $franchise['franchisee_code'];
                 $_SESSION['franchise_name'] = $franchise['name'];
@@ -48,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         } else {
+            login_throttle_fail($pdo, 'franchise', $login);
             $error = 'Invalid Franchise Code / Username or Password.';
         }
     }

@@ -1,6 +1,48 @@
 <?php
 $pageTitle = 'Support';
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../includes/support.php';
+require_user();
+
+$tkUid = (int) $_SESSION['user_id'];
+support_ensure_tables($pdo);
+$tkErrors = [];
+$tkForm = ['type' => 'support', 'category' => '', 'priority' => 'medium', 'subject' => '', 'reference' => '', 'message' => ''];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_ticket') {
+    foreach ($tkForm as $k => $v) {
+        $tkForm[$k] = trim((string) ($_POST[$k] ?? $v));
+    }
+    if (!csrf_verify()) {
+        $tkErrors[] = 'Your session expired. Please reload the page and try again.';
+    } else {
+        $res = support_create_ticket($pdo, $tkUid, $tkForm, $_FILES['attachment'] ?? []);
+        if ($res['ok']) {
+            flash('success', 'Ticket ' . support_ticket_label($res['ticket_no']) . ' raised. Our team will reply here soon.');
+            header('Location: support-ticket.php?id=' . (int) $res['id']);
+            exit;
+        }
+        $tkErrors[] = $res['error'];
+    }
+}
+
+$tkStatus = (string) ($_GET['status'] ?? '');
+$tkAll = support_member_tickets($pdo, $tkUid, 100);
+$tkCounts = ['open' => 0, 'answered' => 0, 'closed' => 0];
+foreach ($tkAll as $t) {
+    $key = $t['status'] === 'in_progress' ? 'open' : $t['status'];
+    $tkCounts[$key] = ($tkCounts[$key] ?? 0) + 1;
+}
+$tkRows = array_values(array_filter($tkAll, static function ($t) use ($tkStatus) {
+    if ($tkStatus === '') {
+        return true;
+    }
+    return $tkStatus === 'open' ? in_array($t['status'], ['open', 'in_progress'], true) : $t['status'] === $tkStatus;
+}));
+$tkShowForm = $tkErrors || isset($_GET['new']);
+
 require_once __DIR__ . '/includes/header.php';
+$tkFlash = get_flash();
 
 $supportEmail = trim((string) setting('support_email', setting('contact_email', '')));
 $supportPhone = trim((string) setting('contact_phone', ''));
@@ -18,10 +60,155 @@ $showUpgradeTile = $canUpgrade || $upgradePending;
 <div class="up-page-head">
     <div>
         <h1>Support</h1>
-        <p>Reach the <?= e($companyName) ?> team for activation, upgrade, KYC, or payout help.</p>
+        <p>Raise a ticket from your ID — our team replies right here. Activation, payout, KYC, wallet or any complaint.</p>
     </div>
-    <a href="index.php" class="up-btn up-btn-outline">Dashboard</a>
+    <div class="team-head-actions">
+        <a href="support.php?new=1#new-ticket" class="up-btn up-btn-primary">+ Raise Ticket</a>
+        <a href="index.php" class="up-btn up-btn-outline">Dashboard</a>
+    </div>
 </div>
+
+<?php if ($tkFlash): ?>
+    <div class="up-alert up-alert-<?= $tkFlash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($tkFlash['message']) ?></div>
+<?php endif; ?>
+
+<div class="tk-stats">
+    <a href="support.php" class="tk-stat<?= $tkStatus === '' ? ' is-active' : '' ?>"><span>All Tickets</span><strong><?= count($tkAll) ?></strong></a>
+    <a href="support.php?status=open" class="tk-stat is-blue<?= $tkStatus === 'open' ? ' is-active' : '' ?>"><span>Open</span><strong><?= (int) $tkCounts['open'] ?></strong></a>
+    <a href="support.php?status=answered" class="tk-stat is-green<?= $tkStatus === 'answered' ? ' is-active' : '' ?>"><span>Answered</span><strong><?= (int) $tkCounts['answered'] ?></strong></a>
+    <a href="support.php?status=closed" class="tk-stat is-grey<?= $tkStatus === 'closed' ? ' is-active' : '' ?>"><span>Closed</span><strong><?= (int) $tkCounts['closed'] ?></strong></a>
+</div>
+
+<section class="wal-panel tk-new" id="new-ticket">
+    <div class="wal-banner is-blue">
+        <div class="wal-banner-main">
+            <span class="wal-banner-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <div>
+                <span class="wal-kicker">New ticket</span>
+                <h2>Raise a ticket</h2>
+                <!-- <p>Choose the type, describe the issue and attach a screenshot if needed</p> -->
+            </div>
+        </div>
+        <button type="button" class="up-btn team-btn-ghost" id="tkToggle"><?= $tkShowForm ? 'Hide' : 'Open form' ?></button>
+    </div>
+    <div class="wal-form-body" id="tkFormBody"<?= $tkShowForm ? '' : ' hidden' ?>>
+        <?php foreach ($tkErrors as $err): ?>
+            <div class="up-alert up-alert-err"><?= e($err) ?></div>
+        <?php endforeach; ?>
+        <form method="post" enctype="multipart/form-data" class="tkf" autocomplete="off" id="tkForm">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="create_ticket">
+
+            <div class="tkf-field">
+                <span class="tkf-label">Ticket type <b>*</b></span>
+                <div class="tkf-types" role="radiogroup" aria-label="Ticket type">
+                    <?php foreach (support_type_options() as $k => $label): ?>
+                        <label class="tkf-type<?= $tkForm['type'] === $k ? ' is-on' : '' ?>">
+                            <input type="radio" name="type" value="<?= e($k) ?>" <?= $tkForm['type'] === $k ? 'checked' : '' ?> required>
+                            <span><?= e($label) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div class="tkf-grid">
+                <div class="tkf-field">
+                    <label class="tkf-label" for="tk_category">Category <b>*</b></label>
+                    <select name="category" id="tk_category" required>
+                        <option value="">Select category</option>
+                        <?php foreach (support_categories() as $k => $label): ?>
+                            <option value="<?= e($k) ?>" <?= $tkForm['category'] === $k ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="tkf-field">
+                    <label class="tkf-label" for="tk_priority">Priority <b>*</b></label>
+                    <select name="priority" id="tk_priority" required>
+                        <?php foreach (support_priorities() as $k => $label): ?>
+                            <option value="<?= e($k) ?>" <?= $tkForm['priority'] === $k ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="tkf-field">
+                    <label class="tkf-label" for="tk_subject">Subject <b>*</b></label>
+                    <input type="text" name="subject" id="tk_subject" required minlength="5" maxlength="150" value="<?= e($tkForm['subject']) ?>" placeholder="Short title of your issue">
+                </div>
+                <div class="tkf-field">
+                    <label class="tkf-label" for="tk_reference">Reference no. <em>(optional)</em></label>
+                    <input type="text" name="reference" id="tk_reference" maxlength="100" value="<?= e($tkForm['reference']) ?>" placeholder="Order invoice / Withdrawal ID / UTR">
+                </div>
+            </div>
+
+            <div class="tkf-field">
+                <label class="tkf-label" for="tk_message">Message <b>*</b></label>
+                <textarea name="message" id="tk_message" rows="4" required minlength="10" maxlength="<?= SUPPORT_MAX_MESSAGE ?>" placeholder="Describe the issue in detail — dates, amounts, what you expected..."><?= e($tkForm['message']) ?></textarea>
+            </div>
+
+            <div class="tkf-field">
+                <span class="tkf-label">Attachment <em>(optional)</em></span>
+                <?= support_upload_field('', 'attachment', true) ?>
+            </div>
+
+            <div class="tkf-actions">
+                <span class="tkf-hint">Up to <?= SUPPORT_MAX_OPEN ?> open tickets at a time.</span>
+                <a href="support.php" class="tkf-cancel" id="tkCancel">Cancel</a>
+                <button type="submit" class="tkf-submit">Submit Ticket</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="wal-panel tk-new">
+    <div class="wal-banner is-navy">
+        <div class="wal-banner-main">
+            <span class="wal-banner-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+            </span>
+            <div>
+                <span class="wal-kicker">History</span>
+                <h2>My tickets</h2>
+                <!-- <p>Click a ticket to see replies or respond</p> -->
+            </div>
+        </div>
+    </div>
+    <div class="wal-table-wrap">
+        <table class="wal-table">
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Subject</th>
+                    <th>Type / Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Last update</th>
+                    <th class="tk-col-action">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php if (!$tkRows): ?>
+                <tr><td colspan="7" class="wal-empty">No tickets yet. Use “Raise Ticket” to contact support.</td></tr>
+            <?php else: foreach ($tkRows as $t): ?>
+                <tr class="tk-row<?= !empty($t['member_unread']) ? ' is-unread' : '' ?>" onclick="location.href='support-ticket.php?id=<?= (int) $t['id'] ?>'">
+                    <td><a href="support-ticket.php?id=<?= (int) $t['id'] ?>"><strong><?= e(support_ticket_label($t['ticket_no'])) ?></strong></a><?php if (!empty($t['member_unread'])): ?> <span class="tk-new-dot">New reply</span><?php endif; ?></td>
+                    <td><?= e((string) $t['subject']) ?></td>
+                    <td><?= e(support_label(support_types(), $t['type'])) ?><br><small><?= e(support_label(support_categories(), $t['category'])) ?></small></td>
+                    <td><span class="tk-badge tk-p-<?= e((string) $t['priority']) ?>"><?= e(support_label(support_priorities(), $t['priority'])) ?></span></td>
+                    <td><span class="tk-badge tk-s-<?= e((string) $t['status']) ?>"><?= e(support_label(support_statuses(), $t['status'])) ?></span></td>
+                    <td><?= e(date('d M Y, h:i A', strtotime((string) $t['updated_at']))) ?></td>
+                    <td class="tk-col-action">
+                        <a class="tk-view-btn" href="support-ticket.php?id=<?= (int) $t['id'] ?>" title="View ticket">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            View
+                        </a>
+                    </td>
+                </tr>
+            <?php endforeach; endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
 
 <section class="up-card up-panel-card up-support-panel">
     <div class="up-panel-head is-blue">
@@ -102,4 +289,35 @@ $showUpgradeTile = $canUpgrade || $upgradePending;
         </div>
     </div>
 </section>
+<?= support_upload_assets('../assets/') ?>
+<script>
+(function () {
+    var btn = document.getElementById('tkToggle');
+    var body = document.getElementById('tkFormBody');
+    if (btn && body) {
+        btn.addEventListener('click', function () {
+            body.hidden = !body.hidden;
+            btn.textContent = body.hidden ? 'Open form' : 'Hide';
+        });
+    }
+    document.querySelectorAll('.tkf-type input').forEach(function (r) {
+        r.addEventListener('change', function () {
+            document.querySelectorAll('.tkf-type').forEach(function (l) { l.classList.toggle('is-on', l.querySelector('input').checked); });
+        });
+    });
+    var cancel = document.getElementById('tkCancel');
+    var form = document.getElementById('tkForm');
+    if (cancel && form && btn && body) {
+        cancel.addEventListener('click', function (e) {
+            e.preventDefault();
+            form.reset();
+            var rm = form.querySelector('.sup-drop-remove');
+            if (rm && form.querySelector('.sup-drop.has-file')) rm.click();
+            document.querySelectorAll('.tkf-type').forEach(function (l) { l.classList.toggle('is-on', l.querySelector('input').checked); });
+            body.hidden = true;
+            btn.textContent = 'Open form';
+        });
+    }
+})();
+</script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

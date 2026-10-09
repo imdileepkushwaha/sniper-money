@@ -43,7 +43,9 @@ if (!in_array($form['payment_method'], $allowedMethods, true)) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!wd_assert_enabled()) {
+    if (!csrf_verify()) {
+        $errors[] = 'Your session expired. Please reload the page and try again.';
+    } elseif (!wd_assert_enabled()) {
         $errors[] = 'Withdrawals are disabled for this client.';
     } elseif ($kycBlocked) {
         $errors[] = $kycGate['message'];
@@ -84,6 +86,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors) {
             wd_ensure_columns($pdo);
             $break = wd_calc_breakdown($pdo, $amount);
+            $pdo->beginTransaction();
+            $lockStmt = $pdo->prepare('SELECT * FROM members WHERE id = ? FOR UPDATE');
+            $lockStmt->execute([$uid]);
+            $lockedUser = $lockStmt->fetch() ?: $user;
+            if ($amount > wd_available_balance($pdo, $lockedUser) + 0.00001) {
+                $pdo->rollBack();
+                $errors[] = 'Amount exceeds available balance (wallet minus pending requests).';
+            }
+        }
+
+        if (!$errors) {
             $pdo->prepare('INSERT INTO withdrawals (member_id, amount, tds_amount, fee_amount, other_deduction, net_amount, payment_method, account_details, status) VALUES (?,?,?,?,?,?,?,?,?)')
                 ->execute([
                     $uid,
@@ -96,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $details,
                     'pending',
                 ]);
+            $pdo->commit();
             flash('success', 'Withdrawal request submitted. Net payout after deductions: ' . strip_tags(currency($break['net_amount'])) . '. Waiting for admin approval.');
             header('Location: withdrawal-report.php');
             exit;
@@ -183,6 +197,7 @@ require_once __DIR__ . '/includes/header.php';
             <?php endif; ?>
 
             <form method="post" class="wd-form" autocomplete="off" id="wdForm"<?= $kycBlocked ? ' onsubmit="return false;"' : '' ?>>
+                <?= csrf_field() ?>
                 <div class="wd-form-strip">
                     <div class="wd-form-chip">
                         <span class="wd-form-chip-ico" aria-hidden="true">

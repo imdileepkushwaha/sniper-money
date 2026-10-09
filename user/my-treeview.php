@@ -174,6 +174,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
     }
 }
 
+$searchQ = trim((string) ($_GET['q'] ?? ''));
+$searchError = '';
+if ($searchQ !== '') {
+    $sStmt = $pdo->prepare('SELECT id FROM members WHERE member_id = ? OR username = ? LIMIT 1');
+    $sStmt->execute([$searchQ, $searchQ]);
+    $foundId = (int) ($sStmt->fetchColumn() ?: 0);
+    if ($foundId > 0 && ($foundId === $uid || team_is_under($pdo, $uid, $foundId))) {
+        $viewRootId = $foundId;
+    } else {
+        $searchError = 'ID "' . $searchQ . '" was not found in your binary team.';
+    }
+}
+
 if ($viewRootId <= 0 || !team_is_under($pdo, $uid, $viewRootId)) {
     $viewRootId = $uid;
 }
@@ -204,6 +217,10 @@ $featTpin = feature_module_allowed('tpin');
         <p>Binary placement tree — 4 levels. Click Vacant to add a member<?= $featTpin ? ' (optional T-Pin activate)' : '' ?>.</p>
     </div>
     <div class="team-head-actions">
+        <form method="get" class="team-search">
+            <input type="search" name="q" value="<?= e($searchQ) ?>" placeholder="Search Member ID / Username">
+            <button type="submit" class="up-btn up-btn-primary">Search</button>
+        </form>
         <?php if (!$isSelf): ?>
             <a href="my-treeview.php" class="up-btn up-btn-outline">Back to Me</a>
         <?php endif; ?>
@@ -216,6 +233,9 @@ $featTpin = feature_module_allowed('tpin');
 
 <?php if ($flash): ?>
     <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
+<?php endif; ?>
+<?php if ($searchError !== ''): ?>
+    <div class="up-alert up-alert-err"><?= e($searchError) ?></div>
 <?php endif; ?>
 
 <?php if ($root): ?>

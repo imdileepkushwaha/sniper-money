@@ -97,7 +97,7 @@ franchise_header();
                             <?= action_edit('franchisee-add.php?edit=' . (int) $r['id']) ?>
                             <?= action_toggle('?toggle=' . (int) $r['id'], $r['status']) ?>
                             <?= action_delete('?delete=' . (int) $r['id'], 'Delete this franchisee?') ?>
-                            <?php if (($r['status'] ?? '') === 'active'): ?>
+                            <?php if (($r['status'] ?? '') === 'active' && admin_can('direct-franchise-login')): ?>
                                 <a href="direct-franchise-login.php?id=<?= (int) $r['id'] ?>" target="_blank" class="btn btn-primary btn-sm" style="padding:0.25rem 0.6rem;font-size:0.75rem;white-space:nowrap;margin-left:0.35rem" title="Login directly to franchise portal in new tab">Login ↗</a>
                             <?php endif; ?>
                         </div>

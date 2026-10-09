@@ -50,6 +50,11 @@ function feature_defaults(): array
         'feature_reports_enabled' => '1',
         'feature_franchise_enabled' => '1',
         'feature_franchise_only' => '0',
+        // Member → member wallet transfer, and transaction password gate on it
+        'feature_p2p_transfer_enabled' => '1',
+        'feature_txn_password_enabled' => '1',
+        // Client Admin can create roles + sub admin logins with page-wise access
+        'feature_admin_roles_enabled' => '0',
 
         // Meta
         'feature_preset' => 'hybrid_full',
@@ -472,6 +477,9 @@ function feature_save_from_post(PDO $pdo, array $post): void
         'feature_reports_enabled',
         'feature_franchise_enabled',
         'feature_franchise_only',
+        'feature_p2p_transfer_enabled',
+        'feature_txn_password_enabled',
+        'feature_admin_roles_enabled',
     ];
 
     // Remember selection before writes (clear_setting_cache may run later)
@@ -488,6 +496,14 @@ function feature_save_from_post(PDO $pdo, array $post): void
 
     $minActivate = max(0.0, (float) ($post['product_activate_min_amount'] ?? 0));
     feature_save($pdo, 'product_activate_min_amount', (string) round($minActivate, 2));
+
+    if (isset($post['p2p_min_amount'])) {
+        foreach (['p2p_min_amount', 'p2p_max_amount', 'p2p_daily_limit'] as $key) {
+            feature_save($pdo, $key, (string) round(max(0.0, (float) ($post[$key] ?? 0)), 2));
+        }
+        feature_save($pdo, 'p2p_charge_percent', (string) round(min(100.0, max(0.0, (float) ($post['p2p_charge_percent'] ?? 0))), 2));
+        feature_save($pdo, 'p2p_require_active', isset($post['p2p_require_active']) ? '1' : '0');
+    }
 
     foreach ($boolKeys as $key) {
         feature_save($pdo, $key, isset($post[$key]) ? '1' : '0');
@@ -613,6 +629,7 @@ function feature_admin_page_map(): array
         'purchase-details' => 'products',
         'commodity-prices' => 'products',
         'wallet-topup-requests' => 'wallet_topup',
+        'p2p-transfers' => 'p2p',
         'withdrawals' => 'withdrawals',
         'approve-kyc' => 'kyc',
         'countries' => 'utility',
@@ -665,6 +682,8 @@ function feature_user_page_map(): array
         'kyc-bank' => 'kyc',
         'kyc-aadhar' => 'kyc',
         'kyc-upi' => 'kyc',
+        'wallet-p2p' => 'p2p',
+        'transaction-password' => 'txn_password',
     ];
 }
 
@@ -705,6 +724,10 @@ function feature_module_allowed(string $module): bool
             return feature_enabled('feature_reports_enabled');
         case 'franchise':
             return feature_enabled('feature_franchise_enabled');
+        case 'p2p':
+            return feature_enabled('feature_p2p_transfer_enabled');
+        case 'txn_password':
+            return feature_enabled('feature_txn_password_enabled');
         case 'income_binary':
             return plan_uses_binary();
         case 'income_level':

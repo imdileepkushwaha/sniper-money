@@ -299,6 +299,38 @@ $switch = static function (string $name, string $label, string $hint, bool $on, 
             <?= $switch('feature_reports_enabled', 'Reports', 'Admin commission & activity reports', feature_enabled('feature_reports_enabled')) ?>
             <?= $switch('feature_franchise_enabled', 'Franchisee Master', 'Show Franchisee Master module in Client Admin (types, add, report, purchase, stock)', feature_enabled('feature_franchise_enabled')) ?>
             <?= $switch('feature_franchise_only', 'Franchise Only mode', 'Exclusive Franchise business: Stock, multi-tier hierarchy & margins active; MLM packages/network off', feature_franchise_only()) ?>
+            <?= $switch('feature_p2p_transfer_enabled', 'Member P2P Transfer', 'Members can send Income / Topup wallet balance to another member by Member ID', feature_enabled('feature_p2p_transfer_enabled')) ?>
+            <?= $switch('feature_txn_password_enabled', 'Transaction Password', 'Require a separate transaction password for every P2P transfer (5 wrong tries = 30 min lock)', feature_enabled('feature_txn_password_enabled')) ?>
+            <?= $switch('feature_admin_roles_enabled', 'Admin Roles & Sub Admins', 'Client Admin can create roles and extra admin logins with page-wise access. When off, sub admins cannot sign in.', feature_enabled('feature_admin_roles_enabled', false)) ?>
+        </div>
+
+        <?php $p2pOn = feature_enabled('feature_p2p_transfer_enabled'); ?>
+        <div id="saP2pRules"<?= $p2pOn ? '' : ' hidden' ?>>
+        <h3 class="sa-section-title"><?= $secIco('<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/>') ?> P2P transfer rules</h3>
+        <div class="sa-form-grid">
+            <div class="form-group">
+                <label for="p2p_min_amount">Minimum per transfer (<?= e($currencySym) ?>)</label>
+                <input type="number" step="0.01" min="0" name="p2p_min_amount" id="p2p_min_amount" value="<?= e(setting('p2p_min_amount', '1')) ?>">
+            </div>
+            <div class="form-group">
+                <label for="p2p_max_amount">Maximum per transfer (<?= e($currencySym) ?>)</label>
+                <input type="number" step="0.01" min="0" name="p2p_max_amount" id="p2p_max_amount" value="<?= e(setting('p2p_max_amount', '0')) ?>">
+                <span class="sa-field-hint">0 = no limit</span>
+            </div>
+            <div class="form-group">
+                <label for="p2p_daily_limit">Daily send limit per member (<?= e($currencySym) ?>)</label>
+                <input type="number" step="0.01" min="0" name="p2p_daily_limit" id="p2p_daily_limit" value="<?= e(setting('p2p_daily_limit', '0')) ?>">
+                <span class="sa-field-hint">0 = no limit</span>
+            </div>
+            <div class="form-group">
+                <label for="p2p_charge_percent">Transfer charge (%)</label>
+                <input type="number" step="0.01" min="0" max="100" name="p2p_charge_percent" id="p2p_charge_percent" value="<?= e(setting('p2p_charge_percent', '0')) ?>">
+                <span class="sa-field-hint">Deducted from the sender on top of the amount. Receiver gets the full amount.</span>
+            </div>
+        </div>
+        <div class="sa-switch-grid" style="margin-top:.9rem">
+            <?= $switch('p2p_require_active', 'Only active members can send', 'Inactive (not yet activated) members cannot send P2P transfers', setting('p2p_require_active', '0') === '1') ?>
+        </div>
         </div>
 
         <div class="sa-form-actions">
@@ -315,6 +347,14 @@ $switch = static function (string $name, string $label, string $hint, bool $on, 
         if (!row) return;
         row.classList.toggle('is-on', input.checked);
         if (state) state.textContent = input.checked ? 'ON' : 'OFF';
+    }
+
+    var p2pSwitch = document.getElementById('sw_feature_p2p_transfer_enabled');
+    var p2pRules = document.getElementById('saP2pRules');
+    if (p2pSwitch && p2pRules) {
+        p2pSwitch.addEventListener('change', function () {
+            p2pRules.hidden = !p2pSwitch.checked;
+        });
     }
 
     function setChecked(id, on) {

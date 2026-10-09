@@ -8,21 +8,27 @@ $company = setting('company_name', 'Binary MLM');
 $favUrl = company_favicon_url();
 $currentPage = basename($_SERVER['PHP_SELF'], '.php');
 $adminName = $_SESSION['admin_name'] ?? 'Admin';
+$adminAccess = admin_access();
+$isMainAdmin = $adminAccess['main'];
+$adminRoleLabel = $isMainAdmin ? 'Client Admin' : $adminAccess['role_name'];
+$can = static fn (string $page): bool => admin_can($page);
+$showAdminRoles = $isMainAdmin && admin_roles_feature_on();
 
-$featBinary = plan_uses_binary();
-$featMatrix = plan_uses_matrix();
-$featLevel = plan_uses_level();
+$featBinary = plan_uses_binary() && $can('tree-view');
+$featMatrix = plan_uses_matrix() && $can('matrix-tree');
+$featLevel = plan_uses_level() && $can('level-tree');
 $featPackages = feature_module_allowed('packages');
 $featProducts = feature_module_allowed('products');
 $featTpin = feature_module_allowed('tpin');
-$featActivations = feature_module_allowed('activations');
-$featWalletTopup = feature_module_allowed('wallet_topup');
-$featWithdrawals = feature_module_allowed('withdrawals');
-$featKyc = feature_module_allowed('kyc');
+$featActivations = feature_module_allowed('activations') && $can('activations');
+$featWalletTopup = feature_module_allowed('wallet_topup') && $can('wallet-topup-requests');
+$featWithdrawals = feature_module_allowed('withdrawals') && $can('withdrawals');
+$featKyc = feature_module_allowed('kyc') && $can('approve-kyc');
 $featUtility = feature_module_allowed('utility');
 $featReports = feature_module_allowed('reports');
 $featBinaryClosing = feature_module_allowed('binary_closing');
 $featFranchise = feature_module_allowed('franchise');
+$canSupport = $can('support-tickets');
 
 $utilityPages = [
     'countries', 'states', 'cities', 'banks', 'bank-accounts',
@@ -87,7 +93,9 @@ try {
 } catch (Throwable $e) {
     $topupNotifyCount = 0;
 }
-$totalNotifyCount = $notifyCount + $actNotifyCount + $topupNotifyCount;
+require_once __DIR__ . '/support.php';
+$supportNotifyCount = $canSupport ? support_admin_pending_count($pdo) : 0;
+$totalNotifyCount = $notifyCount + $actNotifyCount + $topupNotifyCount + $supportNotifyCount;
 $adminUsername = $_SESSION['admin_username'] ?? 'admin';
 
 function nav_ico(string $svg): string
@@ -106,6 +114,17 @@ $icoCard = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 $icoChart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>';
 $icoGear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
 $icoFranchise = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/></svg>';
+
+$icoShield = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
+
+/** Submenu link, shown only when the admin may open the page. */
+$navSub = static function (string $page, string $label, string $currentPage, array $activeOn = []) use ($can): string {
+    if (!$can($page)) {
+        return '';
+    }
+    $active = in_array($currentPage, $activeOn ?: [$page], true) ? 'active' : '';
+    return '<a href="' . $page . '.php" class="' . $active . '"><span class="dot"></span>' . e($label) . '</a>';
+};
 
 $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>';
 ?>
@@ -156,6 +175,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                     </span>
                 </a>
 
+                <?php if ($featKyc || $featBinary || $featMatrix || $featLevel || $can('members') || $can('downline')): ?>
                 <div class="nav-group <?= $membersOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $membersOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -165,7 +185,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="members.php" class="<?= in_array($currentPage, ['members', 'member-view', 'member-add', 'member-edit'], true) ? 'active' : '' ?>"><span class="dot"></span>Member List</a>
+                        <?= $navSub('members', 'Member List', $currentPage, ['members', 'member-view', 'member-add', 'member-edit']) ?>
                         <?php if ($featKyc): ?>
                         <a href="approve-kyc.php" class="<?= $currentPage === 'approve-kyc' ? 'active' : '' ?>"><span class="dot"></span>Approve KYC</a>
                         <?php endif; ?>
@@ -178,9 +198,18 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?php if ($featLevel): ?>
                         <a href="level-tree.php" class="<?= $currentPage === 'level-tree' ? 'active' : '' ?>"><span class="dot"></span>Level Tree</a>
                         <?php endif; ?>
-                        <a href="downline.php" class="<?= $currentPage === 'downline' ? 'active' : '' ?>"><span class="dot"></span>Downline</a>
+                        <?= $navSub('downline', 'Downline', $currentPage) ?>
                     </div>
                 </div>
+                <?php endif; ?>
+                <?php if ($showAdminRoles): ?>
+                <a href="admin-users.php" class="nav-link <?= in_array($currentPage, ['admin-users', 'admin-roles'], true) ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico($icoShield) ?>
+                        <span class="nav-label">Admin Users &amp; Roles</span>
+                    </span>
+                </a>
+                <?php endif; ?>
             </div>
 
             <div class="nav-section">
@@ -189,7 +218,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                     <span class="nav-section-line"></span>
                 </div>
 
-                <?php if ($featUtility): ?>
+                <?php if ($featUtility && admin_can_any($utilityPages)): ?>
                 <div class="nav-group <?= $utilityOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $utilityOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -199,18 +228,18 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="countries.php" class="<?= $currentPage === 'countries' ? 'active' : '' ?>"><span class="dot"></span>Add Country</a>
-                        <a href="states.php" class="<?= $currentPage === 'states' ? 'active' : '' ?>"><span class="dot"></span>Add State</a>
-                        <a href="cities.php" class="<?= $currentPage === 'cities' ? 'active' : '' ?>"><span class="dot"></span>Add City</a>
-                        <a href="banks.php" class="<?= $currentPage === 'banks' ? 'active' : '' ?>"><span class="dot"></span>Add Bank</a>
-                        <a href="bank-accounts.php" class="<?= $currentPage === 'bank-accounts' ? 'active' : '' ?>"><span class="dot"></span>Bank Account Add</a>
-                        <a href="news.php" class="<?= $currentPage === 'news' ? 'active' : '' ?>"><span class="dot"></span>News Add</a>
-                        <a href="direct-member-login.php" class="<?= $currentPage === 'direct-member-login' ? 'active' : '' ?>"><span class="dot"></span>Direct Member Login</a>
+                        <?= $navSub('countries', 'Add Country', $currentPage) ?>
+                        <?= $navSub('states', 'Add State', $currentPage) ?>
+                        <?= $navSub('cities', 'Add City', $currentPage) ?>
+                        <?= $navSub('banks', 'Add Bank', $currentPage) ?>
+                        <?= $navSub('bank-accounts', 'Bank Account Add', $currentPage) ?>
+                        <?= $navSub('news', 'News Add', $currentPage) ?>
+                        <?= $navSub('direct-member-login', 'Direct Member Login', $currentPage) ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
-                <?php if ($featProducts): ?>
+                <?php if ($featProducts && admin_can_any($productPages)): ?>
                 <div class="nav-group <?= $productOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $productOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -220,26 +249,24 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="product-categories.php" class="<?= $currentPage === 'product-categories' ? 'active' : '' ?>"><span class="dot"></span>Add Category</a>
-                        <a href="product-subcategories.php" class="<?= $currentPage === 'product-subcategories' ? 'active' : '' ?>"><span class="dot"></span>Add Sub-Category</a>
-                        <a href="product-sizes.php" class="<?= $currentPage === 'product-sizes' ? 'active' : '' ?>"><span class="dot"></span>Add Size</a>
-                        <a href="product-colors.php" class="<?= $currentPage === 'product-colors' ? 'active' : '' ?>"><span class="dot"></span>Add Color</a>
-                        <a href="subcategory-settings.php" class="<?= $currentPage === 'subcategory-settings' ? 'active' : '' ?>"><span class="dot"></span>Subcategory Setting</a>
-                        <a href="product-form.php" class="<?= $currentPage === 'product-form' ? 'active' : '' ?>"><span class="dot"></span>Add Product</a>
-                        <a href="product-add.php" style="display: none;" class="<?= $currentPage === 'product-add' ? 'active' : '' ?>"><span class="dot"></span>Quick Add Product</a>
-                        <a href="product-details.php" class="<?= $currentPage === 'product-details' ? 'active' : '' ?>"><span class="dot"></span>Product Details</a>
-                        <a href="product-orders.php" class="<?= $currentPage === 'product-orders' ? 'active' : '' ?>"><span class="dot"></span>Product Orders</a>
-                        <a href="product-status.php" style="display: none;" class="<?= $currentPage === 'product-status' ? 'active' : '' ?>"><span class="dot"></span>Change Status</a>
-                        <a href="stock-report.php" class="<?= $currentPage === 'stock-report' ? 'active' : '' ?>"><span class="dot"></span>Stock Report</a>
-                        <a href="vendors.php" class="<?= $currentPage === 'vendors' ? 'active' : '' ?>"><span class="dot"></span>Vendor Master</a>
-                        <a href="stock-purchase.php" class="<?= $currentPage === 'stock-purchase' ? 'active' : '' ?>"><span class="dot"></span>Stock Purchase</a>
-                        <a href="purchase-details.php" class="<?= $currentPage === 'purchase-details' ? 'active' : '' ?>"><span class="dot"></span>Purchase Details</a>
-                        <a href="commodity-prices.php" class="<?= $currentPage === 'commodity-prices' ? 'active' : '' ?>"><span class="dot"></span>Add Commodities Price</a>
+                        <?= $navSub('product-categories', 'Add Category', $currentPage) ?>
+                        <?= $navSub('product-subcategories', 'Add Sub-Category', $currentPage) ?>
+                        <?= $navSub('product-sizes', 'Add Size', $currentPage) ?>
+                        <?= $navSub('product-colors', 'Add Color', $currentPage) ?>
+                        <?= $navSub('subcategory-settings', 'Subcategory Setting', $currentPage) ?>
+                        <?= $navSub('product-form', 'Add Product', $currentPage, ['product-form', 'product-add']) ?>
+                        <?= $navSub('product-details', 'Product Details', $currentPage, ['product-details', 'product-status']) ?>
+                        <?= $navSub('product-orders', 'Product Orders', $currentPage) ?>
+                        <?= $navSub('stock-report', 'Stock Report', $currentPage) ?>
+                        <?= $navSub('vendors', 'Vendor Master', $currentPage) ?>
+                        <?= $navSub('stock-purchase', 'Stock Purchase', $currentPage) ?>
+                        <?= $navSub('purchase-details', 'Purchase Details', $currentPage) ?>
+                        <?= $navSub('commodity-prices', 'Add Commodities Price', $currentPage) ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
-                <?php if ($featFranchise): ?>
+                <?php if ($featFranchise && admin_can_any($franchisePages)): ?>
                 <div class="nav-group <?= $franchiseOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $franchiseOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -249,17 +276,17 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="franchisee-types.php" class="<?= $currentPage === 'franchisee-types' ? 'active' : '' ?>"><span class="dot"></span>Franchisee Type Master</a>
-                        <a href="franchisee-add.php" class="<?= $currentPage === 'franchisee-add' ? 'active' : '' ?>"><span class="dot"></span>Franchisee Add</a>
-                        <a href="franchisee-report.php" class="<?= $currentPage === 'franchisee-report' ? 'active' : '' ?>"><span class="dot"></span>Franchisee Report</a>
-                        <a href="franchisee-purchase.php" class="<?= $currentPage === 'franchisee-purchase' ? 'active' : '' ?>"><span class="dot"></span>Product Purchase</a>
-                        <a href="franchisee-purchase-report.php" class="<?= $currentPage === 'franchisee-purchase-report' ? 'active' : '' ?>"><span class="dot"></span>Product Purchase Report</a>
-                        <a href="franchisee-stock.php" class="<?= $currentPage === 'franchisee-stock' ? 'active' : '' ?>"><span class="dot"></span>Stock Details</a>
+                        <?= $navSub('franchisee-types', 'Franchisee Type Master', $currentPage) ?>
+                        <?= $navSub('franchisee-add', 'Franchisee Add', $currentPage) ?>
+                        <?= $navSub('franchisee-report', 'Franchisee Report', $currentPage) ?>
+                        <?= $navSub('franchisee-purchase', 'Product Purchase', $currentPage) ?>
+                        <?= $navSub('franchisee-purchase-report', 'Product Purchase Report', $currentPage) ?>
+                        <?= $navSub('franchisee-stock', 'Stock Details', $currentPage) ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
-                <?php if ($featPackages): ?>
+                <?php if ($featPackages && admin_can_any($packagePages)): ?>
                 <div class="nav-group <?= $packageOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $packageOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -269,9 +296,9 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="packages.php" class="<?= $currentPage === 'packages' ? 'active' : '' ?>"><span class="dot"></span>Add Packages</a>
+                        <?= $navSub('packages', 'Add Packages', $currentPage) ?>
                         <?php if ($featProducts): ?>
-                        <a href="package-assign-products.php" class="<?= $currentPage === 'package-assign-products' ? 'active' : '' ?>"><span class="dot"></span>Assign Product</a>
+                        <?= $navSub('package-assign-products', 'Assign Product', $currentPage) ?>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -289,7 +316,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </a>
                 <?php endif; ?>
 
-                <?php if ($featTpin): ?>
+                <?php if ($featTpin && admin_can_any($tpinPages)): ?>
                 <div class="nav-group <?= $tpinOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $tpinOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -299,21 +326,32 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="tpin.php" class="<?= $currentPage === 'tpin' ? 'active' : '' ?>"><span class="dot"></span>Add T-Pin</a>
-                        <a href="tpin-transfer.php" class="<?= $currentPage === 'tpin-transfer' ? 'active' : '' ?>"><span class="dot"></span>Transfer T-Pin</a>
-                        <a href="tpin-report.php" class="<?= $currentPage === 'tpin-report' ? 'active' : '' ?>"><span class="dot"></span>T-Pin Report</a>
+                        <?= $navSub('tpin', 'Add T-Pin', $currentPage) ?>
+                        <?= $navSub('tpin-transfer', 'Transfer T-Pin', $currentPage) ?>
+                        <?= $navSub('tpin-report', 'T-Pin Report', $currentPage) ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
+                <?php if ($can('commissions')): ?>
                 <a href="commissions.php" class="nav-link <?= $currentPage === 'commissions' ? 'active' : '' ?>">
                     <span class="nav-link-left">
                         <?= nav_ico($icoMoney) ?>
                         <span class="nav-label">Commissions</span>
                     </span>
                 </a>
+                <?php endif; ?>
 
-                <?php if ($featBinaryClosing): ?>
+                <?php if (feature_enabled('feature_referral_income') && $can('lapsed-income')): ?>
+                <a href="lapsed-income.php" class="nav-link <?= $currentPage === 'lapsed-income' ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico($icoMoney) ?>
+                        <span class="nav-label">Lapsed Income</span>
+                    </span>
+                </a>
+                <?php endif; ?>
+
+                <?php if ($featBinaryClosing && $can('binary-closing')): ?>
                 <a href="binary-closing.php" class="nav-link <?= $currentPage === 'binary-closing' ? 'active' : '' ?>">
                     <span class="nav-link-left">
                         <?= nav_ico($icoTree) ?>
@@ -331,12 +369,23 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </a>
                 <?php endif; ?>
 
+                <?php if ($can('wallets')): ?>
                 <a href="wallets.php" class="nav-link <?= $currentPage === 'wallets' ? 'active' : '' ?>">
                     <span class="nav-link-left">
                         <?= nav_ico($icoMoney) ?>
                         <span class="nav-label">Wallets</span>
                     </span>
                 </a>
+                <?php endif; ?>
+
+                <?php if (feature_module_allowed('p2p') && $can('p2p-transfers')): ?>
+                <a href="p2p-transfers.php" class="nav-link <?= $currentPage === 'p2p-transfers' ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico($icoMoney) ?>
+                        <span class="nav-label">P2P Transfers</span>
+                    </span>
+                </a>
+                <?php endif; ?>
 
                 <?php if ($featWalletTopup): ?>
                 <a href="wallet-topup-requests.php" class="nav-link <?= $currentPage === 'wallet-topup-requests' ? 'active' : '' ?>">
@@ -350,7 +399,19 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </a>
                 <?php endif; ?>
 
-                <?php if ($featReports): ?>
+                <?php if ($canSupport): ?>
+                <a href="support-tickets.php" class="nav-link <?= in_array($currentPage, ['support-tickets', 'support-ticket'], true) ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>') ?>
+                        <span class="nav-label">Support Tickets</span>
+                    </span>
+                    <?php if ($supportNotifyCount > 0): ?>
+                    <span class="nav-badge"><?= $supportNotifyCount > 9 ? '9+' : $supportNotifyCount ?></span>
+                    <?php endif; ?>
+                </a>
+                <?php endif; ?>
+
+                <?php if ($featReports && admin_can_any(array_merge($reportPages, $featProducts ? ['product-orders'] : []))): ?>
                 <div class="nav-group <?= $reportOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $reportOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -360,30 +421,32 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
-                        <a href="reports.php" class="<?= $currentPage === 'reports' ? 'active' : '' ?>"><span class="dot"></span>Overview</a>
-                        <a href="report-commission.php" class="<?= $currentPage === 'report-commission' ? 'active' : '' ?>"><span class="dot"></span>Commission Report</a>
-                        <a href="report-joining.php" class="<?= $currentPage === 'report-joining' ? 'active' : '' ?>"><span class="dot"></span>Joining Report</a>
+                        <?= $navSub('reports', 'Overview', $currentPage) ?>
+                        <?= $navSub('report-commission', 'Commission Report', $currentPage) ?>
+                        <?= $navSub('report-joining', 'Joining Report', $currentPage) ?>
                         <?php if ($featPackages): ?>
-                        <a href="report-package-sales.php" class="<?= $currentPage === 'report-package-sales' ? 'active' : '' ?>"><span class="dot"></span>Package Sales</a>
+                        <?= $navSub('report-package-sales', 'Package Sales', $currentPage) ?>
                         <?php endif; ?>
-                        <a href="report-top-earners.php" class="<?= $currentPage === 'report-top-earners' ? 'active' : '' ?>"><span class="dot"></span>Top Earners</a>
+                        <?= $navSub('report-top-earners', 'Top Earners', $currentPage) ?>
                         <?php if ($featBinaryClosing): ?>
-                        <a href="report-binary-closing.php" class="<?= $currentPage === 'report-binary-closing' ? 'active' : '' ?>"><span class="dot"></span>Binary Closing</a>
+                        <?= $navSub('report-binary-closing', 'Binary Closing', $currentPage) ?>
                         <?php endif; ?>
-                        <a href="tds-report.php" class="<?= $currentPage === 'tds-report' ? 'active' : '' ?>"><span class="dot"></span>TDS Report</a>
+                        <?= $navSub('tds-report', 'TDS Report', $currentPage) ?>
                         <?php if ($featProducts): ?>
-                        <a href="product-orders.php" class="<?= $currentPage === 'product-orders' ? 'active' : '' ?>"><span class="dot"></span>Product Orders</a>
+                        <?= $navSub('product-orders', 'Product Orders', $currentPage) ?>
                         <?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>
 
+                <?php if ($can('settings')): ?>
                 <a href="settings.php" class="nav-link <?= $currentPage === 'settings' ? 'active' : '' ?>">
                     <span class="nav-link-left">
                         <?= nav_ico($icoGear) ?>
                         <span class="nav-label">Settings</span>
                     </span>
                 </a>
+                <?php endif; ?>
             </div>
         </nav>
 
@@ -435,6 +498,15 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                             </div>
                         </a>
                         <?php endif; ?>
+                        <?php if ($supportNotifyCount > 0): ?>
+                        <a href="support-tickets.php?status=active" class="dropdown-item">
+                            <span class="ni red"></span>
+                            <div>
+                                <strong><?= $supportNotifyCount ?> support ticket<?= $supportNotifyCount > 1 ? 's' : '' ?></strong>
+                                <small>Waiting for reply</small>
+                            </div>
+                        </a>
+                        <?php endif; ?>
                         <?php if ($notifyCount > 0): ?>
                         <a href="withdrawals.php?status=pending" class="dropdown-item">
                             <span class="ni red"></span>
@@ -463,7 +535,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         </span>
                         <span class="user-meta">
                             <strong><?= e($adminUsername) ?></strong>
-                            <small>Client Admin</small>
+                            <small><?= e($adminRoleLabel) ?></small>
                         </span>
                         <svg class="user-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
@@ -475,11 +547,19 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                                 <small>@<?= e($adminUsername) ?></small>
                             </div>
                         </div>
+                        <?php if ($can('settings')): ?>
                         <a href="settings.php" class="dropdown-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
                             Settings
                         </a>
-                        <?php if ($featReports): ?>
+                        <?php endif; ?>
+                        <?php if ($showAdminRoles): ?>
+                        <a href="admin-users.php" class="dropdown-item">
+                            <?= $icoShield ?>
+                            Admin Users &amp; Roles
+                        </a>
+                        <?php endif; ?>
+                        <?php if ($featReports && $can('reports')): ?>
                         <a href="reports.php" class="dropdown-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
                             Reports

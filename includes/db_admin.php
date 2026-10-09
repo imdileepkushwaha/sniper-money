@@ -143,6 +143,24 @@ function db_admin_connection_attempts(bool $isLocal, ?array $creds = null): arra
 }
 
 /**
+ * MySQL silently commits an open transaction on any DDL statement, which would
+ * leave half-finished money operations saved. Schema statements are therefore
+ * skipped while a transaction is open (the schema is prepared at bootstrap).
+ */
+class AppPDO extends PDO
+{
+    #[\ReturnTypeWillChange]
+    public function exec($statement)
+    {
+        if ($this->inTransaction()
+            && preg_match('/^\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i', (string) $statement)) {
+            return 0;
+        }
+        return parent::exec($statement);
+    }
+}
+
+/**
  * @param array{host:string,port?:string,name:string,user:string,pass:string} $cfg
  * @return array{ok:bool,message:string,pdo:?PDO}
  */
@@ -156,7 +174,7 @@ function db_admin_try_pdo(array $cfg): array
     $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $name . ';charset=utf8mb4';
 
     try {
-        $pdo = new PDO($dsn, $user, $pass, [
+        $pdo = new AppPDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,

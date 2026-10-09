@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/procedures.php';
 require_once __DIR__ . '/../includes/closing.php';
 require_once __DIR__ . '/../includes/registration.php';
+require_once __DIR__ . '/../includes/activation.php';
 $pageTitle = 'Add Member';
 
 $packages = $pdo->query("SELECT id, name, amount FROM packages WHERE status = 'active' ORDER BY amount")->fetchAll();
@@ -131,17 +132,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pkg->execute([$packageId]);
             $pkgRow = $pkg->fetch();
             if ($pkgRow) {
-                if ($sponsorId && feature_enabled('feature_referral_income')) {
-                    $amount = (float) ($pkgRow['amount'] ?? 0);
-                    $pct = (float) setting('referral_commission_percent', '5');
-                    $comm = round($amount * $pct / 100, 2);
-                    if ($comm > 0) {
-                        $desc = "Referral bonus from $memberCode";
-                        $pdo->prepare('INSERT INTO commissions (member_id, from_member_id, type, amount, description, status) VALUES (?, ?, ?, ?, ?, ?)')
-                            ->execute([$sponsorId, $newId, 'referral', $comm, $desc, 'paid']);
-                        $cid = (int) $pdo->lastInsertId();
-                        wallet_credit($pdo, $sponsorId, 'income', $comm, 'commission', $cid ?: null, $desc);
-                    }
+                if ($sponsorId) {
+                    activation_pay_referral($pdo, (int) $sponsorId, $newId, $memberCode, (float) ($pkgRow['amount'] ?? 0));
                 }
                 closing_on_activation($pdo, [
                     'id' => $newId,

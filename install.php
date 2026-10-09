@@ -1,16 +1,98 @@
 <?php
 /**
  * Binary MLM - One-time Installer
- * Run once, then DELETE this file.
- * Safe to re-run if tables already exist (only resets admin password).
+ * Runs only once. After a successful install it writes config/install.lock and
+ * refuses to run again; it also refuses any database that already has an admin.
+ * To reinstall on purpose, delete config/install.lock and use an empty database.
  */
+date_default_timezone_set('Asia/Kolkata');
+$installLockFile = __DIR__ . '/config/install.lock';
+
+function install_write_lock(string $file, string $dbName): void
+{
+    @file_put_contents($file, json_encode([
+        'installed_at' => date('c'),
+        'database' => $dbName,
+    ], JSON_PRETTY_PRINT) . "\n", LOCK_EX);
+}
+
+/** True when the app's saved database already has at least one admin. */
+function install_existing_detected(string $lockFile): bool
+{
+    if (!is_file(__DIR__ . '/includes/db_admin.php')) {
+        return false;
+    }
+    try {
+        require_once __DIR__ . '/includes/db_admin.php';
+        $creds = db_admin_load_credentials();
+        foreach (['offline', 'online'] as $side) {
+            $cfg = $creds[$side] ?? [];
+            if (empty($cfg['name'])) {
+                continue;
+            }
+            try {
+                $pdo = new PDO(
+                    'mysql:host=' . $cfg['host'] . ';port=' . ($cfg['port'] ?? '3306') . ';dbname=' . $cfg['name'] . ';charset=utf8mb4',
+                    $cfg['user'],
+                    $cfg['pass'],
+                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3]
+                );
+                if ((int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn() > 0) {
+                    install_write_lock($lockFile, (string) $cfg['name']);
+                    return true;
+                }
+            } catch (Throwable $e) {
+                // this side not reachable / not installed
+            }
+        }
+    } catch (Throwable $e) {
+        return false;
+    }
+    return false;
+}
+
+if (is_file($installLockFile) || install_existing_detected($installLockFile)) {
+    http_response_code(403);
+    header('Content-Type: text/html; charset=utf-8');
+    ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Already installed</title>
+<style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f5f9; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #0f172a; }
+    .card { width: min(460px, 92vw); background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
+    h1 { margin: 0 0 8px; font-size: 1.3rem; }
+    p { margin: 0 0 14px; color: #475569; line-height: 1.55; }
+    code { background: #f1f5f9; padding: 1px 6px; border-radius: 6px; }
+    a { display: inline-block; margin-right: 10px; padding: 9px 16px; border-radius: 10px; background: #4f46e5; color: #fff; text-decoration: none; font-weight: 600; }
+    a.ghost { background: #eef2ff; color: #4338ca; }
+</style>
+</head>
+<body>
+<div class="card">
+    <h1>Already installed</h1>
+    <p>This platform is already set up, so the installer is locked. It will not change the database or any admin password.</p>
+    <p>Forgot the admin password? Reset it from Super Admin. For safety, delete <code>install.php</code> from the server.</p>
+    <a href="admin/login.php">Admin Login</a>
+    <a class="ghost" href="index.php">Website</a>
+</div>
+</body>
+</html>
+    <?php
+    exit;
+}
+
 $host = 'localhost';
 $user = 'root';
 $pass = '';
 $dbName = 'binarymlm_db';
 $adminUser = 'admin';
 $adminEmail = 'admin@binarymlm.com';
-$adminPass = 'admin123';
+$adminPass = '';
 
 $error = '';
 $isInstalled = false;
@@ -22,7 +104,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $pass = $_POST['db_pass'] ?? '';
     $dbName = trim($_POST['db_name'] ?? 'binarymlm_db');
     $adminUser = trim($_POST['admin_user'] ?? 'admin');
-    $adminPass = $_POST['admin_pass'] ?? 'admin123';
+    $adminPass = (string) ($_POST['admin_pass'] ?? '');
     $adminEmail = trim($_POST['admin_email'] ?? 'admin@binarymlm.com');
 
     try {
@@ -42,24 +124,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         ]);
 
+        $existingAdmins = 0;
+        try {
+            $existingAdmins = (int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn();
+        } catch (Throwable $e) {
+            // fresh database: admins table does not exist yet
+        }
+        if ($existingAdmins > 0) {
+            install_write_lock($installLockFile, $dbName);
+            throw new RuntimeException('This database is already installed. The installer is now locked and will not change any admin password.');
+        }
+        if (strlen($adminPass) < 8 || in_array(strtolower($adminPass), ['admin123', 'password', '12345678'], true)) {
+            throw new RuntimeException('Choose a stronger admin password (at least 8 characters, not a common default).');
+        }
+
         require_once __DIR__ . '/includes/schema_setup.php';
         $setup = mlm_run_schema_setup($pdo);
 
         $hash = password_hash($adminPass, PASSWORD_DEFAULT);
-        $check = $pdo->prepare('SELECT id FROM admins WHERE username = ? LIMIT 1');
-        $check->execute([$adminUser]);
-        $existing = $check->fetch(PDO::FETCH_ASSOC);
-
-        if ($existing) {
-            $stmt = $pdo->prepare('UPDATE admins SET email = ?, password = ?, full_name = ? WHERE id = ?');
-            $stmt->execute([$adminEmail, $hash, 'Super Admin', $existing['id']]);
-        } else {
-            $stmt = $pdo->prepare('UPDATE admins SET username = ?, email = ?, password = ?, full_name = ? WHERE id = 1');
-            $stmt->execute([$adminUser, $adminEmail, $hash, 'Super Admin']);
-            if ($stmt->rowCount() === 0) {
-                $pdo->prepare('INSERT INTO admins (username, email, password, full_name) VALUES (?, ?, ?, ?)')
-                    ->execute([$adminUser, $adminEmail, $hash, 'Super Admin']);
-            }
+        $stmt = $pdo->prepare('UPDATE admins SET username = ?, email = ?, password = ?, full_name = ? WHERE id = 1');
+        $stmt->execute([$adminUser, $adminEmail, $hash, 'Super Admin']);
+        if ($stmt->rowCount() === 0) {
+            $pdo->prepare('INSERT INTO admins (username, email, password, full_name) VALUES (?, ?, ?, ?)')
+                ->execute([$adminUser, $adminEmail, $hash, 'Super Admin']);
         }
 
         try {
@@ -93,6 +180,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         }
 
+        install_write_lock($installLockFile, $dbName);
         $setupMessage = $setup['message'] ?? 'Database and tables created successfully.';
         $isInstalled = true;
     } catch (Exception $e) {
@@ -450,7 +538,7 @@ if (file_exists(__DIR__ . '/assets/images/logo.png')) {
                     <div><strong>Delete this file</strong><span>Remove install.php for safety</span></div>
                 </div>
             </div>
-            <p class="aside-note">Safe to re-run if tables already exist. It only resets the admin password you enter here.</p>
+            <p class="aside-note">Runs only once. After install it locks itself and will never change an existing database or admin password.</p>
         </aside>
 
         <section class="panel">
@@ -527,7 +615,7 @@ if (file_exists(__DIR__ . '/assets/images/logo.png')) {
                         <div class="field full">
                             <label for="admin_pass">Password</label>
                             <div class="pass">
-                                <input id="admin_pass" type="password" name="admin_pass" value="<?= htmlspecialchars($adminPass) ?>" required>
+                                <input id="admin_pass" type="password" name="admin_pass" value="" minlength="8" placeholder="At least 8 characters" required>
                                 <button class="pass-toggle" type="button" data-target="admin_pass" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>
                             </div>
                         </div>

@@ -60,7 +60,72 @@ function product_orders_ensure_tables(PDO $pdo): void
     ");
 
     product_orders_ensure_fulfillment_columns($pdo);
+    product_orders_ensure_gst_columns($pdo);
     $done = true;
+}
+
+/** GST snapshot columns: rate + split stored per line so old invoices never change. */
+function product_orders_ensure_gst_columns(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $cols = [
+        'product_order_items' => [
+            'gst_percent' => 'DECIMAL(5,2) NOT NULL DEFAULT 0',
+            'taxable_amount' => 'DECIMAL(12,2) NOT NULL DEFAULT 0',
+            'gst_amount' => 'DECIMAL(12,2) NOT NULL DEFAULT 0',
+            'hsn_code' => 'VARCHAR(8) NULL DEFAULT NULL',
+        ],
+        'product_orders' => [
+            'taxable_total' => 'DECIMAL(12,2) NOT NULL DEFAULT 0',
+            'gst_total' => 'DECIMAL(12,2) NOT NULL DEFAULT 0',
+        ],
+    ];
+    foreach ($cols as $table => $defs) {
+        foreach ($defs as $col => $def) {
+            try {
+                $chk = $pdo->query("SHOW COLUMNS FROM {$table} LIKE " . $pdo->quote($col));
+                if ($chk && !$chk->fetch()) {
+                    $pdo->exec("ALTER TABLE {$table} ADD COLUMN {$col} {$def}");
+                }
+            } catch (Throwable $e) {
+                // ignore
+            }
+        }
+    }
+    $done = true;
+}
+
+/**
+ * GST rows for an invoice. Old orders (before GST) have no rate → empty.
+ * @return array{has_gst: bool, taxable_total: float, gst_total: float, by_rate: array<string, array{taxable: float, gst: float}>}
+ */
+function product_order_gst_summary(array $items): array
+{
+    $out = ['has_gst' => false, 'taxable_total' => 0.0, 'gst_total' => 0.0, 'by_rate' => []];
+    foreach ($items as $it) {
+        $rate = (float) ($it['gst_percent'] ?? 0);
+        $taxable = (float) ($it['taxable_amount'] ?? 0);
+        $gst = (float) ($it['gst_amount'] ?? 0);
+        if ($rate <= 0 && $gst <= 0) {
+            $taxable = (float) ($it['line_total'] ?? 0);
+        } else {
+            $out['has_gst'] = true;
+        }
+        $out['taxable_total'] += $taxable;
+        $out['gst_total'] += $gst;
+        if ($rate > 0) {
+            $key = gst_rate_label($rate);
+            $out['by_rate'][$key]['taxable'] = ($out['by_rate'][$key]['taxable'] ?? 0) + $taxable;
+            $out['by_rate'][$key]['gst'] = ($out['by_rate'][$key]['gst'] ?? 0) + $gst;
+        }
+    }
+    $out['taxable_total'] = round($out['taxable_total'], 2);
+    $out['gst_total'] = round($out['gst_total'], 2);
+    ksort($out['by_rate'], SORT_NUMERIC);
+    return $out;
 }
 
 /** Delivery / shipping columns (safe to call often). */
@@ -373,7 +438,7 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
     $totalBv = 0.0;
 
     $stmt = $pdo->prepare("
-        SELECT id, name, sku, price, bv, stock_qty, status, package_id, thumbnail
+        SELECT id, name, sku, price, gst_percent, hsn_code, bv, stock_qty, status, package_id, thumbnail
         FROM products
         WHERE id = ?
         LIMIT 1
@@ -388,12 +453,13 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
     }
     if ($hasMrp) {
         $stmt = $pdo->prepare("
-            SELECT id, name, sku, price, bv, stock_qty, status, package_id, thumbnail, mrp
+            SELECT id, name, sku, price, gst_percent, hsn_code, bv, stock_qty, status, package_id, thumbnail, mrp
             FROM products
             WHERE id = ?
             LIMIT 1
         ");
     }
+    $gstTotal = 0.0;
 
     foreach ($cart as $pid => $qty) {
         $pid = (int) $pid;
@@ -422,7 +488,14 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
         $lineTotal = round($unit * $qty, 2);
         $lineBv = round($bv * $qty, 2);
         $lineMrp = $mrp > $unit ? round($mrp * $qty, 2) : 0.0;
+        $gstRate = max(0.0, round((float) ($p['gst_percent'] ?? 0), 2));
+        $split = gst_split_inclusive($lineTotal, $gstRate);
+        $gstTotal += $split['gst'];
         $lines[] = [
+            'gst_percent' => $gstRate,
+            'taxable_amount' => $split['taxable'],
+            'gst_amount' => $split['gst'],
+            'hsn_code' => (string) ($p['hsn_code'] ?? ''),
             'product_id' => $pid,
             'product_name' => (string) $p['name'],
             'sku' => (string) ($p['sku'] ?? ''),
@@ -458,6 +531,8 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
         'total_bv' => round($totalBv, 2),
         'mrp_total' => round($mrpTotal, 2),
         'save_total' => round(max(0, $mrpTotal - $subtotal), 2),
+        'gst_total' => round($gstTotal, 2),
+        'taxable_total' => round($subtotal - $gstTotal, 2),
     ];
 }
 
@@ -552,15 +627,18 @@ function product_orders_checkout(
         $pdo->prepare("
             INSERT INTO product_orders
                 (invoice_no, member_id, wallet_type, subtotal, discount_amount, total_amount, total_bv,
+                 taxable_total, gst_total,
                  status, delivery_status, shipping_name, shipping_phone, shipping_address,
                  shipping_city, shipping_state, shipping_pincode, note)
-            VALUES (?, ?, 'shopping', ?, 0, ?, ?, 'paid', 'pending', ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, 'shopping', ?, 0, ?, ?, ?, ?, 'paid', 'pending', ?, ?, ?, ?, ?, ?, ?)
         ")->execute([
             $invoiceNo,
             $memberId,
             $total,
             $total,
             $totalBv,
+            (float) $built['taxable_total'],
+            (float) $built['gst_total'],
             $shippingName,
             $shippingPhone,
             $shippingAddress,
@@ -573,8 +651,9 @@ function product_orders_checkout(
 
         $itemIns = $pdo->prepare("
             INSERT INTO product_order_items
-                (order_id, product_id, product_name, sku, qty, unit_price, unit_bv, line_total, line_bv)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (order_id, product_id, product_name, sku, qty, unit_price, unit_bv, line_total, line_bv,
+                 gst_percent, taxable_amount, gst_amount, hsn_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stockUp = $pdo->prepare('UPDATE products SET stock_qty = stock_qty - ? WHERE id = ? AND stock_qty >= ?');
 
@@ -589,6 +668,10 @@ function product_orders_checkout(
                 $line['unit_bv'],
                 $line['line_total'],
                 $line['line_bv'],
+                $line['gst_percent'],
+                $line['taxable_amount'],
+                $line['gst_amount'],
+                $line['hsn_code'] !== '' ? $line['hsn_code'] : null,
             ]);
             $stockUp->execute([$line['qty'], $line['product_id'], $line['qty']]);
             if ($stockUp->rowCount() < 1) {

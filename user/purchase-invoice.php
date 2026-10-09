@@ -122,6 +122,8 @@ if ($justActivated) {
         $logoUrl = company_logo_url();
         $paidStatus = strtolower((string) ($order['status'] ?? 'paid'));
         $itemCount = count($items);
+        $gst = product_order_gst_summary($items);
+        $hasHsn = (bool) array_filter($items, static fn ($it) => trim((string) ($it['hsn_code'] ?? '')) !== '');
     ?>
         <div class="shop-track no-print">
             <div class="shop-track-head">
@@ -247,20 +249,37 @@ if ($justActivated) {
                     <th class="is-num">#</th>
                     <th>Product</th>
                     <th>SKU</th>
+                    <?php if ($hasHsn): ?><th>HSN</th><?php endif; ?>
                     <th class="is-num">Qty</th>
-                    <th class="is-num">Unit</th>
+                    <th class="is-num">Unit<?= $gst['has_gst'] ? ' <small>(incl. GST)</small>' : '' ?></th>
+                    <?php if ($gst['has_gst']): ?>
+                    <th class="is-num">Taxable</th>
+                    <th class="is-num">GST</th>
+                    <?php endif; ?>
                     <th class="is-num">PV</th>
                     <th class="is-num">Amount</th>
                 </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($items as $i => $it): ?>
+                <?php foreach ($items as $i => $it):
+                    $itRate = (float) ($it['gst_percent'] ?? 0);
+                    $itGst = (float) ($it['gst_amount'] ?? 0);
+                    $itTaxable = ($itRate > 0 || $itGst > 0) ? (float) ($it['taxable_amount'] ?? 0) : (float) $it['line_total'];
+                ?>
                     <tr>
                         <td class="is-num"><?= $i + 1 ?></td>
                         <td class="is-name"><?= e($it['product_name']) ?></td>
                         <td><?= e($it['sku'] ?: '—') ?></td>
+                        <?php if ($hasHsn): ?><td><?= e((string) ($it['hsn_code'] ?? '') ?: '—') ?></td><?php endif; ?>
                         <td class="is-num"><?= (int) $it['qty'] ?></td>
                         <td class="is-num"><?= currency((float) $it['unit_price']) ?></td>
+                        <?php if ($gst['has_gst']): ?>
+                        <td class="is-num"><?= currency($itTaxable) ?></td>
+                        <td class="is-num shop-inv-gst">
+                            <?= currency($itGst) ?>
+                            <small><?= $itRate > 0 ? '@ ' . e(gst_rate_label($itRate)) . '%' : 'Nil' ?></small>
+                        </td>
+                        <?php endif; ?>
                         <td class="is-num"><?= number_format((float) $it['line_bv'], 2) ?></td>
                         <td class="is-num is-amt"><?= currency((float) $it['line_total']) ?></td>
                     </tr>
@@ -283,7 +302,14 @@ if ($justActivated) {
                     <?php endif; ?>
                 </div>
                 <div class="shop-inv-sum">
-                    <div><span>Subtotal</span><strong><?= currency((float) $order['subtotal']) ?></strong></div>
+                    <?php if ($gst['has_gst']): ?>
+                    <div><span>Taxable Amount</span><strong><?= currency($gst['taxable_total']) ?></strong></div>
+                    <?php foreach ($gst['by_rate'] as $rate => $g): ?>
+                    <div class="is-gst"><span>GST @ <?= e((string) $rate) ?>%</span><strong><?= currency((float) $g['gst']) ?></strong></div>
+                    <?php endforeach; ?>
+                    <div class="is-gst-total"><span>Total GST <small>(included)</small></span><strong><?= currency($gst['gst_total']) ?></strong></div>
+                    <?php endif; ?>
+                    <div><span>Subtotal<?= $gst['has_gst'] ? ' <small>(incl. GST)</small>' : '' ?></span><strong><?= currency((float) $order['subtotal']) ?></strong></div>
                     <?php if ((float) ($order['discount_amount'] ?? 0) > 0): ?>
                     <div><span>Discount</span><strong>−<?= currency((float) $order['discount_amount']) ?></strong></div>
                     <?php endif; ?>

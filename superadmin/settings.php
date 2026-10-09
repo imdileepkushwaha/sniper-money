@@ -125,9 +125,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($postTab === 'smtp') {
         messaging_save_smtp($pdo, $_POST);
+        $siteUrlIn = trim((string) ($_POST['site_url'] ?? ''));
+        $siteUrl = site_url_normalize($siteUrlIn);
+        if ($siteUrlIn === '' || $siteUrl !== null) {
+            $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+                           ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')
+                ->execute(['site_url', (string) $siteUrl]);
+        }
         clear_setting_cache();
         log_superadmin_activity('settings_smtp', 'Updated Email SMTP settings');
-        flash('success', 'Email SMTP settings saved.');
+        if ($siteUrlIn !== '' && $siteUrl === null) {
+            flash('error', 'SMTP saved, but Website URL is invalid (use like https://yourdomain.com).');
+        } else {
+            flash('success', 'Email SMTP settings saved.');
+        }
     } elseif ($postTab === 'whatsapp') {
         messaging_save_whatsapp($pdo, $_POST);
         clear_setting_cache();
@@ -325,6 +336,11 @@ require __DIR__ . '/includes/header.php';
                             <input type="checkbox" name="smtp_enabled" value="1" <?= $smtpOn ? 'checked' : '' ?>>
                             Enable SMTP (use instead of PHP mail)
                         </label>
+                    </div>
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label>Website URL (used in password reset links)</label>
+                        <input type="url" name="site_url" value="<?= e(setting('site_url', '')) ?>" placeholder="https://yourdomain.com">
+                        <small class="muted">Reset emails are sent only when this is set. Auto-filled on first admin login if empty.</small>
                     </div>
                     <div class="form-group">
                         <label>SMTP Host</label>

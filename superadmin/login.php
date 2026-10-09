@@ -50,8 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim($_POST['username'] ?? '');
         $password = $_POST['password'] ?? '';
 
+        $waitMin = $username !== '' ? login_throttle_wait_minutes($pdo, 'superadmin', $username) : 0;
         if ($username === '' || $password === '') {
             $error = 'Username and password are required.';
+        } elseif ($waitMin > 0) {
+            $error = login_throttle_message($waitMin);
         } else {
             try {
                 $stmt = $pdo->prepare('SELECT * FROM super_admins WHERE username = ? AND status = ? LIMIT 1');
@@ -63,6 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (empty($error) && $sa && password_verify($password, $sa['password'])) {
+                login_throttle_clear($pdo, 'superadmin', $username);
+                session_login_regenerate();
+                site_url_learn($pdo);
                 $_SESSION['superadmin_id'] = (int) $sa['id'];
                 $_SESSION['superadmin_name'] = $sa['full_name'];
                 $_SESSION['superadmin_username'] = $sa['username'];
@@ -75,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             if (empty($error)) {
+                login_throttle_fail($pdo, 'superadmin', $username);
                 $error = 'Invalid username or password.';
             }
         }

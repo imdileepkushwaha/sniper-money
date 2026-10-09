@@ -115,6 +115,42 @@ function wallet_ensure_schema(PDO $pdo): void
         // ignore
     }
 
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS wallet_p2p (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                from_member_id INT NOT NULL,
+                to_member_id INT NOT NULL,
+                wallet_type ENUM('income','topup','shopping') NOT NULL DEFAULT 'topup',
+                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                note VARCHAR(255) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_p2p_from (from_member_id),
+                KEY idx_p2p_to (to_member_id),
+                KEY idx_p2p_created (created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    foreach ([
+        'charge' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount',
+        'status' => "ENUM('success','reversed') NOT NULL DEFAULT 'success' AFTER note",
+        'reversed_at' => 'DATETIME NULL AFTER status',
+        'reversed_by' => 'INT NULL AFTER reversed_at',
+        'reverse_note' => 'VARCHAR(255) NULL AFTER reversed_by',
+    ] as $col => $def) {
+        try {
+            $chk = $pdo->query('SHOW COLUMNS FROM wallet_p2p LIKE ' . $pdo->quote($col));
+            if ($chk && !$chk->fetch()) {
+                $pdo->exec("ALTER TABLE wallet_p2p ADD COLUMN {$col} {$def}");
+            }
+        } catch (Throwable $e) {
+            // ignore
+        }
+    }
+
     $done = true;
 }
 
@@ -153,7 +189,7 @@ function wallet_balance(PDO $pdo, int $memberId, string $type): float
  * Credit a wallet and write ledger row. Caller may wrap in transaction.
  * @return array{ok:bool,error:?string,balance:float,ledger_id:?int}
  */
-function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, string $refType = 'manual', ?int $refId = null, ?string $note = null, ?int $createdBy = null): array
+function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, string $refType = 'manual', ?int $refId = null, ?string $note = null, ?int $createdBy = null, bool $countAsEarning = true): array
 {
     wallet_ensure_schema($pdo);
     $col = wallet_column($type);
@@ -167,7 +203,7 @@ function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, str
 
     try {
         $pdo->prepare("UPDATE members SET {$col} = {$col} + ? WHERE id = ?")->execute([$amount, $memberId]);
-        if ($type === 'income') {
+        if ($type === 'income' && $countAsEarning) {
             try {
                 $pdo->prepare('UPDATE members SET total_earnings = total_earnings + ? WHERE id = ?')->execute([$amount, $memberId]);
             } catch (Throwable $e) {
@@ -247,6 +283,14 @@ function wallet_transfer(PDO $pdo, int $memberId, string $from, string $to, floa
 
     try {
         $pdo->beginTransaction();
+        $locked = wallet_lock_members($pdo, [$memberId]);
+        if ($from === 'income' && isset($locked[$memberId])) {
+            $available = wallet_income_available($pdo, $locked[$memberId]);
+            if ($available + 0.00001 < $amount) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'Only ' . wallet_money_text($available) . ' of Income Wallet is free to transfer (rest is held for pending withdrawals).', 'transfer_id' => null];
+            }
+        }
         $debit = wallet_debit($pdo, $memberId, $from, $amount, 'transfer_out', null, $note ?: ('Transfer to ' . wallet_label($to)));
         if (!$debit['ok']) {
             $pdo->rollBack();
@@ -320,6 +364,303 @@ function wallet_transfer_rows(PDO $pdo, int $memberId, int $limit = 20): array
     return $stmt->fetchAll() ?: [];
 }
 
+/** Wallets a member may send to another member (same wallet type is credited to the receiver). */
+function wallet_p2p_source_types(): array
+{
+    $out = ['income'];
+    if (function_exists('feature_module_allowed') && feature_module_allowed('wallet_topup')) {
+        $out[] = 'topup';
+    }
+    return $out;
+}
+
+/**
+ * Resolve a P2P receiver by Member ID or username.
+ * @return array{ok:bool,error:?string,member:?array}
+ */
+function wallet_p2p_find_receiver(PDO $pdo, int $fromMemberId, string $toCode): array
+{
+    $toCode = trim($toCode);
+    if ($toCode === '') {
+        return ['ok' => false, 'error' => 'Enter the receiver Member ID.', 'member' => null];
+    }
+    $stmt = $pdo->prepare('SELECT id, member_id, full_name, status FROM members WHERE member_id = ? OR username = ? LIMIT 1');
+    $stmt->execute([$toCode, $toCode]);
+    $to = $stmt->fetch();
+    if (!$to) {
+        return ['ok' => false, 'error' => 'Member not found.', 'member' => null];
+    }
+    if ((int) $to['id'] === $fromMemberId) {
+        return ['ok' => false, 'error' => 'You cannot transfer to your own ID.', 'member' => null];
+    }
+    if (($to['status'] ?? '') === 'blocked') {
+        return ['ok' => false, 'error' => 'This member is blocked.', 'member' => null];
+    }
+    return ['ok' => true, 'error' => null, 'member' => $to];
+}
+
+/**
+ * Send wallet balance to another member's same wallet.
+ * @return array{ok:bool,error:?string,transfer_id:?int}
+ */
+function wallet_p2p_send(PDO $pdo, int $fromMemberId, string $toCode, string $walletType, float $amount, ?string $note = null): array
+{
+    wallet_ensure_schema($pdo);
+    $amount = round($amount, 2);
+    if (!in_array($walletType, wallet_p2p_source_types(), true)) {
+        return ['ok' => false, 'error' => 'Select a valid wallet.', 'transfer_id' => null];
+    }
+    if ($amount <= 0) {
+        return ['ok' => false, 'error' => 'Enter a valid amount.', 'transfer_id' => null];
+    }
+
+    $lookup = wallet_p2p_find_receiver($pdo, $fromMemberId, $toCode);
+    if (!$lookup['ok']) {
+        return ['ok' => false, 'error' => $lookup['error'], 'transfer_id' => null];
+    }
+    $to = $lookup['member'];
+
+    $toId = (int) $to['id'];
+
+    $minAmt = p2p_min_amount();
+    if ($minAmt > 0 && $amount + 0.00001 < $minAmt) {
+        return ['ok' => false, 'error' => 'Minimum P2P transfer is ' . wallet_money_text($minAmt) . '.', 'transfer_id' => null];
+    }
+    $maxAmt = p2p_max_amount();
+    if ($maxAmt > 0 && $amount > $maxAmt + 0.00001) {
+        return ['ok' => false, 'error' => 'Maximum P2P transfer is ' . wallet_money_text($maxAmt) . ' per transaction.', 'transfer_id' => null];
+    }
+    $charge = p2p_charge_for($amount);
+    $total = round($amount + $charge, 2);
+    $note = trim((string) $note);
+
+    $fail = static function (string $error) use ($pdo): array {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => $error, 'transfer_id' => null];
+    };
+
+    try {
+        $pdo->beginTransaction();
+        $locked = wallet_lock_members($pdo, [$fromMemberId, $toId]);
+        $from = $locked[$fromMemberId] ?? null;
+        if (!$from || !isset($locked[$toId])) {
+            return $fail('Member not found.');
+        }
+        if (($from['status'] ?? '') === 'blocked') {
+            return $fail('Your account is blocked.');
+        }
+        if (p2p_require_active() && ($from['status'] ?? '') !== 'active') {
+            return $fail('Only active members can send P2P transfers. Activate your ID first.');
+        }
+        if (($locked[$toId]['status'] ?? '') === 'blocked') {
+            return $fail('This member is blocked.');
+        }
+
+        $daily = p2p_daily_limit();
+        if ($daily > 0) {
+            $sentToday = p2p_sent_today($pdo, $fromMemberId);
+            if ($sentToday + $amount > $daily + 0.00001) {
+                return $fail('Daily P2P limit is ' . wallet_money_text($daily) . '. You can send ' . wallet_money_text(max(0, $daily - $sentToday)) . ' more today.');
+            }
+        }
+
+        if ($walletType === 'income') {
+            $available = wallet_income_available($pdo, $from);
+            if ($available + 0.00001 < $total) {
+                return $fail('Only ' . wallet_money_text($available) . ' of Income Wallet is free to send'
+                    . ($charge > 0 ? ' (amount + ' . wallet_money_text($charge) . ' charge needed)' : '')
+                    . '. The rest is held for pending withdrawals.');
+            }
+        }
+
+        $outNote = 'P2P to ' . $to['member_id'] . ($note !== '' ? ' — ' . $note : '');
+        $inNote = 'P2P from ' . $from['member_id'] . ($note !== '' ? ' — ' . $note : '');
+
+        $debit = wallet_debit($pdo, $fromMemberId, $walletType, $amount, 'p2p_out', null, $outNote);
+        if (!$debit['ok']) {
+            return $fail($debit['error'] ?: 'Insufficient balance.');
+        }
+        $chargeLedger = null;
+        if ($charge > 0) {
+            $chg = wallet_debit($pdo, $fromMemberId, $walletType, $charge, 'p2p_charge', null, 'P2P charge for ' . $to['member_id']);
+            if (!$chg['ok']) {
+                return $fail('Not enough balance for the transfer charge of ' . wallet_money_text($charge) . '.');
+            }
+            $chargeLedger = $chg['ledger_id'] ?? null;
+        }
+        $credit = wallet_credit($pdo, $toId, $walletType, $amount, 'p2p_in', null, $inNote, null, false);
+        if (!$credit['ok']) {
+            return $fail($credit['error'] ?: 'Could not credit the receiver.');
+        }
+        $pdo->prepare('INSERT INTO wallet_p2p (from_member_id, to_member_id, wallet_type, amount, charge, note) VALUES (?,?,?,?,?,?)')
+            ->execute([$fromMemberId, $toId, $walletType, $amount, $charge, $note !== '' ? $note : null]);
+        $tid = (int) $pdo->lastInsertId();
+        foreach ([$debit['ledger_id'] ?? null, $chargeLedger, $credit['ledger_id'] ?? null] as $lid) {
+            if (!empty($lid)) {
+                $pdo->prepare('UPDATE wallet_ledger SET ref_id = ? WHERE id = ?')->execute([$tid, $lid]);
+            }
+        }
+        $pdo->commit();
+        return ['ok' => true, 'error' => null, 'transfer_id' => $tid, 'to_code' => (string) $to['member_id'], 'charge' => $charge];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => 'Transfer failed. Please try again.', 'transfer_id' => null];
+    }
+}
+
+/** @return list<array> */
+function wallet_p2p_rows(PDO $pdo, int $memberId, int $limit = 30): array
+{
+    wallet_ensure_schema($pdo);
+    $stmt = $pdo->prepare('
+        SELECT p.*, fm.member_id AS from_code, fm.full_name AS from_name, tm.member_id AS to_code, tm.full_name AS to_name
+        FROM wallet_p2p p
+        INNER JOIN members fm ON fm.id = p.from_member_id
+        INNER JOIN members tm ON tm.id = p.to_member_id
+        WHERE p.from_member_id = ? OR p.to_member_id = ?
+        ORDER BY p.id DESC
+        LIMIT ' . (int) $limit . '
+    ');
+    $stmt->execute([$memberId, $memberId]);
+    return $stmt->fetchAll() ?: [];
+}
+
+/**
+ * Lock member rows (in id order to avoid deadlocks). Must be called inside a transaction.
+ * @param list<int> $ids
+ * @return array<int, array>
+ */
+function wallet_lock_members(PDO $pdo, array $ids): array
+{
+    $ids = array_values(array_unique(array_map('intval', $ids)));
+    sort($ids);
+    if (!$ids) {
+        return [];
+    }
+    $stmt = $pdo->prepare('SELECT * FROM members WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id FOR UPDATE');
+    $stmt->execute($ids);
+    $out = [];
+    foreach ($stmt->fetchAll() ?: [] as $row) {
+        $out[(int) $row['id']] = $row;
+    }
+    return $out;
+}
+
+/** Plain-text money for messages that get HTML-escaped later. */
+function wallet_money_text(float $amount): string
+{
+    return html_entity_decode(strip_tags(currency($amount)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+function p2p_min_amount(): float
+{
+    return max(0.0, (float) setting('p2p_min_amount', '1'));
+}
+
+function p2p_max_amount(): float
+{
+    return max(0.0, (float) setting('p2p_max_amount', '0'));
+}
+
+function p2p_daily_limit(): float
+{
+    return max(0.0, (float) setting('p2p_daily_limit', '0'));
+}
+
+function p2p_charge_percent(): float
+{
+    return min(100.0, max(0.0, (float) setting('p2p_charge_percent', '0')));
+}
+
+function p2p_require_active(): bool
+{
+    return setting('p2p_require_active', '0') === '1';
+}
+
+function p2p_charge_for(float $amount): float
+{
+    return round($amount * p2p_charge_percent() / 100, 2);
+}
+
+function p2p_sent_today(PDO $pdo, int $memberId): float
+{
+    $stmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM wallet_p2p WHERE from_member_id = ? AND status = 'success' AND created_at >= CURDATE()");
+    $stmt->execute([$memberId]);
+    return (float) $stmt->fetchColumn();
+}
+
+/** "Rahul Kumar" → "Ra*** Ku***" so Member ID lookups do not expose full names. */
+function wallet_p2p_mask_name(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name)) ?: [];
+    $out = [];
+    foreach ($parts as $p) {
+        if ($p === '') {
+            continue;
+        }
+        $out[] = mb_substr($p, 0, 2, 'UTF-8') . str_repeat('*', max(1, min(4, mb_strlen($p, 'UTF-8') - 2)));
+    }
+    return $out ? implode(' ', $out) : '***';
+}
+
+/**
+ * Admin reversal: take the amount back from the receiver and refund amount + charge to the sender.
+ * @return array{ok:bool,error:?string}
+ */
+function wallet_p2p_reverse(PDO $pdo, int $transferId, int $adminId, string $reason = ''): array
+{
+    wallet_ensure_schema($pdo);
+    $fail = static function (string $error) use ($pdo): array {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => $error];
+    };
+
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare('SELECT * FROM wallet_p2p WHERE id = ? FOR UPDATE');
+        $stmt->execute([$transferId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return $fail('Transfer not found.');
+        }
+        if (($row['status'] ?? 'success') !== 'success') {
+            return $fail('This transfer is already reversed.');
+        }
+        $fromId = (int) $row['from_member_id'];
+        $toId = (int) $row['to_member_id'];
+        $type = (string) $row['wallet_type'];
+        $amount = (float) $row['amount'];
+        $refund = round($amount + (float) ($row['charge'] ?? 0), 2);
+        $locked = wallet_lock_members($pdo, [$fromId, $toId]);
+        if (!isset($locked[$fromId], $locked[$toId])) {
+            return $fail('Sender or receiver no longer exists.');
+        }
+        $reason = trim($reason);
+        $noteTail = 'P2P #' . $transferId . ' reversed by admin' . ($reason !== '' ? ' — ' . $reason : '');
+
+        $debit = wallet_debit($pdo, $toId, $type, $amount, 'p2p_reversal', $transferId, $noteTail, $adminId);
+        if (!$debit['ok']) {
+            return $fail('Receiver ' . $locked[$toId]['member_id'] . ' does not have ' . wallet_money_text($amount) . ' in ' . wallet_label($type) . ' to take back.');
+        }
+        $credit = wallet_credit($pdo, $fromId, $type, $refund, 'p2p_reversal', $transferId, $noteTail, $adminId, false);
+        if (!$credit['ok']) {
+            return $fail('Could not refund the sender.');
+        }
+        $pdo->prepare("UPDATE wallet_p2p SET status = 'reversed', reversed_at = NOW(), reversed_by = ?, reverse_note = ? WHERE id = ?")
+            ->execute([$adminId ?: null, $reason !== '' ? $reason : null, $transferId]);
+        $pdo->commit();
+        return ['ok' => true, 'error' => null];
+    } catch (Throwable $e) {
+        return $fail('Reversal failed. Please try again.');
+    }
+}
+
 function wallet_ref_label(string $refType): string
 {
     return match ($refType) {
@@ -327,6 +668,10 @@ function wallet_ref_label(string $refType): string
         'withdrawal' => 'Withdrawal',
         'transfer_in' => 'Transfer In',
         'transfer_out' => 'Transfer Out',
+        'p2p_out' => 'P2P Sent',
+        'p2p_in' => 'P2P Received',
+        'p2p_charge' => 'P2P Charge',
+        'p2p_reversal' => 'P2P Reversal',
         'admin_credit' => 'Admin Credit',
         'admin_debit' => 'Admin Debit',
         'activation' => 'Activation',

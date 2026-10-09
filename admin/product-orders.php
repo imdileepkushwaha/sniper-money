@@ -398,16 +398,24 @@ endif;
             <div class="table-wrap" style="margin-top:1rem">
                 <table class="data">
                     <thead>
-                        <tr><th>Product</th><th>Qty</th><th>Amount</th></tr>
+                        <tr><th>Product</th><th>Qty</th><th>GST (incl.)</th><th>Amount</th></tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($viewItems as $it): ?>
+                    <?php foreach ($viewItems as $it): $itRate = (float) ($it['gst_percent'] ?? 0); ?>
                         <tr>
-                            <td><?= e($it['product_name']) ?><?= !empty($it['sku']) ? ' <small>(' . e($it['sku']) . ')</small>' : '' ?></td>
+                            <td><?= e($it['product_name']) ?><?= !empty($it['sku']) ? ' <small>(' . e($it['sku']) . ')</small>' : '' ?><?= !empty($it['hsn_code']) ? '<br><small class="muted">HSN ' . e($it['hsn_code']) . '</small>' : '' ?></td>
                             <td><?= (int) $it['qty'] ?></td>
+                            <td><?= $itRate > 0 ? currency((float) $it['gst_amount']) . ' <small>@ ' . e(gst_rate_label($itRate)) . '%</small>' : '<span class="muted">—</span>' ?></td>
                             <td><?= currency((float) $it['line_total']) ?></td>
                         </tr>
                     <?php endforeach; ?>
+                    <?php $viewGst = product_order_gst_summary($viewItems); if ($viewGst['has_gst']): ?>
+                        <tr>
+                            <td colspan="2"><strong>Total</strong> <small class="muted">Taxable <?= currency($viewGst['taxable_total']) ?></small></td>
+                            <td><strong><?= currency($viewGst['gst_total']) ?></strong></td>
+                            <td><strong><?= currency((float) $viewOrder['total_amount']) ?></strong></td>
+                        </tr>
+                    <?php endif; ?>
                     </tbody>
                 </table>
             </div>

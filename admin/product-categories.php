@@ -26,10 +26,9 @@ function category_upload_image(array $file, string $uploadDir): array
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
         'image/webp' => 'webp',
-        'image/svg+xml' => 'svg',
     ];
     if (!isset($allowed[$mime])) {
-        return ['ok' => false, 'error' => 'Only PNG, JPG, SVG or WebP images allowed.'];
+        return ['ok' => false, 'error' => 'Only PNG, JPG or WebP images allowed.'];
     }
 
     $name = 'cat_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $allowed[$mime];
@@ -197,9 +196,9 @@ require_once __DIR__ . '/../includes/header.php';
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
                                         <span>Choose image</span>
                                     </label>
-                                    <input type="file" name="image" id="catImgInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" <?= $hasImage ? '' : 'required' ?> style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)">
+                                    <input type="file" name="image" id="catImgInput" accept="image/png,image/jpeg,image/webp" <?= $hasImage ? '' : 'required' ?> style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)">
                                     <p class="su-upload__file" id="catImgName"><?= $hasImage ? e(basename($edit['image'])) : 'No file selected' ?></p>
-                                    <p class="su-upload__hint">PNG, JPG, SVG or WebP · max 1 MB</p>
+                                    <p class="su-upload__hint">PNG, JPG or WebP · max 1 MB</p>
                                     <?php if ($hasImage): ?>
                                     <label class="inline-check" style="margin-top:0.55rem">
                                         <input type="checkbox" name="remove_image" value="1"> Remove current image
