@@ -34,9 +34,23 @@ if (isset($_GET['delete'])) {
     if ((int) $used->fetchColumn() > 0) {
         flash('error', 'Cannot delete: package is assigned to members. Deactivate instead.');
     } else {
-        $pdo->prepare('DELETE FROM packages WHERE id = ?')->execute([$id]);
-        log_activity('package_delete', "Deleted package #$id");
-        flash('success', 'Package deleted.');
+        try {
+            $pdo->beginTransaction();
+            try {
+                $pdo->prepare('DELETE FROM package_products WHERE package_id = ?')->execute([$id]);
+            } catch (Throwable $e) {
+                // table may not exist yet
+            }
+            $pdo->prepare('DELETE FROM packages WHERE id = ?')->execute([$id]);
+            $pdo->commit();
+            log_activity('package_delete', "Deleted package #$id");
+            flash('success', 'Package deleted.');
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            flash('error', 'Could not delete this package because other records still use it.');
+        }
     }
     header('Location: packages.php');
     exit;
@@ -127,6 +141,8 @@ $packages = $pdo->query('
     FROM packages p
     ORDER BY p.amount
 ')->fetchAll();
+$listTotal = count($packages);
+[$packages, $listPage, $listPages] = list_slice($packages);
 
 $formName = $edit['name'] ?? $_POST['name'] ?? '';
 $formAmount = $edit['amount'] ?? $_POST['amount'] ?? '';
@@ -281,10 +297,17 @@ require_once __DIR__ . '/../includes/header.php';
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"/><path d="M18.36 6.64A9 9 0 1112 3"/></svg>
                 <?= $isActive ? 'Disable' : 'Enable' ?>
             </a>
+            <?php if ((int) ($p['member_count'] ?? 0) === 0): ?>
+            <a href="?delete=<?= (int) $p['id'] ?>" class="pkg-btn delete" data-confirm="Delete this package? This cannot be undone.">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                Delete
+            </a>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
     </article>
 <?php endforeach; endif; ?>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

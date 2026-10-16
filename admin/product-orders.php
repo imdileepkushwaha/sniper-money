@@ -29,7 +29,7 @@ $q = trim((string) ($_GET['q'] ?? ''));
 $status = trim((string) ($_GET['status'] ?? ''));
 $delivery = trim((string) ($_GET['delivery'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 25;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $company = setting('company_name', 'Binary MLM');
@@ -497,6 +497,7 @@ endif;
                     <th>Invoice</th>
                     <th>Member</th>
                     <th>Total</th>
+                    <th>GST (incl.)</th>
                     <th>Ship to</th>
                     <th>Payment</th>
                     <th>Delivery</th>
@@ -506,7 +507,7 @@ endif;
             </thead>
             <tbody>
             <?php if (!$rows): ?>
-                <tr><td colspan="8" class="empty-state">No product orders found.</td></tr>
+                <tr><td colspan="9" class="empty-state">No product orders found.</td></tr>
             <?php else: foreach ($rows as $r):
                 $ds = (string) ($r['delivery_status'] ?? 'pending');
             ?>
@@ -516,6 +517,7 @@ endif;
                         <a href="member-view.php?id=<?= (int) $r['member_id'] ?>"><?= e($r['mid'] . ' — ' . $r['full_name']) ?></a>
                     </td>
                     <td><?= currency((float) $r['total_amount']) ?></td>
+                    <td><?= (float) ($r['gst_total'] ?? 0) > 0 ? currency((float) $r['gst_total']) : '—' ?></td>
                     <td>
                         <?= e((string) ($r['shipping_name'] ?? '—')) ?>
                         <?php if (!empty($r['shipping_city'])): ?>
@@ -534,17 +536,7 @@ endif;
             </tbody>
         </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-    <div class="panel-body" style="display:flex;gap:0.5rem;flex-wrap:wrap">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <?php if ($i === $page): ?>
-                <strong><?= $i ?></strong>
-            <?php else: ?>
-                <a href="?page=<?= $i ?>&q=<?= urlencode($q) ?>&status=<?= urlencode($status) ?>&delivery=<?= urlencode($delivery) ?>"><?= $i ?></a>
-            <?php endif; ?>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -52,6 +52,8 @@ if (isset($_GET['edit'])) {
 }
 
 $rows = $pdo->query('SELECT * FROM product_sizes ORDER BY sort_order, name')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -88,7 +90,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Sizes (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>All Sizes (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead><tr><th>Name</th><th>Sort Order</th><th>Status</th><th>Actions</th></tr></thead>
@@ -106,4 +108,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

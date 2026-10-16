@@ -14,7 +14,7 @@ if ($delivery !== '' && !isset($deliveryMap[$delivery])) {
 }
 
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 12;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $allRows = product_orders_for_member($pdo, $uid, 200, 0, $q);
@@ -151,7 +151,7 @@ $timelineSteps = product_delivery_timeline_steps();
                         <code class="shop-inv"><?= e((string) $r['invoice_no']) ?></code>
                         <p class="trk-meta">
                             Ordered <?= !empty($r['created_at']) ? e(date('d M Y, h:i A', strtotime((string) $r['created_at']))) : '—' ?>
-                            · <?= currency((float) $r['total_amount']) ?>
+                            · <?= currency((float) $r['total_amount']) ?><?php if ((float) ($r['gst_total'] ?? 0) > 0): ?> · GST <?= currency((float) $r['gst_total']) ?> incl.<?php endif; ?>
                         </p>
                     </div>
                     <span class="shop-pill is-del-<?= e($ds) ?>"><?= e(product_delivery_label($ds)) ?></span>
@@ -203,17 +203,7 @@ $timelineSteps = product_delivery_timeline_steps();
             <?php endforeach; ?>
         </div>
 
-        <?php if ($totalPages > 1): ?>
-            <div class="shop-pager">
-                <?php if ($page > 1): ?>
-                    <a href="?page=<?= $page - 1 ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?><?= $delivery !== '' ? '&delivery=' . rawurlencode($delivery) : '' ?>" class="up-btn up-btn-outline">Prev</a>
-                <?php endif; ?>
-                <span>Page <?= $page ?> / <?= $totalPages ?></span>
-                <?php if ($page < $totalPages): ?>
-                    <a href="?page=<?= $page + 1 ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?><?= $delivery !== '' ? '&delivery=' . rawurlencode($delivery) : '' ?>" class="up-btn up-btn-outline">Next</a>
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
+            <?php list_pager($page, $totalPages); ?>
     <?php endif; ?>
 </section>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

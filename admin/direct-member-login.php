@@ -3,16 +3,17 @@ require_once __DIR__ . '/../config/database.php';
 $pageTitle = 'Direct Member Login';
 
 $error = '';
-$q = trim($_GET['q'] ?? '');
+$nameQ = trim($_GET['name'] ?? '');
+$memberCode = trim($_GET['member_id'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $memberId = (int) ($_POST['member_id'] ?? 0);
-    $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ? AND status = 'active'");
+    $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ? AND status IN ('active','inactive')");
     $stmt->execute([$memberId]);
     $member = $stmt->fetch();
 
     if (!$member) {
-        $error = 'Active member not found.';
+        $error = 'Member not found, or this account is blocked.';
     } else {
         // Same session keys as user/login.php — real user panel access
         $_SESSION['user_id'] = (int) $member['id'];
@@ -33,17 +34,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$where = "status = 'active'";
+$where = "status IN ('active','inactive')";
 $params = [];
-if ($q !== '') {
-    $where .= ' AND (member_id LIKE ? OR username LIKE ? OR full_name LIKE ? OR email LIKE ?)';
-    $like = '%' . $q . '%';
-    $params = [$like, $like, $like, $like];
+if ($nameQ !== '') {
+    $where .= ' AND full_name LIKE ?';
+    $params[] = '%' . $nameQ . '%';
+}
+if ($memberCode !== '') {
+    $where .= ' AND member_id LIKE ?';
+    $params[] = '%' . $memberCode . '%';
 }
 
-$stmt = $pdo->prepare("SELECT id, member_id, username, full_name, email, phone, wallet_balance FROM members WHERE $where ORDER BY id DESC LIMIT 50");
+$stmt = $pdo->prepare("SELECT id, member_id, username, full_name, email, phone, wallet_balance, status FROM members WHERE $where ORDER BY id DESC");
 $stmt->execute($params);
 $members = $stmt->fetchAll();
+[$members, $listPage, $listPages] = list_slice($members);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -56,10 +61,14 @@ require_once __DIR__ . '/../includes/header.php';
         </p>
         <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
 
-        <form class="filters" method="get">
+        <form class="filters" method="get" data-no-autosubmit>
             <div class="form-group">
-                <label>Search Member</label>
-                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member ID, name, username...">
+                <label>Name</label>
+                <input type="text" name="name" value="<?= e($nameQ) ?>" placeholder="Member name">
+            </div>
+            <div class="form-group">
+                <label>Member ID</label>
+                <input type="text" name="member_id" value="<?= e($memberCode) ?>" placeholder="Member ID">
             </div>
             <button type="submit" class="btn btn-primary">Search</button>
             <a href="direct-member-login.php" class="btn btn-outline">Reset</a>
@@ -74,12 +83,13 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Username</th>
                     <th>Email</th>
                     <th>Wallet</th>
+                    <th>Status</th>
                     <th>Action</th>
                 </tr>
             </thead>
             <tbody>
             <?php if (!$members): ?>
-                <tr><td colspan="6">No active members found.</td></tr>
+                <tr><td colspan="7">No members found.</td></tr>
             <?php else: foreach ($members as $m): ?>
                 <tr>
                     <td><?= e($m['member_id']) ?></td>
@@ -87,6 +97,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= e($m['username']) ?></td>
                     <td><?= e($m['email']) ?></td>
                     <td><?= currency((float)$m['wallet_balance']) ?></td>
+                    <td><?= status_badge((string) $m['status']) ?></td>
                     <td>
                         <form method="post" target="_blank" rel="noopener" style="display:inline">
                             <input type="hidden" name="member_id" value="<?= (int)$m['id'] ?>">
@@ -99,4 +110,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -58,7 +58,7 @@ $firstName = trim(explode(' ', (string) $user['full_name'])[0] ?: (string) $user
                             <div class="wl-head-text">
                                 <p class="wl-eyebrow">Certificate of Welcome</p>
                                 <h1><?= e($company) ?></h1>
-                                <p class="wl-tagline">Empowering Independent Sellers</p>
+                                <p class="wl-tagline">Empowering Independent Associates</p>
                             </div>
                             <div class="wl-ornament" aria-hidden="true"></div>
                         </header>
@@ -72,7 +72,7 @@ $firstName = trim(explode(' ', (string) $user['full_name'])[0] ?: (string) $user
                             <p class="wl-salute">Dear <strong><?= e($user['full_name']) ?></strong>,</p>
 
                             <p>
-                                It gives us great pleasure to welcome you as an official <em>Independent Seller</em> of
+                                It gives us great pleasure to welcome you as an official <em>Independent Associate</em> of
                                 <strong><?= e($company) ?></strong>. Your association marks the beginning of a rewarding
                                 journey of growth, leadership, and shared success.
                             </p>

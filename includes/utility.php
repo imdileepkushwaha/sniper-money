@@ -301,7 +301,109 @@ function bank_delete_qr_file(?string $path): void
     }
 }
 
-/** Relative URL from admin/ or user/ pages. */
+/** Rows shown on one admin/user list page. */
+function list_per_page(): int
+{
+    return 30;
+}
+
+function list_page_count(int $total, ?int $perPage = null): int
+{
+    $per = $perPage ?? list_per_page();
+    if ($per < 1) {
+        $per = 30;
+    }
+    return max(1, (int) ceil(max(0, $total) / $per));
+}
+
+function list_page_clamp(int $total, ?int $perPage = null, string $pageKey = 'page'): int
+{
+    $pages = list_page_count($total, $perPage);
+    $page = max(1, (int) ($_GET[$pageKey] ?? 1));
+    return min($page, $pages);
+}
+
+/**
+ * Slice an already-loaded list. Pager stays hidden until there is more than one page.
+ *
+ * @param list<mixed> $rows
+ * @return array{0: list<mixed>, 1: int, 2: int}
+ */
+function list_slice(array $rows, ?int $perPage = null, string $pageKey = 'page'): array
+{
+    $per = $perPage ?? list_per_page();
+    $total = count($rows);
+    $pages = list_page_count($total, $per);
+    $page = list_page_clamp($total, $per, $pageKey);
+    $offset = ($page - 1) * $per;
+    return [array_slice($rows, $offset, $per), $page, $pages];
+}
+
+/** First, Prev, numbered pages, Next, Last. Renders nothing when everything fits on one page. */
+function list_pager(int $page, int $pages, ?array $query = null, string $pageKey = 'page'): void
+{
+    if ($pages <= 1) {
+        return;
+    }
+    if ($query === null) {
+        $query = $_GET;
+    }
+    unset($query[$pageKey]);
+    foreach (['edit', 'delete', 'toggle', 'pay', 'cancel', 'inquiry_action', 'inquiry_id'] as $drop) {
+        unset($query[$drop]);
+    }
+    foreach ($query as $key => $value) {
+        if ($value === '' || $value === null) {
+            unset($query[$key]);
+        }
+    }
+    $page = max(1, min($page, $pages));
+
+    $href = static function (int $n) use ($query, $pageKey): string {
+        $q = $query;
+        $q[$pageKey] = $n;
+        return '?' . http_build_query($q);
+    };
+
+    $start = max(1, $page - 1);
+    $end = min($pages, $start + 3);
+    $start = max(1, $end - 3);
+    $nums = [];
+    for ($i = $start; $i <= $end; $i++) {
+        $nums[$i] = true;
+    }
+    $nums[1] = true;
+    $nums[$pages] = true;
+    ksort($nums);
+
+    echo '<nav class="pagination list-pager" aria-label="Pages">';
+    if ($page > 1) {
+        echo '<a href="' . e($href(1)) . '">First</a>';
+        echo '<a href="' . e($href($page - 1)) . '">Prev</a>';
+    } else {
+        echo '<span class="pager-off">First</span><span class="pager-off">Prev</span>';
+    }
+    $prev = 0;
+    foreach (array_keys($nums) as $n) {
+        if ($prev && $n > $prev + 1) {
+            echo '<span class="pager-gap">.</span>';
+        }
+        if ($n === $page) {
+            echo '<span class="current" aria-current="page">' . $n . '</span>';
+        } else {
+            echo '<a href="' . e($href($n)) . '">' . $n . '</a>';
+        }
+        $prev = $n;
+    }
+    if ($page < $pages) {
+        echo '<a href="' . e($href($page + 1)) . '">Next</a>';
+        echo '<a href="' . e($href($pages)) . '">Last</a>';
+    } else {
+        echo '<span class="pager-off">Next</span><span class="pager-off">Last</span>';
+    }
+    echo '</nav>';
+}
+
 function bank_qr_url(?string $path): ?string
 {
     if ($path === null || $path === '') {

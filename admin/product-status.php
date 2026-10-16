@@ -32,6 +32,8 @@ $rows = $stmt->fetchAll();
 $total = (int) $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
 $active = (int) $pdo->query("SELECT COUNT(*) FROM products WHERE status='active'")->fetchColumn();
 $inactive = (int) $pdo->query("SELECT COUNT(*) FROM products WHERE status='inactive'")->fetchColumn();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -53,7 +55,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="panel">
     <div class="panel-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem">
-        <h2>Products (<?= count($rows) ?>)</h2>
+        <h2>Products (<?= (int) $listTotal ?>)</h2>
         <form method="get" class="filters" style="margin:0">
             <div class="form-group">
                 <select name="status" onchange="this.form.submit()">
@@ -104,4 +106,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

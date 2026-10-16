@@ -151,13 +151,15 @@ $rows = $pdo->query('
     JOIN product_vendors v ON v.id = sp.vendor_id
     ORDER BY sp.id DESC
 ')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="panel">
     <div class="panel-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem">
-        <h2>All Purchases (<?= count($rows) ?>)</h2>
+        <h2>All Purchases (<?= (int) $listTotal ?>)</h2>
         <a href="stock-purchase.php" class="btn btn-primary">New Purchase</a>
     </div>
     <div class="table-wrap">
@@ -195,4 +197,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

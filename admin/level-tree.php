@@ -24,6 +24,8 @@ if ($root) {
     $downline = team_collect_sponsor_downline($pdo, (int) $root['id'], $maxLevel);
     $grouped = team_group_by_level($downline);
 }
+$listTotal = count($downline);
+[$downline, $listPage, $listPages] = list_slice($downline);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -68,7 +70,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="m-stat">
             <span class="m-stat-ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
             <div>
-                <strong><?= count($downline) ?></strong>
+                <strong><?= (int) $listTotal ?></strong>
                 <span>Total</span>
             </div>
         </div>
@@ -132,4 +134,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

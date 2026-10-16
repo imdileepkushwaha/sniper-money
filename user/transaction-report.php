@@ -8,7 +8,7 @@ $kind = $_GET['kind'] ?? '';
 $statusFilter = $_GET['status'] ?? '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
-$data = txn_fetch($pdo, $uid, $kind, $statusFilter, $page, 15);
+$data = txn_fetch($pdo, $uid, $kind, $statusFilter, $page, list_per_page());
 $rows = $data['rows'];
 $total = $data['total'];
 $totalPages = $data['total_pages'];
@@ -146,14 +146,6 @@ $queryBase = http_build_query(array_filter([
         </table>
     </div>
 
-    <?php if ($totalPages > 1): ?>
-    <div class="txn-pagination">
-        <?php for ($i = 1; $i <= $totalPages; $i++):
-            $href = '?' . ($queryBase !== '' ? $queryBase . '&' : '') . 'page=' . $i;
-        ?>
-            <a class="<?= $i === $page ? 'is-on' : '' ?>" href="<?= e($href) ?>"><?= $i ?></a>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </section>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

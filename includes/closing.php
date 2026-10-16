@@ -72,22 +72,13 @@ function closing_ensure_tables(PDO $pdo): void
         ) ENGINE=InnoDB
     ");
 
-    // Ensure pair BV setting exists
+    // Pair BV stays 0 until Super Admin sets it. Do not invent a default.
     try {
         $chk = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'binary_pair_bv' LIMIT 1");
         $chk->execute();
         if (!$chk->fetch()) {
-            $defaultPair = 1000.0;
-            try {
-                $minBv = $pdo->query("SELECT MIN(bv) FROM packages WHERE status = 'active' AND bv > 0")->fetchColumn();
-                if ($minBv !== false && $minBv !== null && (float) $minBv > 0) {
-                    $defaultPair = (float) $minBv;
-                }
-            } catch (Throwable $e) {
-                // keep 1000
-            }
             $ins = $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)');
-            $ins->execute(['binary_pair_bv', (string) $defaultPair]);
+            $ins->execute(['binary_pair_bv', '0']);
         }
     } catch (Throwable $e) {
         // ignore
@@ -98,8 +89,7 @@ function closing_ensure_tables(PDO $pdo): void
 
 function closing_pair_bv(): float
 {
-    $v = (float) setting('binary_pair_bv', '1000');
-    return $v > 0 ? $v : 1.0;
+    return max(0.0, (float) setting('binary_pair_bv', '0'));
 }
 
 /**
@@ -396,7 +386,16 @@ function closing_compute_match(
 ): array {
     $leftBv = max(0.0, round($leftBv, 2));
     $rightBv = max(0.0, round($rightBv, 2));
-    $pairBv = $pairBv > 0 ? $pairBv : 1.0;
+    if ($pairBv <= 0) {
+        return [
+            'pairs' => 0.0,
+            'matched_bv' => 0.0,
+            'left_before' => $leftBv,
+            'right_before' => $rightBv,
+            'left_after' => $leftBv,
+            'right_after' => $rightBv,
+        ];
+    }
 
     $pairs = 0.0;
     $matched = 0.0;
@@ -528,7 +527,7 @@ function closing_run_binary(PDO $pdo, ?int $adminId = null, bool $commit = true)
     }
 
     $pairBv = closing_pair_bv();
-    $binaryPct = (float) setting('binary_commission_percent', '10');
+    $binaryPct = (float) setting('binary_commission_percent', '0');
     $matchingPct = feature_enabled('feature_matching_income')
         ? (float) setting('matching_commission_percent', '0')
         : 0.0;
@@ -783,7 +782,7 @@ function closing_open_pair_summary(PDO $pdo): array
     closing_ensure_tables($pdo);
     $pairBv = closing_pair_bv();
     $flush = max(0, (int) setting('binary_flush_pairs', '0'));
-    $binaryPct = (float) setting('binary_commission_percent', '10');
+    $binaryPct = (float) setting('binary_commission_percent', '0');
     $ratio = (string) setting('binary_matching_ratio', '1:1');
     $priorBinaryStmt = $pdo->prepare("SELECT 1 FROM commissions WHERE member_id = ? AND type = 'binary' AND status != 'rejected' LIMIT 1");
 

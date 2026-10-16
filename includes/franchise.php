@@ -94,29 +94,6 @@ function franchise_ensure_tables(PDO $pdo): void
         // ignore
     }
 
-    // Seed/Update standard types: BHEO, Super Distributer (10%), Distributer (5%), Retailer
-    try {
-        $defaultTypes = [
-            ['name' => 'BHEO', 'code' => 'BHEO', 'desc' => 'Business Head / Top Tier Franchise', 'comm' => 0.00, 'level' => 1, 'can_create' => 'SDIST,DIST,RETAIL'],
-            ['name' => 'Super Distributer', 'code' => 'SDIST', 'desc' => 'Super Distributor (10% Commission)', 'comm' => 10.00, 'level' => 2, 'can_create' => 'DIST,RETAIL'],
-            ['name' => 'Distributer', 'code' => 'DIST', 'desc' => 'Distributor (5% Commission)', 'comm' => 5.00, 'level' => 3, 'can_create' => 'RETAIL'],
-            ['name' => 'Retailer', 'code' => 'RETAIL', 'desc' => 'Retailer Counter / Billing Point', 'comm' => 0.00, 'level' => 4, 'can_create' => ''],
-        ];
-        $chk = $pdo->prepare('SELECT id FROM franchisee_types WHERE code = ? LIMIT 1');
-        $ins = $pdo->prepare('INSERT INTO franchisee_types (name, code, description, commission_percent, hierarchy_level, can_create_types, status) VALUES (?,?,?,?,?,?,"active")');
-        $upd = $pdo->prepare('UPDATE franchisee_types SET commission_percent = ?, hierarchy_level = ?, can_create_types = ? WHERE id = ?');
-        foreach ($defaultTypes as $dt) {
-            $chk->execute([$dt['code']]);
-            $existingId = $chk->fetchColumn();
-            if (!$existingId) {
-                $ins->execute([$dt['name'], $dt['code'], $dt['desc'], $dt['comm'], $dt['level'], $dt['can_create']]);
-            } else {
-                $upd->execute([$dt['comm'], $dt['level'], $dt['can_create'], (int) $existingId]);
-            }
-        }
-    } catch (Throwable $e) {
-        // ignore
-    }
 }
 
 /** Lookup franchisee by code for sponsor field. */
@@ -393,7 +370,7 @@ function franchise_purchase_get(PDO $pdo, int $id): ?array
 function franchise_purchase_items(PDO $pdo, int $purchaseId): array
 {
     $stmt = $pdo->prepare('
-        SELECT i.*, pr.name AS product_name, pr.sku
+        SELECT i.*, pr.name AS product_name, pr.sku, pr.gst_percent, pr.hsn_code
         FROM franchisee_purchase_items i
         JOIN products pr ON pr.id = i.product_id
         WHERE i.purchase_id = ?
@@ -584,7 +561,7 @@ function franchise_sale_get(PDO $pdo, int $id, ?int $franchiseeId = null): ?arra
 function franchise_sale_items(PDO $pdo, int $saleId): array
 {
     $stmt = $pdo->prepare('
-        SELECT i.*, pr.name AS product_name, pr.sku
+        SELECT i.*, pr.name AS product_name, pr.sku, pr.gst_percent, pr.hsn_code
         FROM franchisee_sale_items i
         JOIN products pr ON pr.id = i.product_id
         WHERE i.sale_id = ?
@@ -887,17 +864,13 @@ function franchise_pw_find_valid_token(PDO $pdo, string $token): ?array
         FROM franchise_password_resets r
         JOIN franchisees f ON f.id = r.franchisee_id
         WHERE r.token_hash = ?
+          AND r.used_at IS NULL
+          AND r.expires_at > NOW()
         LIMIT 1
     ');
     $stmt->execute([$hash]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$row) {
-        return null;
-    }
-    if (!empty($row['used_at'])) {
-        return null;
-    }
-    if (strtotime($row['expires_at']) < time()) {
         return null;
     }
     if (($row['status'] ?? '') !== 'active') {

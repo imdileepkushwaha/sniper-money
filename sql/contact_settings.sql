@@ -14,17 +14,16 @@ CREATE TABLE IF NOT EXISTS contact_inquiries (
 ) ENGINE=InnoDB;
 
 INSERT INTO settings (setting_key, setting_value) VALUES
-('contact_person', 'Support Team'),
-('contact_phone', '+91 98765 43210'),
-('contact_whatsapp', '919876543210'),
-('contact_email', 'support@binarymlm.com'),
+('contact_person', ''),
+('contact_phone', ''),
+('contact_whatsapp', ''),
+('contact_email', ''),
 ('contact_alt_phone', ''),
-('contact_address', 'Office No. 12, Business Hub'),
-('contact_city', 'Mumbai'),
-('contact_state', 'Maharashtra'),
-('contact_country', 'India'),
-('contact_pincode', '400001'),
-('contact_hours', 'Mon–Sat, 10:00 AM – 6:00 PM'),
+('contact_address', ''),
+('contact_city', ''),
+('contact_state', ''),
+('contact_country', ''),
+('contact_pincode', ''),
 ('contact_map_url', ''),
 ('contact_facebook', ''),
 ('contact_instagram', ''),
@@ -32,5 +31,5 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('contact_youtube', ''),
 ('contact_telegram', ''),
 ('contact_form_enabled', '1'),
-('contact_form_notify_email', 'support@binarymlm.com')
+('contact_form_notify_email', '')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;

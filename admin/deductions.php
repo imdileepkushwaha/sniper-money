@@ -50,6 +50,8 @@ if (isset($_GET['edit'])) {
 }
 
 $rows = $pdo->query('SELECT * FROM deductions ORDER BY id DESC')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -96,7 +98,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>Deduction List (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>Deduction List (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
@@ -116,4 +118,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

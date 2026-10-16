@@ -41,18 +41,32 @@ franchise_header();
     <div class="table-wrap">
         <table class="data">
             <thead>
-                <tr><th>Product</th><th>SKU</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
+                <tr><th>Product</th><th>SKU</th><th>HSN</th><th>Qty</th><th>Rate</th><th>GST (incl.)</th><th>Amount</th></tr>
             </thead>
             <tbody>
-            <?php foreach ($viewItems as $it): ?>
+            <?php
+            $purchaseGst = 0.0;
+            foreach ($viewItems as $it):
+                $lineGst = gst_split_inclusive((float) $it['amount'], (float) ($it['gst_percent'] ?? 0))['gst'];
+                $purchaseGst += $lineGst;
+            ?>
                 <tr>
                     <td><?= e($it['product_name']) ?></td>
                     <td><?= e($it['sku'] ?? '—') ?></td>
+                    <td><?= e((string) ($it['hsn_code'] ?? '') ?: '—') ?></td>
                     <td><?= (int) $it['qty'] ?></td>
                     <td><?= currency((float) $it['rate']) ?></td>
+                    <td><?= $lineGst > 0 ? currency($lineGst) . ' <small>@ ' . e(gst_rate_label((float) $it['gst_percent'])) . '%</small>' : '—' ?></td>
                     <td><?= currency((float) $it['amount']) ?></td>
                 </tr>
             <?php endforeach; ?>
+            <?php if ($purchaseGst > 0): ?>
+                <tr>
+                    <td colspan="5"><strong>Total GST (included)</strong></td>
+                    <td><strong><?= currency($purchaseGst) ?></strong></td>
+                    <td><strong><?= currency((float) $view['total_amount']) ?></strong></td>
+                </tr>
+            <?php endif; ?>
             </tbody>
         </table>
     </div>

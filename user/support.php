@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
 }
 
 $tkStatus = (string) ($_GET['status'] ?? '');
-$tkAll = support_member_tickets($pdo, $tkUid, 100);
+$tkAll = support_member_tickets($pdo, $tkUid, 10000);
 $tkCounts = ['open' => 0, 'answered' => 0, 'closed' => 0];
 foreach ($tkAll as $t) {
     $key = $t['status'] === 'in_progress' ? 'open' : $t['status'];
@@ -39,6 +39,7 @@ $tkRows = array_values(array_filter($tkAll, static function ($t) use ($tkStatus)
     }
     return $tkStatus === 'open' ? in_array($t['status'], ['open', 'in_progress'], true) : $t['status'] === $tkStatus;
 }));
+[$tkRows, $listPage, $listPages] = list_slice($tkRows);
 $tkShowForm = $tkErrors || isset($_GET['new']);
 
 require_once __DIR__ . '/includes/header.php';
@@ -207,6 +208,7 @@ $showUpgradeTile = $canUpgrade || $upgradePending;
             <?php endforeach; endif; ?>
             </tbody>
         </table>
+        <?php list_pager($listPage, $listPages); ?>
     </div>
 </section>
 

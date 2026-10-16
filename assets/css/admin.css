@@ -2320,7 +2320,8 @@ button.btn-icon {
     color: #344767;
 }
 
-.su-upload__req {
+.su-upload__req,
+.su-upload__opt {
     display: inline-flex;
     align-items: center;
     padding: 0.18rem 0.5rem;
@@ -2331,6 +2332,11 @@ button.btn-icon {
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+}
+
+.su-upload__opt {
+    background: #f1f5f9;
+    color: #64748b;
 }
 
 .su-upload__row {
@@ -3062,6 +3068,17 @@ body.tv-modal-open { overflow: hidden; }
     background: linear-gradient(135deg, #ff5f6d, #e11d48);
     color: #fff;
     border-color: transparent;
+}
+.pagination .pager-off {
+    color: #94a3b8;
+    background: #f8fafc;
+}
+.pagination .pager-gap {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
 }
 
 .settings-list .form-group { margin-bottom: 1rem; }
@@ -4498,6 +4515,17 @@ input, select, textarea{
 
 .pkg-btn.enable:hover {
     background: #ecfdf5;
+}
+
+.pkg-btn.delete {
+    grid-column: 1 / -1;
+    border: 1.5px solid #fecaca;
+    color: #dc2626;
+}
+
+.pkg-btn.delete:hover {
+    background: #fef2f2;
+    border-color: #f87171;
 }
 
 @media (max-width: 1100px) {

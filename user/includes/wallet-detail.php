@@ -23,7 +23,7 @@ $balance = (float) ($balances[$walletKey] ?? 0);
 $showWithdrawUi = feature_module_allowed('withdrawals');
 
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 15;
+$perPage = list_per_page();
 $totalRows = wallet_ledger_count($pdo, $uid, $walletKey);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 if ($page > $totalPages) {
@@ -157,12 +157,6 @@ $quickTone = ['income' => 'green', 'topup' => 'blue', 'shopping' => 'purple'];
             </tbody>
         </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-    <div class="wal-pager">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <a class="<?= $i === $page ? 'is-on' : '' ?>" href="?page=<?= $i ?>"><?= $i ?></a>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </section>
 <?php require_once __DIR__ . '/footer.php'; ?>

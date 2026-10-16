@@ -54,16 +54,16 @@ function login_throttle_wait_minutes(PDO $pdo, string $scope, string $identifier
     $window = LOGIN_WINDOW_MINUTES;
     try {
         $checks = [
-            ['SELECT COUNT(*) AS c, MIN(attempted_at) AS first_at FROM login_attempts WHERE scope = ? AND identifier = ? AND ip = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ' . $window . ' MINUTE)', [$scope, login_throttle_ident($identifier), $ip], LOGIN_MAX_FAILS],
-            ['SELECT COUNT(*) AS c, MIN(attempted_at) AS first_at FROM login_attempts WHERE scope = ? AND ip = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ' . $window . ' MINUTE)', [$scope, $ip], LOGIN_IP_MAX_FAILS],
+            ['SELECT COUNT(*) AS c, TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(MIN(attempted_at), INTERVAL ' . $window . ' MINUTE)) AS remain FROM login_attempts WHERE scope = ? AND identifier = ? AND ip = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ' . $window . ' MINUTE)', [$scope, login_throttle_ident($identifier), $ip], LOGIN_MAX_FAILS],
+            ['SELECT COUNT(*) AS c, TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(MIN(attempted_at), INTERVAL ' . $window . ' MINUTE)) AS remain FROM login_attempts WHERE scope = ? AND ip = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ' . $window . ' MINUTE)', [$scope, $ip], LOGIN_IP_MAX_FAILS],
         ];
         $wait = 0;
         foreach ($checks as [$sql, $params, $max]) {
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['c' => 0, 'first_at' => null];
-            if ((int) $row['c'] >= $max && !empty($row['first_at'])) {
-                $secs = strtotime((string) $row['first_at']) + $window * 60 - time();
+            $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['c' => 0, 'remain' => 0];
+            if ((int) $row['c'] >= $max) {
+                $secs = (int) ($row['remain'] ?? 0);
                 $wait = max($wait, (int) ceil(max(60, $secs) / 60));
             }
         }

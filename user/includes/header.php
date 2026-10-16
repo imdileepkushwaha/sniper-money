@@ -470,7 +470,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="profile.php" data-search="profile account">My Profile</a>
                     <a href="edit-profile.php" data-search="edit profile">Edit Profile</a>
                     <a href="id-card.php" data-search="id card identity membership">ID Card</a>
-                    <a href="welcome-letter.php" data-search="welcome letter certificate seller">Welcome Letter</a>
+                    <a href="welcome-letter.php" data-search="welcome letter certificate Associate">Welcome Letter</a>
                     <a href="my-direct.php" data-search="direct team">My Direct</a>
                     <a href="my-downline.php" data-search="downline team">My Downline</a>
                     <?php if ($featBinary): ?>

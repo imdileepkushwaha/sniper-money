@@ -382,7 +382,7 @@ function support_mark_read(PDO $pdo, int $id, string $side): void
 function support_member_tickets(PDO $pdo, int $memberId, int $limit = 50): array
 {
     support_ensure_tables($pdo);
-    $limit = max(1, min(200, $limit));
+    $limit = max(1, min(10000, $limit));
     $stmt = $pdo->prepare("SELECT * FROM support_tickets WHERE member_id = ? ORDER BY (status = 'closed'), updated_at DESC LIMIT {$limit}");
     $stmt->execute([$memberId]);
     return $stmt->fetchAll();

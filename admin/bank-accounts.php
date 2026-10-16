@@ -144,6 +144,8 @@ $rows = $pdo->query('
     JOIN banks b ON b.id = a.bank_id
     ORDER BY a.id DESC
 ')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 
@@ -284,7 +286,7 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>Company Bank Accounts (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>Company Bank Accounts (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead>
@@ -415,4 +417,5 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
 })();
 </script>
 <?php endif; ?>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -123,7 +123,6 @@ $sql = '
     LEFT JOIN members um ON um.id = tp.used_by
     WHERE ' . implode(' AND ', $where) . '
     ORDER BY tp.id DESC
-    LIMIT 300
 ';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -145,6 +144,8 @@ try {
 }
 $totalPins = $counts['unused'] + $counts['used'] + $counts['blocked'];
 $hasFilter = $q !== '' || $status !== '' || $pkgFilter > 0;
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 $postPkgId = (int) ($_POST['package_id'] ?? 0);
 $postQty = (int) ($_POST['qty'] ?? 10);
@@ -263,7 +264,7 @@ $flash = get_flash();
     <div class="panel-header">
         <div>
             <h2>T-Pin stock</h2>
-            <p class="tpin-panel-sub">Showing <?= count($rows) ?> of <?= (int) $totalPins ?> pins</p>
+            <p class="tpin-panel-sub">Showing <?= (int) $listTotal ?> of <?= (int) $totalPins ?> pins</p>
         </div>
         <div class="tpin-status-pills">
             <a class="tpin-pill<?= $status === '' ? ' is-on' : '' ?>" href="tpin.php<?= tpin_admin_filter_qs(['status' => null]) ?>">All</a>
@@ -466,4 +467,5 @@ $flash = get_flash();
 })();
 </script>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

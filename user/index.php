@@ -555,4 +555,8 @@ try {
         <?php endif; ?>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php
+require_once __DIR__ . '/../includes/website.php';
+website_render_popup_sequence($pdo);
+require_once __DIR__ . '/includes/footer.php';
+?>

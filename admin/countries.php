@@ -50,6 +50,8 @@ if (isset($_GET['edit'])) {
 }
 
 $rows = $pdo->query('SELECT c.*, (SELECT COUNT(*) FROM states s WHERE s.country_id = c.id) AS state_count FROM countries c ORDER BY c.name')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -85,7 +87,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Countries (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>All Countries (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead><tr><th>Name</th><th>Code</th><th>States</th><th>Status</th><th>Actions</th></tr></thead>
@@ -104,4 +106,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

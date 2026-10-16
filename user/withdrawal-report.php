@@ -7,7 +7,7 @@ wd_ensure_columns($pdo);
 $uid = (int) $user['id'];
 $statusFilter = $_GET['status'] ?? '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 15;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $where = ['w.member_id = ?'];
@@ -151,12 +151,6 @@ $allCount = (int) $ac->fetchColumn();
         </table>
     </div>
 
-    <?php if ($totalPages > 1): ?>
-    <div class="wd-pagination">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <a class="<?= $i === $page ? 'is-on' : '' ?>" href="?page=<?= $i ?>&status=<?= urlencode($statusFilter) ?>"><?= $i ?></a>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </section>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

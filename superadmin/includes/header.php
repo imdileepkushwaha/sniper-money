@@ -99,7 +99,7 @@ $favUrl = company_favicon_url();
                     <span class="nav-section-label">Open panels</span>
                     <span class="nav-section-line"></span>
                 </div>
-                <a href="../admin/login.php" class="nav-link" target="_blank" rel="noopener">
+                <a href="open-admin.php" class="nav-link" target="_blank" rel="noopener">
                     <span class="nav-link-left"><?= $icoAdmin ?><span class="nav-label">Client Admin</span></span>
                     <span class="sa-ext" aria-hidden="true">↗</span>
                 </a>
@@ -181,7 +181,7 @@ $favUrl = company_favicon_url();
                             Settings · Security
                         </a>
                         <div class="dropdown-divider"></div>
-                        <a href="../admin/login.php" class="dropdown-item" target="_blank" rel="noopener">
+                        <a href="open-admin.php" class="dropdown-item" target="_blank" rel="noopener">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                             Client Admin
                         </a>

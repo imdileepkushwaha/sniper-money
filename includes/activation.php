@@ -84,7 +84,7 @@ function activation_pay_referral(PDO $pdo, int $sponsorId, int $fromMemberId, st
     if ($sponsorId <= 0 || $packageAmount <= 0) {
         return;
     }
-    $pct = (float) setting('referral_commission_percent', '5');
+    $pct = (float) setting('referral_commission_percent', '0');
     $comm = round($packageAmount * $pct / 100, 2);
     if ($comm <= 0) {
         return;

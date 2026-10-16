@@ -97,6 +97,8 @@ if ($errors) {
 }
 
 $roles = admin_roles_list($pdo);
+$listTotal = count($roles);
+[$roles, $listPage, $listPages] = list_slice($roles);
 $totalPages = count(admin_access_all_pages());
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -183,7 +185,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Roles (<?= count($roles) ?>)</h2></div>
+    <div class="panel-header"><h2>All Roles (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead><tr><th>Role</th><th>Pages</th><th>Admins</th><th>Status</th><th>Actions</th></tr></thead>
@@ -253,4 +255,5 @@ require_once __DIR__ . '/../includes/header.php';
     sync();
 })();
 </script>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -8,7 +8,7 @@ product_orders_ensure_tables($pdo);
 $uid = (int) $user['id'];
 $q = trim($_GET['q'] ?? '');
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 15;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $total = product_orders_count_for_member($pdo, $uid, $q);
@@ -83,6 +83,7 @@ $shopBal = wallet_balance($pdo, $uid, 'shopping');
                 <th>Invoice</th>
                 <th>Date</th>
                 <th>Amount</th>
+                <th>GST (incl.)</th>
                 <th>PV</th>
                 <th>Payment</th>
                 <th>Delivery</th>
@@ -92,7 +93,7 @@ $shopBal = wallet_balance($pdo, $uid, 'shopping');
             </thead>
             <tbody>
             <?php if (!$rows): ?>
-                <tr><td colspan="8" class="shop-td-empty">No purchases yet. <a href="purchase-product.php">Buy products</a></td></tr>
+                <tr><td colspan="9" class="shop-td-empty">No purchases yet. <a href="purchase-product.php">Buy products</a></td></tr>
             <?php else: ?>
                 <?php foreach ($rows as $r):
                     $ds = (string) ($r['delivery_status'] ?? 'pending');
@@ -101,6 +102,7 @@ $shopBal = wallet_balance($pdo, $uid, 'shopping');
                         <td><code class="shop-inv"><?= e($r['invoice_no']) ?></code></td>
                         <td><?= !empty($r['created_at']) ? e(date('d M Y H:i', strtotime((string) $r['created_at']))) : '—' ?></td>
                         <td><strong><?= currency((float) $r['total_amount']) ?></strong></td>
+                        <td><?= (float) ($r['gst_total'] ?? 0) > 0 ? currency((float) $r['gst_total']) : '—' ?></td>
                         <td><?= number_format((float) $r['total_bv'], 2) ?></td>
                         <td><span class="shop-pill is-<?= e($r['status']) ?>"><?= e(ucfirst((string) $r['status'])) ?></span></td>
                         <td><span class="shop-pill is-del-<?= e($ds) ?>"><?= e(product_delivery_label($ds)) ?></span></td>
@@ -120,16 +122,6 @@ $shopBal = wallet_balance($pdo, $uid, 'shopping');
         </table>
     </div>
 
-    <?php if ($totalPages > 1): ?>
-        <div class="shop-pager">
-            <?php if ($page > 1): ?>
-                <a href="?page=<?= $page - 1 ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>" class="up-btn up-btn-outline">Prev</a>
-            <?php endif; ?>
-            <span>Page <?= $page ?> / <?= $totalPages ?></span>
-            <?php if ($page < $totalPages): ?>
-                <a href="?page=<?= $page + 1 ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>" class="up-btn up-btn-outline">Next</a>
-            <?php endif; ?>
-        </div>
-    <?php endif; ?>
+        <?php list_pager($page, $totalPages); ?>
 </section>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

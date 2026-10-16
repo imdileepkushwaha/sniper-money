@@ -28,12 +28,14 @@ try {
         FROM members
         WHERE sponsor_id = ? AND (package_id IS NULL OR package_id = 0)
         ORDER BY id DESC
-        LIMIT 100
     ");
     $st->execute([$uid]);
     $downline = $st->fetchAll() ?: [];
+    [$downline, $listPage, $listPages] = list_slice($downline);
 } catch (Throwable $e) {
     $downline = [];
+    $listPage = 1;
+    $listPages = 1;
 }
 
 $selfNeeds = empty($user['package_id']);
@@ -248,6 +250,7 @@ $flash = get_flash();
             <?php endforeach; ?>
             </tbody>
         </table>
+        <?php list_pager($listPage, $listPages); ?>
     </div>
 </section>
 <?php endif; ?>

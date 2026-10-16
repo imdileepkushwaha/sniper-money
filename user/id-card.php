@@ -59,7 +59,7 @@ $validThru = !empty($user['join_date'])
                             </span>
                             <div>
                                 <strong><?= e($company) ?></strong>
-                                <small>Authorized Seller</small>
+                                <small>Authorized Associate</small>
                             </div>
                         </div>
                         <span class="idc-chip <?= $status === 'active' ? 'is-ok' : 'is-warn' ?>"><?= e(strtoupper($status)) ?></span>

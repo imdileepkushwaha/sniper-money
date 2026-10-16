@@ -106,14 +106,19 @@ if (!$needsActivation) {
             $totalType = $card['paid'] + $card['pending'];
             ?>
             <a href="<?= e($m['file']) ?>" class="inc-type-card tone-<?= e($m['tone']) ?>">
+                <span class="inc-type-head">
+                    <span class="inc-type-ico" aria-hidden="true"><?= income_type_icon((string) $m['key']) ?></span>
+                    <span class="inc-type-go" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg>
+                    </span>
+                </span>
                 <span class="inc-type-kicker"><?= e($m['kicker']) ?></span>
                 <strong><?= e($m['label']) ?></strong>
                 <span class="inc-type-amt"><?= currency($totalType) ?></span>
                 <span class="inc-type-meta">
-                    <span>Paid <?= currency($card['paid']) ?></span>
-                    <span><?= (int) $card['count'] ?> rows</span>
+                    <span><em>Paid</em><?= currency($card['paid']) ?></span>
+                    <span><em>Rows</em><?= (int) $card['count'] ?></span>
                 </span>
-                <span class="inc-type-go">Open report →</span>
             </a>
         <?php endforeach; ?>
     </div>

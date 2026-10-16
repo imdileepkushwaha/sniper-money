@@ -179,6 +179,13 @@ function db_admin_try_pdo(array $cfg): array
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        try {
+            // Match PHP (Asia/Kolkata). Offset form works even when the server
+            // MySQL timezone tables are missing and the server clock is UTC.
+            $pdo->exec("SET time_zone = '+05:30'");
+        } catch (Throwable $e) {
+            // connection still usable
+        }
         return ['ok' => true, 'message' => 'Connected to ' . $host . ' / ' . $name, 'pdo' => $pdo];
     } catch (Throwable $e) {
         return ['ok' => false, 'message' => $e->getMessage(), 'pdo' => null];

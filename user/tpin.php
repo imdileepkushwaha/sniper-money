@@ -29,11 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $unused = tpin_member_unused($pdo, $uid);
-$used = tpin_member_used($pdo, $uid, 40);
-$transfers = tpin_member_transfers($pdo, $uid, 40);
+$used = tpin_member_used($pdo, $uid, 100000);
+$transfers = tpin_member_transfers($pdo, $uid, 100000);
 $unusedCount = count($unused);
 $usedCount = count($used);
 $transferCount = count($transfers);
+[$used, $usedPage, $usedPages] = list_slice($used);
+[$transfers, $transferPage, $transferPages] = list_slice($transfers, null, 'tpage');
 $canActivate = empty($user['package_id']) || activation_can_upgrade($pdo, $user);
 
 require_once __DIR__ . '/includes/header.php';
@@ -129,7 +131,7 @@ $flash = get_flash();
                 <div class="up-field">
                     <label for="to_member">Receiver Member ID / username *</label>
                     <input type="text" name="to_member" id="to_member" required
-                           placeholder="e.g. MLM00002"
+                           placeholder="e.g. Member Id"
                            value="<?= e($_POST['to_member'] ?? '') ?>">
                 </div>
                 <div class="tpin-form-actions">
@@ -235,6 +237,7 @@ $flash = get_flash();
                 <?php endforeach; endif; ?>
                 </tbody>
             </table>
+            <?php list_pager($usedPage, $usedPages); ?>
         </div>
     </section>
 
@@ -278,6 +281,7 @@ $flash = get_flash();
                 <?php endforeach; endif; ?>
                 </tbody>
             </table>
+            <?php list_pager($transferPage, $transferPages, null, 'tpage'); ?>
         </div>
     </section>
 </div>

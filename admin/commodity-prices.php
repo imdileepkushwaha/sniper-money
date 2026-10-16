@@ -64,6 +64,8 @@ $rows = $pdo->query('
     LEFT JOIN products p ON p.id = cp.product_id
     ORDER BY cp.effective_date DESC, cp.id DESC
 ')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -119,7 +121,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Commodity Prices (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>All Commodity Prices (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead>
@@ -150,4 +152,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

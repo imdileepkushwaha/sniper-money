@@ -119,18 +119,25 @@ function number_to_words_inr(float $num): string
                     <th style="width:5%">#</th>
                     <th>Item Description</th>
                     <th>SKU</th>
+                    <th>HSN</th>
                     <th style="text-align:right">Rate</th>
+                    <th style="text-align:right">GST (incl.)</th>
                     <th style="text-align:center">Qty</th>
                     <th style="text-align:right">Amount</th>
                 </tr>
             </thead>
             <tbody>
-            <?php $sn = 1; foreach ($items as $item): ?>
+            <?php $sn = 1; $saleGst = 0.0; foreach ($items as $item):
+                $lineGst = gst_split_inclusive((float) $item['amount'], (float) ($item['gst_percent'] ?? 0))['gst'];
+                $saleGst += $lineGst;
+            ?>
                 <tr>
                     <td><?= $sn++ ?></td>
                     <td><strong><?= e($item['product_name']) ?></strong></td>
                     <td><code><?= e($item['sku'] ?: '—') ?></code></td>
+                    <td><?= e((string) ($item['hsn_code'] ?? '') ?: '—') ?></td>
                     <td style="text-align:right">₹<?= number_format((float) $item['rate'], 2) ?></td>
+                    <td style="text-align:right"><?= $lineGst > 0 ? '₹' . number_format($lineGst, 2) . ' @ ' . e(gst_rate_label((float) $item['gst_percent'])) . '%' : '—' ?></td>
                     <td style="text-align:center"><strong><?= number_format((int) $item['qty']) ?></strong></td>
                     <td style="text-align:right"><strong>₹<?= number_format((float) $item['amount'], 2) ?></strong></td>
                 </tr>
@@ -138,7 +145,7 @@ function number_to_words_inr(float $num): string
             </tbody>
             <tfoot>
                 <tr class="bill-totals-row" style="background:#f0f9ff;font-weight:700">
-                    <td colspan="4" style="text-align:right">Total Quantity & Grand Total:</td>
+                    <td colspan="6" style="text-align:right">Total Quantity & Grand Total<?= $saleGst > 0 ? ' (GST incl. ₹' . number_format($saleGst, 2) . ')' : '' ?>:</td>
                     <td style="text-align:center"><?= number_format(array_sum(array_column($items, 'qty'))) ?></td>
                     <td style="text-align:right;color:#0284c7;font-size:1.1rem">₹<?= number_format((float) $sale['total_amount'], 2) ?></td>
                 </tr>

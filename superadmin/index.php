@@ -105,7 +105,7 @@ $licenseOk = !empty($s['license_ok']);
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg></span>
         <div>Branding<small>Name, currency, IDs</small></div>
     </a>
-    <a class="sa-quick-link" href="../admin/login.php" target="_blank" rel="noopener">
+    <a class="sa-quick-link" href="open-admin.php" target="_blank" rel="noopener">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
         <div>Open Admin<small>Client panel</small></div>
     </a>

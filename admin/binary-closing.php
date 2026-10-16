@@ -58,11 +58,11 @@ try {
     $history = $pdo->query("
         SELECT * FROM closing_runs
         ORDER BY id DESC
-        LIMIT 15
     ")->fetchAll();
 } catch (Throwable $e) {
     $history = [];
 }
+[$history, $histPage, $histPages] = list_slice($history);
 
 $viewId = (int) ($_GET['run'] ?? 0);
 $viewItems = [];
@@ -81,6 +81,7 @@ if ($viewId > 0) {
         ");
         $it->execute([$viewId]);
         $viewItems = $it->fetchAll();
+        [$viewItems, $itemPage, $itemPages] = list_slice($viewItems, null, 'ipage');
     }
 }
 
@@ -339,6 +340,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </tbody>
                     </table>
                 </div>
+                <?php list_pager($itemPage, $itemPages, null, 'ipage'); ?>
             </div>
         </section>
     <?php endif; ?>
@@ -383,6 +385,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </tbody>
             </table>
         </div>
+        <?php list_pager($histPage, $histPages); ?>
     </section>
 </div>
 

@@ -39,12 +39,15 @@ try {
         FROM closing_runs cr
         WHERE ' . implode(' AND ', $where) . '
         ORDER BY cr.id DESC
-        LIMIT 300
     ');
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
+    $listTotal = count($rows);
+    [$rows, $listPage, $listPages] = list_slice($rows);
 } catch (Throwable $e) {
     $rows = [];
+    $listPage = 1;
+    $listPages = 1;
 }
 
 require_once __DIR__ . '/../includes/header.php';
@@ -105,4 +108,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

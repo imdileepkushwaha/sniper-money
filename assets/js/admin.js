@@ -363,6 +363,61 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    document.querySelectorAll('[data-web-upload]').forEach((box) => {
+        const input = box.querySelector('input[type="file"]');
+        const preview = box.querySelector('[data-web-preview]');
+        const nameEl = box.querySelector('[data-web-name]');
+        const drop = box.querySelector('[data-web-drop]');
+        const kind = box.getAttribute('data-web-kind') || 'image';
+        if (!input || !preview) return;
+
+        const showFile = (file) => {
+            box.classList.add('is-filled');
+            if (nameEl) nameEl.textContent = file.name;
+            if (!file.type.startsWith('image/')) return;
+            const empty = preview.querySelector('[data-web-empty]');
+            if (empty) empty.remove();
+            let thumb = preview.querySelector('[data-web-thumb]');
+            if (!thumb) {
+                thumb = document.createElement('img');
+                thumb.alt = '';
+                thumb.setAttribute('data-web-thumb', '');
+                preview.appendChild(thumb);
+            }
+            thumb.src = URL.createObjectURL(file);
+        };
+
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (file) showFile(file);
+        });
+
+        if (!drop) return;
+        ['dragenter', 'dragover'].forEach((evt) => {
+            drop.addEventListener(evt, (e) => {
+                e.preventDefault();
+                box.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+            drop.addEventListener(evt, (e) => {
+                e.preventDefault();
+                box.classList.remove('is-dragover');
+            });
+        });
+        drop.addEventListener('drop', (e) => {
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length) return;
+            const file = files[0];
+            if (kind === 'image' && !file.type.startsWith('image/')) return;
+            if (kind === 'pdf' && file.type !== 'application/pdf') return;
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            showFile(file);
+        });
+    });
+
     // Color hex picker sync (Soft UI Soft style)
     const hexPicker = document.getElementById('hexColorPicker');
     const hexInput = document.getElementById('hexCodeInput');
@@ -737,6 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Auto-submit filter forms: dropdown/date on change, text inputs debounced
     document.querySelectorAll('form.filters, form.members-filter-form, form.tpin-filters').forEach((form) => {
+        if (form.hasAttribute('data-no-autosubmit')) return;
         const method = (form.getAttribute('method') || 'get').toLowerCase();
         if (method === 'post') return;
 

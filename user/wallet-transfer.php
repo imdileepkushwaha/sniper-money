@@ -55,7 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify()) {
     $balances = wallet_get_balances($pdo, $uid);
 }
 
-$recent = wallet_transfer_rows($pdo, $uid, 12);
+$recent = wallet_transfer_rows($pdo, $uid, 100000);
+[$recent, $listPage, $listPages] = list_slice($recent);
 $toneMap = ['income' => 'g-green', 'topup' => 'g-blue', 'shopping' => 'g-purple'];
 
 require_once __DIR__ . '/includes/header.php';
@@ -192,6 +193,7 @@ $flash = get_flash();
                 <?php endforeach; endif; ?>
                 </tbody>
             </table>
+            <?php list_pager($listPage, $listPages); ?>
         </div>
     </section>
 </div>

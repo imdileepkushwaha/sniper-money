@@ -109,7 +109,8 @@ $sendable = [];
 foreach ($sourceTypes as $t) {
     $sendable[$t] = $t === 'income' ? wallet_income_available($pdo, $user) : (float) ($balances[$t] ?? 0);
 }
-$rows = wallet_p2p_rows($pdo, $uid, 40);
+$rows = wallet_p2p_rows($pdo, $uid, 100000);
+[$rows, $listPage, $listPages] = list_slice($rows);
 $txnRow = $txnOn ? txn_pwd_row($pdo, $uid) : null;
 $hasTxnPwd = txn_pwd_effective_hash($txnRow) !== '';
 $chargePct = p2p_charge_percent();
@@ -272,6 +273,7 @@ $flash = get_flash();
                 <?php endforeach; endif; ?>
                 </tbody>
             </table>
+            <?php list_pager($listPage, $listPages); ?>
         </div>
     </section>
 </div>

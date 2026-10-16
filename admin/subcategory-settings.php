@@ -79,6 +79,8 @@ $rows = $pdo->query('
     JOIN product_categories c ON c.id = s.category_id
     ORDER BY c.name, s.name
 ')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -136,7 +138,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Settings (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>All Settings (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead>
@@ -167,4 +169,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

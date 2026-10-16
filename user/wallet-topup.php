@@ -72,15 +72,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_m
 $balances = wallet_get_balances($pdo, $uid);
 $balance = (float) ($balances['topup'] ?? 0);
 $pendingSum = wallet_topup_member_pending_sum($pdo, $uid);
-$requests = wallet_topup_member_requests($pdo, $uid, 40);
-$ledgerRows = wallet_ledger_rows($pdo, $uid, 'topup', 12);
-$types = wallet_types();
+$requests = wallet_topup_member_requests($pdo, $uid, 100000);
 $pendingCount = 0;
 foreach ($requests as $rq) {
     if (($rq['status'] ?? '') === 'pending') {
         $pendingCount++;
     }
 }
+[$requests, $reqPage, $reqPages] = list_slice($requests);
+$lTotal = wallet_ledger_count($pdo, $uid, 'topup');
+$lPages = list_page_count($lTotal);
+$lpage = list_page_clamp($lTotal, null, 'lpage');
+$ledgerRows = wallet_ledger_rows($pdo, $uid, 'topup', list_per_page(), ($lpage - 1) * list_per_page());
+$types = wallet_types();
 
 $payBanks = [];
 try {
@@ -258,6 +262,7 @@ $flash = get_flash();
             <?php endforeach; endif; ?>
             </tbody>
         </table>
+        <?php list_pager($reqPage, $reqPages); ?>
     </div>
 </section>
 
@@ -303,6 +308,7 @@ $flash = get_flash();
             <?php endforeach; endif; ?>
             </tbody>
         </table>
+        <?php list_pager($lpage, $lPages, null, 'lpage'); ?>
     </div>
 </section>
 
@@ -351,18 +357,52 @@ $flash = get_flash();
                     <div class="wal-pay-online" data-wal-pay-online>
                         <div class="wal-pay-section-title">Bank account details</div>
                         <div class="wal-pay-banks">
-                            <?php foreach ($payBanks as $ba): ?>
-                                <div class="wal-pay-bank is-online">
-                                    <div class="wal-pay-bank-meta">
-                                        <strong><?= e($ba['bank_name'] ?? 'Bank') ?></strong>
-                                        <span><?= e($ba['account_name'] ?? '') ?></span>
-                                        <span>A/C: <?= e($ba['account_number'] ?? '') ?></span>
-                                        <span>IFSC: <?= e($ba['ifsc_code'] ?? '') ?></span>
-                                        <?php if (!empty($ba['branch_name'])): ?>
-                                            <span>Branch: <?= e($ba['branch_name']) ?></span>
+                            <?php foreach ($payBanks as $ba):
+                                $acctNo = trim((string) ($ba['account_number'] ?? ''));
+                                $ifsc = trim((string) ($ba['ifsc_code'] ?? ''));
+                                $holder = trim((string) ($ba['account_name'] ?? ''));
+                                $branch = trim((string) ($ba['branch_name'] ?? ''));
+                                $acctType = trim((string) ($ba['account_type'] ?? ''));
+                            ?>
+                                <article class="wal-pay-bank is-online">
+                                    <header class="wal-bank-head">
+                                        <span class="wal-bank-ico" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8"/><path d="M3 18h18"/></svg>
+                                        </span>
+                                        <div class="wal-bank-head-copy">
+                                            <strong><?= e($ba['bank_name'] ?? 'Bank') ?></strong>
+                                            <?php if ($holder !== '' || $acctType !== ''): ?>
+                                                <span><?= e(trim($holder . ($holder !== '' && $acctType !== '' ? ' · ' : '') . $acctType)) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </header>
+                                    <dl class="wal-bank-rows">
+                                        <?php if ($acctNo !== ''): ?>
+                                        <div>
+                                            <dt>Account number</dt>
+                                            <dd>
+                                                <span><?= e($acctNo) ?></span>
+                                                <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($acctNo) ?>">Copy</button>
+                                            </dd>
+                                        </div>
                                         <?php endif; ?>
-                                    </div>
-                                </div>
+                                        <?php if ($ifsc !== ''): ?>
+                                        <div>
+                                            <dt>IFSC</dt>
+                                            <dd>
+                                                <span><?= e($ifsc) ?></span>
+                                                <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($ifsc) ?>">Copy</button>
+                                            </dd>
+                                        </div>
+                                        <?php endif; ?>
+                                        <?php if ($branch !== ''): ?>
+                                        <div>
+                                            <dt>Branch</dt>
+                                            <dd><span><?= e($branch) ?></span></dd>
+                                        </div>
+                                        <?php endif; ?>
+                                    </dl>
+                                </article>
                             <?php endforeach; ?>
                         </div>
                     </div>
@@ -523,6 +563,21 @@ $flash = get_flash();
     });
     modeInputs.forEach(function (el) {
         el.addEventListener('change', syncMode);
+    });
+    dlg.querySelectorAll('[data-wal-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var value = btn.getAttribute('data-wal-copy') || '';
+            if (!value || !navigator.clipboard) return;
+            navigator.clipboard.writeText(value).then(function () {
+                var prev = btn.textContent;
+                btn.textContent = 'Copied';
+                btn.classList.add('is-copied');
+                setTimeout(function () {
+                    btn.textContent = prev;
+                    btn.classList.remove('is-copied');
+                }, 1200);
+            });
+        });
     });
     if (proofInput && fileName) {
         var upbox = proofInput.closest('.wal-upbox');

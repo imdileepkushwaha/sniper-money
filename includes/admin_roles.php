@@ -115,6 +115,12 @@ function admin_access_modules(): array
         'support' => ['label' => 'Support', 'icon' => '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>', 'pages' => [
             'support-tickets' => 'Support Tickets',
         ]],
+        'website' => ['label' => 'Website Management', 'icon' => '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>', 'pages' => [
+            'website-slider' => 'Add Slider',
+            'website-popup' => 'Add Popup',
+            'website-gallery' => 'Add Gallery',
+            'website-legal' => 'Add Legal',
+        ]],
         'masters' => ['label' => 'Utility Masters', 'icon' => '<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>', 'pages' => [
             'countries' => 'Countries',
             'states' => 'States',

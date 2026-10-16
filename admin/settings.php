@@ -79,7 +79,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'contact_state',
             'contact_country',
             'contact_pincode',
-            'contact_hours',
             'contact_map_url',
             'contact_facebook',
             'contact_instagram',
@@ -99,10 +98,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: settings.php?tab=general');
         exit;
     } elseif ($postTab === 'contact') {
+        $linkKeys = ['contact_map_url', 'contact_facebook', 'contact_instagram', 'contact_twitter', 'contact_youtube', 'contact_telegram'];
         foreach ($keysByTab['contact'] as $key) {
-            if (isset($_POST[$key])) {
-                $saveSetting($pdo, $key, trim((string) $_POST[$key]));
+            if (!isset($_POST[$key])) {
+                continue;
             }
+            $val = trim((string) $_POST[$key]);
+            if (in_array($key, $linkKeys, true) && $val !== '' && !preg_match('#^[a-z][a-z0-9+.-]*://#i', $val)) {
+                $val = 'https://' . ltrim($val, '/');
+            }
+            $saveSetting($pdo, $key, $val);
         }
         $saveSetting($pdo, 'contact_form_enabled', isset($_POST['contact_form_enabled']) ? '1' : '0');
     } else {
@@ -196,8 +201,8 @@ $logs = $pdo->query("
     LEFT JOIN admins a ON a.id = l.admin_id
     WHERE l.action NOT LIKE 'superadmin:%'
     ORDER BY l.id DESC
-    LIMIT 30
 ")->fetchAll();
+[$logs, $logPage, $logPages] = list_slice($logs, null, 'lpage');
 
 $maintenance = $settings['maintenance_mode'] ?? 'off';
 $isOnline = $maintenance !== 'on';
@@ -207,10 +212,13 @@ $contactInquiries = [];
 $contactNewCount = 0;
 if ($tab === 'contact') {
     try {
-        $contactInquiries = $pdo->query('SELECT * FROM contact_inquiries ORDER BY FIELD(status, "new","read","replied","archived"), id DESC LIMIT 50')->fetchAll();
+        $contactInquiries = $pdo->query('SELECT * FROM contact_inquiries ORDER BY FIELD(status, "new","read","replied","archived"), id DESC')->fetchAll();
+        [$contactInquiries, $inqPage, $inqPages] = list_slice($contactInquiries);
         $contactNewCount = (int) $pdo->query("SELECT COUNT(*) FROM contact_inquiries WHERE status = 'new'")->fetchColumn();
     } catch (Throwable $e) {
         $contactInquiries = [];
+        $inqPage = 1;
+        $inqPages = 1;
     }
 }
 
@@ -294,11 +302,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="settings-fields two">
                     <div class="form-group">
                         <label>Site Name</label>
-                        <input type="text" name="company_name" value="<?= e($settings['company_name'] ?? 'Binary MLM') ?>" required>
+                        <input type="text" name="company_name" value="<?= e($settings['company_name'] ?? '') ?>" required>
                     </div>
                     <div class="form-group">
                         <label>Support Email</label>
-                        <input type="email" name="support_email" value="<?= e($settings['support_email'] ?? 'support@binarymlm.com') ?>">
+                        <input type="email" name="support_email" value="<?= e($settings['support_email'] ?? '') ?>">
                     </div>
                     <div class="form-group">
                         <label>Currency</label>
@@ -376,10 +384,10 @@ require_once __DIR__ . '/../includes/header.php';
 
         <?php // Commission tab removed — rates are not editable in Client Admin settings.
         elseif ($tab === 'withdrawal' && feature_module_allowed('withdrawals')):
-            $minPayout = number_format((float) ($settings['min_withdrawal'] ?? 500), 2, '.', '');
+            $minPayout = number_format((float) ($settings['min_withdrawal'] ?? 0), 2, '.', '');
             $maxPayout = number_format((float) ($settings['max_withdrawal'] ?? 0), 2, '.', '');
-            $adminCharges = number_format((float) ($settings['processing_fee_percent'] ?? 1), 2, '.', '');
-            $tdsDeduction = number_format((float) ($settings['tds_deduction_percent'] ?? 5), 2, '.', '');
+            $adminCharges = number_format((float) ($settings['processing_fee_percent'] ?? 0), 2, '.', '');
+            $tdsDeduction = number_format((float) ($settings['tds_deduction_percent'] ?? 0), 2, '.', '');
         ?>
         <form method="post" class="settings-card">
             <input type="hidden" name="tab" value="withdrawal">
@@ -470,11 +478,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="settings-fields two">
                     <div class="form-group">
                         <label>Contact Person</label>
-                        <input type="text" name="contact_person" value="<?= e($c($settings, 'contact_person', 'Support Team')) ?>">
+                        <input type="text" name="contact_person" value="<?= e($c($settings, 'contact_person')) ?>">
                     </div>
                     <div class="form-group">
                         <label>Support Email</label>
-                        <input type="email" name="contact_email" value="<?= e($c($settings, 'contact_email', $c($settings, 'support_email', 'support@binarymlm.com'))) ?>">
+                        <input type="email" name="contact_email" value="<?= e($c($settings, 'contact_email', $c($settings, 'support_email'))) ?>">
                     </div>
                     <div class="form-group">
                         <label>Phone</label>
@@ -488,10 +496,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label>Alternate Phone</label>
                         <input type="text" name="contact_alt_phone" value="<?= e($c($settings, 'contact_alt_phone')) ?>">
-                    </div>
-                    <div class="form-group">
-                        <label>Business Hours</label>
-                        <input type="text" name="contact_hours" value="<?= e($c($settings, 'contact_hours', 'Mon–Sat, 10:00 AM – 6:00 PM')) ?>">
                     </div>
                 </div>
             </div>
@@ -516,7 +520,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="form-group">
                         <label>Country</label>
-                        <input type="text" name="contact_country" value="<?= e($c($settings, 'contact_country', 'India')) ?>">
+                        <input type="text" name="contact_country" value="<?= e($c($settings, 'contact_country')) ?>">
                     </div>
                     <div class="form-group">
                         <label>Pincode</label>
@@ -537,23 +541,24 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="settings-fields two">
                     <div class="form-group">
                         <label>Facebook</label>
-                        <input type="url" name="contact_facebook" value="<?= e($c($settings, 'contact_facebook')) ?>" placeholder="https://facebook.com/...">
+                        <input type="text" name="contact_facebook" value="<?= e($c($settings, 'contact_facebook')) ?>" placeholder="https://facebook.com/yourpage">
                     </div>
                     <div class="form-group">
                         <label>Instagram</label>
-                        <input type="url" name="contact_instagram" value="<?= e($c($settings, 'contact_instagram')) ?>">
+                        <input type="text" name="contact_instagram" value="<?= e($c($settings, 'contact_instagram')) ?>" placeholder="https://instagram.com/yourpage">
                     </div>
                     <div class="form-group">
                         <label>Twitter / X</label>
-                        <input type="url" name="contact_twitter" value="<?= e($c($settings, 'contact_twitter')) ?>">
+                        <input type="text" name="contact_twitter" value="<?= e($c($settings, 'contact_twitter')) ?>" placeholder="https://x.com/yourpage">
                     </div>
                     <div class="form-group">
                         <label>YouTube</label>
-                        <input type="url" name="contact_youtube" value="<?= e($c($settings, 'contact_youtube')) ?>">
+                        <input type="text" name="contact_youtube" value="<?= e($c($settings, 'contact_youtube')) ?>" placeholder="https://youtube.com/@yourchannel">
                     </div>
                     <div class="form-group">
                         <label>Telegram</label>
-                        <input type="url" name="contact_telegram" value="<?= e($c($settings, 'contact_telegram')) ?>">
+                        <input type="text" name="contact_telegram" value="<?= e($c($settings, 'contact_telegram')) ?>" placeholder="https://t.me/yourchannel">
+                        <small class="field-hint">Saved links appear in the website footer and on the contact page. https:// is added if you leave it out.</small>
                     </div>
                 </div>
             </div>
@@ -607,12 +612,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="cp-item">
                         <strong>Address</strong>
                         <span><?= e($fullAddress) ?></span>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($c($settings, 'contact_hours')): ?>
-                    <div class="cp-item">
-                        <strong>Hours</strong>
-                        <span><?= e($c($settings, 'contact_hours')) ?></span>
                     </div>
                     <?php endif; ?>
                 </div>
@@ -689,6 +688,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </tbody>
                 </table>
             </div>
+            <?php list_pager($inqPage, $inqPages); ?>
         </div>
 
         <?php elseif ($tab === 'security'): ?>
@@ -772,6 +772,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </tbody>
                 </table>
             </div>
+            <?php list_pager($logPage, $logPages, null, 'lpage'); ?>
         </div>
         <?php endif; ?>
     </section>

@@ -17,7 +17,7 @@ require_once __DIR__ . '/header.php';
 $uid = (int) $user['id'];
 $statusFilter = $_GET['status'] ?? '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$data = income_fetch_rows($pdo, $uid, $meta['key'], $statusFilter, $page, 15);
+$data = income_fetch_rows($pdo, $uid, $meta['key'], $statusFilter, $page, list_per_page());
 $rows = $data['rows'];
 $total = $data['total'];
 $totalPages = $data['total_pages'];
@@ -148,12 +148,6 @@ $types = income_types();
         </table>
     </div>
 
-    <?php if ($totalPages > 1): ?>
-    <div class="inc-pagination">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <a class="<?= $i === $page ? 'is-on' : '' ?>" href="?page=<?= $i ?>&status=<?= urlencode($statusFilter) ?>"><?= $i ?></a>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </section>
 <?php require_once __DIR__ . '/footer.php'; ?>

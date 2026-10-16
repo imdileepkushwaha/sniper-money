@@ -48,11 +48,12 @@ $sql = '
     ) pe ON pe.member_id = m.id
     WHERE ' . implode(' AND ', $where) . '
     ORDER BY period_earn DESC, m.total_earnings DESC
-    LIMIT 200
 ';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -80,7 +81,7 @@ require_once __DIR__ . '/../includes/header.php';
         ]);
         ?>
         <div class="stats-grid tpin-stats">
-            <div class="stat-card accent"><div class="label">Showing</div><div class="value"><?= count($rows) ?></div></div>
+            <div class="stat-card accent"><div class="label">Showing</div><div class="value"><?= (int) $listTotal ?></div></div>
         </div>
     </div>
     <div class="table-wrap">
@@ -118,4 +119,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

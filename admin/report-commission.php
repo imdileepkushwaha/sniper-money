@@ -51,11 +51,12 @@ $sql = '
     LEFT JOIN members fm ON fm.id = c.from_member_id
     WHERE ' . implode(' AND ', $where) . '
     ORDER BY c.id DESC
-    LIMIT 500
 ';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 $sumSql = 'SELECT COALESCE(SUM(c.amount),0) FROM commissions c JOIN members m ON m.id = c.member_id WHERE ' . implode(' AND ', $where);
 $sumStmt = $pdo->prepare($sumSql);
@@ -84,7 +85,7 @@ require_once __DIR__ . '/../includes/header.php';
         ]);
         ?>
         <div class="stats-grid tpin-stats">
-            <div class="stat-card accent"><div class="label">Rows</div><div class="value"><?= count($rows) ?></div></div>
+            <div class="stat-card accent"><div class="label">Rows</div><div class="value"><?= (int) $listTotal ?></div></div>
             <div class="stat-card"><div class="label">Total amount</div><div class="value" style="font-size:1.2rem"><?= currency($totalAmt) ?></div></div>
         </div>
     </div>
@@ -123,4 +124,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

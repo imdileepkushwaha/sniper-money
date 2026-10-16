@@ -49,6 +49,8 @@ if (isset($_GET['edit'])) {
 }
 
 $rows = $pdo->query('SELECT b.*, (SELECT COUNT(*) FROM bank_accounts a WHERE a.bank_id = b.id) AS acc_count FROM banks b ORDER BY b.name')->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -84,7 +86,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="panel">
-    <div class="panel-header"><h2>All Banks (<?= count($rows) ?>)</h2></div>
+    <div class="panel-header"><h2>All Banks (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
         <table class="data">
             <thead><tr><th>Bank</th><th>Code</th><th>Accounts</th><th>Status</th><th>Actions</th></tr></thead>
@@ -103,4 +105,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

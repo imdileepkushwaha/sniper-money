@@ -21,8 +21,13 @@ if ($orderId > 0) {
 }
 
 $recent = [];
+$invPage = 1;
+$invPages = 1;
 if (!$order) {
-    $recent = product_orders_for_member($pdo, $uid, 20, 0);
+    $invTotal = product_orders_count_for_member($pdo, $uid, '');
+    $invPages = list_page_count($invTotal);
+    $invPage = list_page_clamp($invTotal);
+    $recent = product_orders_for_member($pdo, $uid, list_per_page(), ($invPage - 1) * list_per_page());
 }
 
 $deliveryStatuses = product_delivery_statuses();
@@ -102,6 +107,7 @@ if ($justActivated) {
                         <?php endforeach; ?>
                         </tbody>
                     </table>
+                    <?php list_pager($invPage, $invPages); ?>
                 </div>
             <?php endif; ?>
         </section>

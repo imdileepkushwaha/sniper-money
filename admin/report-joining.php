@@ -34,11 +34,12 @@ $sql = '
     LEFT JOIN members s ON s.id = m.sponsor_id
     WHERE ' . implode(' AND ', $where) . '
     ORDER BY m.join_date DESC, m.id DESC
-    LIMIT 500
 ';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -66,7 +67,7 @@ require_once __DIR__ . '/../includes/header.php';
         ]);
         ?>
         <div class="stats-grid tpin-stats">
-            <div class="stat-card accent"><div class="label">Joins</div><div class="value"><?= count($rows) ?></div></div>
+            <div class="stat-card accent"><div class="label">Joins</div><div class="value"><?= (int) $listTotal ?></div></div>
         </div>
     </div>
     <div class="table-wrap">
@@ -107,4 +108,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

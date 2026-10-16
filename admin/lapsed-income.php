@@ -14,7 +14,7 @@ if (!in_array($reason, $reasons, true)) {
 $from = trim((string) ($_GET['from'] ?? ''));
 $to = trim((string) ($_GET['to'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 20;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $where = ['1=1'];
@@ -130,13 +130,7 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-    <div class="pagination members-pagination">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <a class="<?= $i === $page ? 'active' : '' ?>" href="?<?= e(http_build_query(array_filter(['q' => $q, 'reason' => $reason, 'from' => $from, 'to' => $to, 'page' => $i]))) ?>"><?= $i ?></a>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

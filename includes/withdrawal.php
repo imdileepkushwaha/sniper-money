@@ -62,7 +62,7 @@ function wd_available_balance(PDO $pdo, array $user): float
 
 function wd_min_amount(): float
 {
-    return max(0, (float) setting('min_withdrawal', '500'));
+    return max(0, (float) setting('min_withdrawal', '0'));
 }
 
 function wd_max_amount(): float
@@ -72,12 +72,12 @@ function wd_max_amount(): float
 
 function wd_tds_percent(): float
 {
-    return max(0.0, (float) setting('tds_deduction_percent', '5'));
+    return max(0.0, (float) setting('tds_deduction_percent', '0'));
 }
 
 function wd_fee_percent(): float
 {
-    return max(0.0, (float) setting('processing_fee_percent', '1'));
+    return max(0.0, (float) setting('processing_fee_percent', '0'));
 }
 
 /**

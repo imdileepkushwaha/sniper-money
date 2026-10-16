@@ -122,6 +122,9 @@ $flash = get_flash();
                             <h3><?= e($line['product_name']) ?></h3>
                             <div class="ck-item-tags">
                                 <span>PV <?= number_format((float) $line['unit_bv'], 0) ?></span>
+                                <?php if ((float) ($line['gst_percent'] ?? 0) > 0): ?>
+                                    <span>GST <?= e(gst_rate_label((float) $line['gst_percent'])) ?>% incl.</span>
+                                <?php endif; ?>
                             </div>
                             <div class="ck-item-price">
                                 <strong><?= currency($price) ?></strong>

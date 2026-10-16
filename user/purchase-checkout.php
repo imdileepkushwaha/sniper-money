@@ -445,6 +445,9 @@ $flash = get_flash();
                     <strong><?= currency((float) $line['line_total']) ?></strong>
                 </div>
                 <?php endforeach; ?>
+                <?php if ((float) ($built['gst_total'] ?? 0) > 0): ?>
+                <div class="ck-sum-row"><span>GST (included)</span><strong><?= currency((float) $built['gst_total']) ?></strong></div>
+                <?php endif; ?>
                 <div class="ck-sum-row"><span>Subtotal</span><strong><?= currency($subtotal) ?></strong></div>
                 <div class="ck-sum-row"><span>Total PV</span><strong><?= number_format($totalBv, 2) ?></strong></div>
                 <div class="ck-sum-row is-total"><span>Total Amount</span><strong><?= currency($subtotal) ?></strong></div>

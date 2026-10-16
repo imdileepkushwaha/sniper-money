@@ -40,6 +40,8 @@ foreach ($rows as $r) {
     $totalMembers += (int) $r['cnt'];
     $totalRevenue += (float) $r['revenue'];
 }
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -96,4 +98,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -180,7 +180,7 @@ BEGIN
                 LIMIT 1;
 
                 IF v_pct IS NULL THEN
-                    SET v_pct = 5;
+                    SET v_pct = 0;
                 END IF;
 
                 IF v_sponsor_id IS NOT NULL AND v_sponsor_id > 0 AND v_pkg_amount > 0 THEN

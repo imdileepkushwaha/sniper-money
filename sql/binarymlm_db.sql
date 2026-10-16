@@ -131,54 +131,49 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 INSERT INTO admins (username, email, password, full_name) VALUES
 ('admin', 'admin@binarymlm.com', '$2y$10$HV.v4CvAhCF8iW4CkhlaB.NCNXIvGP1agMwXKubzBKDusDlSNLHbi', 'Super Admin');
 
--- Default packages
-INSERT INTO packages (name, amount, bv, daily_roi, validity_days, description) VALUES
-('Starter Plan', 1000.00, 1000.00, 1.00, 30, 'Access level 1-5 commissions, binary node placement'),
-('Silver Plan', 2500.00, 2500.00, 1.25, 45, 'Access level 1-8 commissions, priority matching'),
-('Gold Plan', 5000.00, 5000.00, 1.50, 60, 'Full level access, matching bonus eligible'),
-('Platinum Plan', 10000.00, 10000.00, 2.00, 90, 'Premium package with maximum earning potential');
+-- Packages are not seeded. Client Admin adds plans after login (Admin → Packages).
 
 -- Default settings
 INSERT INTO settings (setting_key, setting_value) VALUES
-('company_name', 'Binary MLM'),
+('company_name', ''),
+('support_email', ''),
 ('member_id_prefix', 'MLM'),
 ('member_id_pad', '5'),
-('binary_commission_percent', '10'),
-('referral_commission_percent', '5'),
+('binary_commission_percent', '0'),
+('referral_commission_percent', '0'),
 ('matching_commission_percent', '0'),
 ('binary_flush_pairs', '0'),
-('binary_pair_bv', '1000'),
+('binary_pair_bv', '0'),
 ('binary_income_enabled', '1'),
 ('level_income_enabled', '1'),
 ('level_income_levels', '10'),
-('level_1_percent', '5'),
-('level_2_percent', '3'),
-('level_3_percent', '2'),
-('level_4_percent', '1'),
-('level_5_percent', '1'),
-('level_6_percent', '0.5'),
-('level_7_percent', '0.5'),
-('level_8_percent', '0.5'),
-('level_9_percent', '0.5'),
-('level_10_percent', '0.5'),
-('min_withdrawal', '500'),
+('level_1_percent', '0'),
+('level_2_percent', '0'),
+('level_3_percent', '0'),
+('level_4_percent', '0'),
+('level_5_percent', '0'),
+('level_6_percent', '0'),
+('level_7_percent', '0'),
+('level_8_percent', '0'),
+('level_9_percent', '0'),
+('level_10_percent', '0'),
+('min_withdrawal', '0'),
 ('max_withdrawal', '0'),
-('processing_fee_percent', '1'),
-('tds_deduction_percent', '5'),
+('processing_fee_percent', '0'),
+('tds_deduction_percent', '0'),
 ('daily_closing_admin_charge', '0'),
 ('currency', 'INR'),
 ('currency_symbol', '₹'),
-('contact_person', 'Support Team'),
-('contact_phone', '+91 98765 43210'),
-('contact_whatsapp', '919876543210'),
-('contact_email', 'support@binarymlm.com'),
+('contact_person', ''),
+('contact_phone', ''),
+('contact_whatsapp', ''),
+('contact_email', ''),
 ('contact_alt_phone', ''),
-('contact_address', 'Office No. 12, Business Hub'),
-('contact_city', 'Mumbai'),
-('contact_state', 'Maharashtra'),
-('contact_country', 'India'),
-('contact_pincode', '400001'),
-('contact_hours', 'Mon–Sat, 10:00 AM – 6:00 PM'),
+('contact_address', ''),
+('contact_city', ''),
+('contact_state', ''),
+('contact_country', ''),
+('contact_pincode', ''),
 ('contact_map_url', ''),
 ('contact_facebook', ''),
 ('contact_instagram', ''),
@@ -186,7 +181,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('contact_youtube', ''),
 ('contact_telegram', ''),
 ('contact_form_enabled', '1'),
-('contact_form_notify_email', 'support@binarymlm.com'),
+('contact_form_notify_email', ''),
 ('plan_mode', 'hybrid'),
 ('feature_preset', 'hybrid_full'),
 ('feature_package_enabled', '1'),
@@ -250,6 +245,4 @@ CREATE TABLE IF NOT EXISTS topup_pin_transfers (
     INDEX idx_tpin_tr_to (to_member_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Sample root member (password: member123)
-INSERT INTO members (member_id, username, email, password, full_name, phone, package_id, status) VALUES
-('MLM00001', 'rootuser', 'root@binarymlm.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Root Member', '9999999999', 4, 'active');
+-- Members are not seeded. Client Admin adds the first member after login.

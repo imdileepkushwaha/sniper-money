@@ -353,13 +353,13 @@ function member_id_pad(): int
     return max(3, min(8, (int) setting('member_id_pad', '5')));
 }
 
-/** Next sample ID for settings preview (does not reserve). */
+/** Sample ID for settings preview (does not reserve). */
 function member_id_preview(PDO $pdo): string
 {
     $prefix = member_id_prefix();
     $pad = member_id_pad();
-    $next = member_id_next_number($pdo, $prefix);
-    return $prefix . str_pad((string) $next, $pad, '0', STR_PAD_LEFT);
+    $n = random_int(1, (10 ** $pad) - 1);
+    return $prefix . str_pad((string) $n, $pad, '0', STR_PAD_LEFT);
 }
 
 function member_id_next_number(PDO $pdo, string $prefix): int
@@ -385,18 +385,17 @@ function generate_member_id(PDO $pdo): string
 {
     $prefix = member_id_prefix();
     $pad = member_id_pad();
-    $start = member_id_next_number($pdo, $prefix);
-
+    $max = (10 ** $pad) - 1;
     $check = $pdo->prepare('SELECT id FROM members WHERE member_id = ? LIMIT 1');
-    for ($n = $start; $n < $start + 100000; $n++) {
-        $code = $prefix . str_pad((string) $n, $pad, '0', STR_PAD_LEFT);
+    for ($i = 0; $i < 40; $i++) {
+        $code = $prefix . str_pad((string) random_int(1, $max), $pad, '0', STR_PAD_LEFT);
         $check->execute([$code]);
         if (!$check->fetch()) {
             return $code;
         }
     }
 
-    return $prefix . strtoupper(bin2hex(random_bytes(3)));
+    return $prefix . strtoupper(bin2hex(random_bytes(4)));
 }
 
 require_once __DIR__ . '/../includes/utility.php';
@@ -413,7 +412,7 @@ try {
     // ignore during early install
 }
 
-const APP_SCHEMA_VERSION = '2026.10.06e';
+const APP_SCHEMA_VERSION = '2026.10.12a';
 
 /**
  * Create every table/column used inside money transactions once, outside any
@@ -426,7 +425,7 @@ function app_schema_bootstrap(PDO $pdo, bool $force = false): void
     }
     $inc = __DIR__ . '/../includes/';
     foreach (['wallet', 'closing', 'activation', 'tpin', 'withdrawal', 'txn_password', 'product_orders',
-              'package_products', 'franchise', 'wallet_topup', 'registration', 'password-reset', 'kyc', 'support'] as $f) {
+              'package_products', 'franchise', 'wallet_topup', 'registration', 'password-reset', 'kyc', 'support', 'website'] as $f) {
         require_once $inc . $f . '.php';
     }
     foreach ([
@@ -435,7 +434,7 @@ function app_schema_bootstrap(PDO $pdo, bool $force = false): void
         'product_orders_ensure_tables', 'product_orders_ensure_fulfillment_columns', 'product_orders_ensure_gst_columns', 'product_shipping_ensure_table',
         'package_products_ensure_table', 'franchise_ensure_tables', 'wallet_topup_ensure_requests_table',
         'ensure_member_registration_columns', 'ensure_password_resets_table', 'ensure_kyc_documents_table',
-        'login_throttle_ensure', 'support_ensure_tables', 'admin_roles_ensure_schema',
+        'login_throttle_ensure', 'support_ensure_tables', 'admin_roles_ensure_schema', 'website_ensure_tables',
     ] as $fn) {
         try {
             $fn($pdo);

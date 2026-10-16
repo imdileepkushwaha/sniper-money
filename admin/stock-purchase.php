@@ -90,8 +90,8 @@ $recent = $pdo->query('
     FROM stock_purchases sp
     JOIN product_vendors v ON v.id = sp.vendor_id
     ORDER BY sp.id DESC
-    LIMIT 15
 ')->fetchAll();
+[$recent, $listPage, $listPages] = list_slice($recent);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -265,4 +265,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

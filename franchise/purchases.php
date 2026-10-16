@@ -68,18 +68,25 @@ $purchases = franchise_purchases($pdo, array_merge($filters, ['franchisee_id' =>
                     <th>#</th>
                     <th>Product</th>
                     <th>SKU</th>
+                    <th>HSN</th>
                     <th>Rate</th>
+                    <th>GST (incl.)</th>
                     <th>Quantity</th>
                     <th>Total Amount</th>
                 </tr>
             </thead>
             <tbody>
-            <?php $i = 1; foreach ($viewItems as $it): ?>
+            <?php $i = 1; $purchaseGst = 0.0; foreach ($viewItems as $it):
+                $lineGst = gst_split_inclusive((float) $it['amount'], (float) ($it['gst_percent'] ?? 0))['gst'];
+                $purchaseGst += $lineGst;
+            ?>
                 <tr>
                     <td><?= $i++ ?></td>
                     <td><strong><?= e($it['product_name']) ?></strong></td>
                     <td><code><?= e($it['sku'] ?: '—') ?></code></td>
+                    <td><?= e((string) ($it['hsn_code'] ?? '') ?: '—') ?></td>
                     <td>₹<?= number_format((float) $it['rate'], 2) ?></td>
+                    <td><?= $lineGst > 0 ? '₹' . number_format($lineGst, 2) . ' @ ' . e(gst_rate_label((float) $it['gst_percent'])) . '%' : '—' ?></td>
                     <td><strong><?= number_format((int) $it['qty']) ?></strong></td>
                     <td><strong>₹<?= number_format((float) $it['amount'], 2) ?></strong></td>
                 </tr>
@@ -87,7 +94,7 @@ $purchases = franchise_purchases($pdo, array_merge($filters, ['franchisee_id' =>
             </tbody>
             <tfoot>
                 <tr class="bill-totals-row">
-                    <td colspan="4" style="text-align:right">Grand Total:</td>
+                    <td colspan="6" style="text-align:right">Grand Total<?= $purchaseGst > 0 ? ' (GST incl. ₹' . number_format($purchaseGst, 2) . ')' : '' ?>:</td>
                     <td><?= number_format(array_sum(array_column($viewItems, 'qty'))) ?> Units</td>
                     <td>₹<?= number_format((float) $viewPurchase['total_amount'], 2) ?></td>
                 </tr>

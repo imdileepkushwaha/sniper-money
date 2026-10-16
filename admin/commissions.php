@@ -99,7 +99,7 @@ if (isset($_GET['cancel'])) {
 $typeFilter = $_GET['type'] ?? '';
 $statusFilter = $_GET['status'] ?? '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 20;
+$perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $where = ['1=1'];
@@ -241,14 +241,7 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-    <div class="pagination">
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <?php if ($i === $page): ?><span class="current"><?= $i ?></span>
-            <?php else: ?><a href="?page=<?= $i ?>&type=<?= urlencode($typeFilter) ?>&status=<?= urlencode($statusFilter) ?>"><?= $i ?></a><?php endif; ?>
-        <?php endfor; ?>
-    </div>
-    <?php endif; ?>
+    <?php list_pager($page, $totalPages); ?>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

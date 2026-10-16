@@ -33,7 +33,7 @@ if ($status !== '' && in_array($status, ['active', 'inactive'], true)) {
 }
 
 $sql = '
-    SELECT p.id, p.name, p.sku, p.stock_qty, p.status,
+    SELECT p.id, p.name, p.sku, p.stock_qty, p.status, p.gst_percent, p.hsn_code,
            c.name AS category_name,
            ss.min_stock_alert
     FROM products p
@@ -77,6 +77,8 @@ foreach ($allRows as $r) {
     }
     $rows[] = $r;
 }
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 $catOpts = ['' => 'All categories'];
 foreach ($categories as $c) {
@@ -124,6 +126,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Product</th>
                     <th>SKU</th>
                     <th>Category</th>
+                    <th>GST</th>
+                    <th>HSN</th>
                     <th>Stock Qty</th>
                     <th>Min Alert</th>
                     <th>Status</th>
@@ -131,7 +135,7 @@ require_once __DIR__ . '/../includes/header.php';
             </thead>
             <tbody>
             <?php if (!$rows): ?>
-                <tr><td colspan="6" style="text-align:center;padding:1.2rem;color:#64748b">No products match these filters.</td></tr>
+                <tr><td colspan="8" style="text-align:center;padding:1.2rem;color:#64748b">No products match these filters.</td></tr>
             <?php else: foreach ($rows as $r): ?>
                 <tr<?= $r['_low'] ? ' style="background:rgba(225,29,72,.06)"' : '' ?>>
                     <td>
@@ -142,6 +146,8 @@ require_once __DIR__ . '/../includes/header.php';
                     </td>
                     <td><?= e($r['sku'] ?? '—') ?></td>
                     <td><?= e($r['category_name'] ?? '—') ?></td>
+                    <td><?= (float) ($r['gst_percent'] ?? 0) > 0 ? e(gst_rate_label((float) $r['gst_percent'])) . '%' : '—' ?></td>
+                    <td><?= e((string) ($r['hsn_code'] ?? '') ?: '—') ?></td>
                     <td><strong><?= (int) $r['stock_qty'] ?></strong></td>
                     <td><?= (int) $r['_alert'] ?></td>
                     <td><?= status_badge($r['status']) ?></td>
@@ -152,4 +158,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

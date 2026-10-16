@@ -1221,6 +1221,37 @@ img { max-width: 100%; display: block; }
     max-width: 32rem;
 }
 
+.lp-foot-social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-top: 1.2rem;
+}
+
+.lp-foot-social a {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: rgba(244, 247, 250, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.lp-foot-social a:hover {
+    color: #fff;
+    border-color: rgba(94, 234, 212, 0.45);
+    background: rgba(18, 129, 122, 0.28);
+    transform: translateY(-2px);
+}
+
+.lp-foot-social svg {
+    width: 18px;
+    height: 18px;
+}
+
 .lp-foot-join {
     display: inline-flex;
     align-items: center;

@@ -252,18 +252,7 @@ CREATE TABLE IF NOT EXISTS commodity_prices (
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO product_categories (name, description) VALUES
-('General', 'Default product category'),
-('Wellness', 'Health and wellness products')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
-
-INSERT INTO product_sizes (name, sort_order) VALUES
-('S', 1), ('M', 2), ('L', 3), ('XL', 4), ('One Size', 5)
-ON DUPLICATE KEY UPDATE name = VALUES(name);
-
-INSERT INTO product_colors (name, hex_code) VALUES
-('Red', '#dc3545'), ('Blue', '#0d6efd'), ('Green', '#28a745'), ('Black', '#212529'), ('White', '#ffffff')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
+-- Product categories, sizes and colors are not seeded. Admin adds them after login.
 
 -- ========== KYC / Password / Closing / Activation ==========
 CREATE TABLE IF NOT EXISTS password_resets (

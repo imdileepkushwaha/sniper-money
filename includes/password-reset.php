@@ -74,23 +74,21 @@ function pw_reset_find_valid(PDO $pdo, string $token): ?array
         return null;
     }
     $hash = hash('sha256', $token);
+    // Compare expiry with MySQL NOW(), the same clock that set DATE_ADD(..., 1 HOUR).
+    // PHP time() is Asia/Kolkata; a server MySQL in UTC would otherwise mark a fresh link expired.
     $stmt = $pdo->prepare('
         SELECT r.id AS reset_id, r.member_id AS mid, r.expires_at, r.used_at,
                m.member_id, m.username, m.email, m.full_name, m.status
         FROM password_resets r
         INNER JOIN members m ON m.id = r.member_id
         WHERE r.token_hash = ?
+          AND r.used_at IS NULL
+          AND r.expires_at > NOW()
         LIMIT 1
     ');
     $stmt->execute([$hash]);
     $row = $stmt->fetch();
     if (!$row) {
-        return null;
-    }
-    if (!empty($row['used_at'])) {
-        return null;
-    }
-    if (strtotime($row['expires_at']) < time()) {
         return null;
     }
     if (($row['status'] ?? '') === 'blocked') {

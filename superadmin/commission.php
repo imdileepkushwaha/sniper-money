@@ -121,11 +121,11 @@ $levelCount = max(1, min(20, (int) ($settings['level_income_levels'] ?? 10)));
         <div class="sa-form-grid">
             <div class="form-group">
                 <label>Binary commission %</label>
-                <input type="number" step="0.01" min="0" name="binary_commission_percent" value="<?= e($settings['binary_commission_percent'] ?? '10') ?>">
+                <input type="number" step="0.01" min="0" name="binary_commission_percent" value="<?= e($settings['binary_commission_percent'] ?? '0') ?>">
             </div>
             <div class="form-group">
                 <label>Referral commission %</label>
-                <input type="number" step="0.01" min="0" name="referral_commission_percent" value="<?= e($settings['referral_commission_percent'] ?? '5') ?>">
+                <input type="number" step="0.01" min="0" name="referral_commission_percent" value="<?= e($settings['referral_commission_percent'] ?? '0') ?>">
             </div>
             <div class="form-group">
                 <label>Matching commission %</label>
@@ -133,7 +133,7 @@ $levelCount = max(1, min(20, (int) ($settings['level_income_levels'] ?? 10)));
             </div>
             <div class="form-group">
                 <label>Pair BV</label>
-                <input type="number" step="0.01" min="0" name="binary_pair_bv" value="<?= e($settings['binary_pair_bv'] ?? '1000') ?>">
+                <input type="number" step="0.01" min="0" name="binary_pair_bv" value="<?= e($settings['binary_pair_bv'] ?? '0') ?>">
             </div>
             <div class="form-group">
                 <label>Binary Matching Ratio</label>

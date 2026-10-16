@@ -67,6 +67,9 @@ $reportOpen = in_array($currentPage, $reportPages, true);
 $tpinPages = ['tpin', 'tpin-transfer', 'tpin-report'];
 $tpinOpen = in_array($currentPage, $tpinPages, true);
 
+$websitePages = ['website-slider', 'website-popup', 'website-gallery', 'website-legal'];
+$websiteOpen = in_array($currentPage, $websitePages, true);
+
 $notifyCount = 0;
 $actNotifyCount = 0;
 $topupNotifyCount = 0;
@@ -439,6 +442,24 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <?php endif; ?>
 
+                <?php if (admin_can_any($websitePages)): ?>
+                <div class="nav-group <?= $websiteOpen ? 'open' : '' ?>" data-nav-group>
+                    <button type="button" class="nav-link nav-group-toggle <?= $websiteOpen ? 'active' : '' ?>" data-nav-toggle>
+                        <span class="nav-link-left">
+                            <?= nav_ico('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>') ?>
+                            <span class="nav-label">Website Management</span>
+                        </span>
+                        <?= $chevronDown ?>
+                    </button>
+                    <div class="nav-submenu">
+                        <?= $navSub('website-slider', 'Add Slider', $currentPage) ?>
+                        <?= $navSub('website-popup', 'Add Popup', $currentPage) ?>
+                        <?= $navSub('website-gallery', 'Add Gallery', $currentPage) ?>
+                        <?= $navSub('website-legal', 'Add Legal', $currentPage) ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <?php if ($can('settings')): ?>
                 <a href="settings.php" class="nav-link <?= $currentPage === 'settings' ? 'active' : '' ?>">
                     <span class="nav-link-left">
@@ -592,6 +613,9 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 } else {
                     $breadcrumbs[count($breadcrumbs) - 1] = ['label' => $pageLabel, 'href' => null];
                 }
+            } elseif ($websiteOpen) {
+                $breadcrumbs[] = ['label' => 'Website Management', 'href' => null];
+                $breadcrumbs[] = ['label' => $pageLabel, 'href' => null];
             } elseif ($utilityOpen) {
                 $breadcrumbs[] = ['label' => 'Utility', 'href' => null];
                 $breadcrumbs[] = ['label' => $pageLabel, 'href' => null];

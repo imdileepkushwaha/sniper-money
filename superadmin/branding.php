@@ -213,7 +213,9 @@ $favUrl = company_favicon_url();
         if (pName && name) pName.textContent = name.value || 'Company';
         var pre = (prefix && prefix.value ? prefix.value : 'MLM').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'MLM';
         var n = Math.max(3, Math.min(8, parseInt(pad && pad.value ? pad.value : '5', 10) || 5));
-        if (pId) pId.textContent = pre + String(1).padStart(n, '0');
+        var span = Math.pow(10, n) - 1;
+        var sample = String(Math.floor(Math.random() * span) + 1).padStart(n, '0');
+        if (pId) pId.textContent = pre + sample;
         if (pCur) pCur.textContent = ((sym && sym.value) || '₹') + ' / ' + ((cur && cur.value) || 'INR');
     }
     [name, prefix, pad, cur, sym].forEach(function (el) {

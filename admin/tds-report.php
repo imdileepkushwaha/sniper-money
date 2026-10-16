@@ -98,10 +98,11 @@ $list = $pdo->prepare("
     JOIN members m ON m.id = w.member_id
     WHERE {$whereSql}
     ORDER BY w.id DESC
-    LIMIT 300
 ");
 $list->execute($params);
 $rows = $list->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 $exportQs = http_build_query(array_filter([
     'from' => $from,
@@ -186,4 +187,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

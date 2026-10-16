@@ -76,18 +76,21 @@ $pinSql = '
     LEFT JOIN members um ON um.id = tp.used_by
     WHERE ' . implode(' AND ', $where) . '
     ORDER BY tp.id DESC
-    LIMIT 500
 ';
 $pinStmt = $pdo->prepare($pinSql);
 $pinStmt->execute($params);
 $pinRows = $pinStmt->fetchAll();
+$pinTotal = count($pinRows);
+[$pinRows, $pinPage, $pinPages] = list_slice($pinRows);
 
 $transferRows = tpin_admin_transfers($pdo, [
     'q' => $q,
     'from' => $fromDate,
     'to' => $toDate,
     'package_id' => $pkgFilter,
-], 500);
+], 100000);
+$transferTotal = count($transferRows);
+[$transferRows, $transferPage, $transferPages] = list_slice($transferRows, null, 'tpage');
 
 $hasFilter = $q !== '' || $status !== '' || $pkgFilter > 0 || $fromDate !== '' || $toDate !== '';
 
@@ -221,7 +224,8 @@ $flash = get_flash();
                 </tbody>
             </table>
         </div>
-        <p class="tpin-panel-sub" style="padding:.75rem 1.25rem 1.25rem">Showing <?= count($transferRows) ?> transfer(s)</p>
+        <?php list_pager($transferPage, $transferPages, null, 'tpage'); ?>
+        <p class="tpin-panel-sub" style="padding:.75rem 1.25rem 1.25rem">Showing <?= (int) $transferTotal ?> transfer(s)</p>
         <?php endif; ?>
     <?php else: ?>
         <?php if (!$pinRows): ?>
@@ -281,7 +285,8 @@ $flash = get_flash();
                 </tbody>
             </table>
         </div>
-        <p class="tpin-panel-sub" style="padding:.75rem 1.25rem 1.25rem">Showing <?= count($pinRows) ?> pin(s)</p>
+        <?php list_pager($pinPage, $pinPages); ?>
+        <p class="tpin-panel-sub" style="padding:.75rem 1.25rem 1.25rem">Showing <?= (int) $pinTotal ?> pin(s)</p>
         <?php endif; ?>
     <?php endif; ?>
 </div>

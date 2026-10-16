@@ -915,7 +915,7 @@ function tpin_admin_transfers(PDO $pdo, array $filters = [], int $limit = 300): 
         JOIN members tm ON tm.id = t.to_member_id
         WHERE ' . implode(' AND ', $where) . '
         ORDER BY t.id DESC
-        LIMIT ' . max(1, min(1000, $limit));
+        LIMIT ' . max(1, min(100000, $limit));
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll();

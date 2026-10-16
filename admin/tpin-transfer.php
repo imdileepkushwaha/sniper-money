@@ -132,7 +132,8 @@ try {
     $transferTotal = 0;
 }
 
-$recent = tpin_admin_transfers($pdo, [], 12);
+$recent = tpin_admin_transfers($pdo, [], 100000);
+[$recent, $listPage, $listPages] = list_slice($recent);
 
 require_once __DIR__ . '/../includes/header.php';
 $flash = get_flash();
@@ -284,6 +285,7 @@ $flash = get_flash();
             </tbody>
         </table>
     </div>
+    <?php list_pager($listPage, $listPages); ?>
     <?php endif; ?>
 </div>
 

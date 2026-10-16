@@ -42,13 +42,15 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
+$listTotal = count($rows);
+[$rows, $listPage, $listPages] = list_slice($rows);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="panel">
     <div class="panel-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem">
-        <h2>All Products (<?= count($rows) ?>)</h2>
+        <h2>All Products (<?= (int) $listTotal ?>)</h2>
         <form method="get" class="filters" style="margin:0">
             <div class="form-group">
                 <input type="text" name="q" placeholder="Search name / SKU" value="<?= e($q) ?>">
@@ -69,6 +71,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Size</th>
                     <th>Color</th>
                     <th>Price</th>
+                    <th>GST</th>
+                    <th>HSN</th>
                     <th>PV</th>
                     <th>Stock</th>
                     <th>Status</th>
@@ -76,7 +80,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </tr>
             </thead>
             <tbody>
-            <?php if (!$rows): ?><tr><td colspan="11">No products found.</td></tr>
+            <?php if (!$rows): ?><tr><td colspan="13">No products found.</td></tr>
             <?php else: foreach ($rows as $r): ?>
                 <tr>
                     <td><strong><?= e($r['name']) ?></strong></td>
@@ -86,6 +90,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= e($r['size_name'] ?? '—') ?></td>
                     <td><?= e($r['color_name'] ?? '—') ?></td>
                     <td><?= currency((float)$r['price']) ?></td>
+                    <td><?= (float) ($r['gst_percent'] ?? 0) > 0 ? e(gst_rate_label((float) $r['gst_percent'])) . '%' : '—' ?></td>
+                    <td><?= e((string) ($r['hsn_code'] ?? '') ?: '—') ?></td>
                     <td><?= number_format((float) ($r['bv'] ?? 0), 2) ?></td>
                     <td><?= (int)$r['stock_qty'] ?></td>
                     <td><?= status_badge($r['status']) ?></td>
@@ -102,4 +108,5 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 </div>
+<?php list_pager($listPage, $listPages); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
