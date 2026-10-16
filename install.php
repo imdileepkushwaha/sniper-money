@@ -1,9 +1,9 @@
 <?php
 /**
  * Binary MLM - One-time Installer
- * Runs only once. After a successful install it writes config/install.lock and
- * refuses to run again; it also refuses any database that already has an admin.
- * To reinstall on purpose, delete config/install.lock and use an empty database.
+ * After a successful install it writes config/install.lock and will not run again.
+ * A new server must not include that lock file. The form then asks for the new database.
+ * Do not point the form at a database that already has an admin.
  */
 date_default_timezone_set('Asia/Kolkata');
 $installLockFile = __DIR__ . '/config/install.lock';
@@ -16,42 +16,7 @@ function install_write_lock(string $file, string $dbName): void
     ], JSON_PRETTY_PRINT) . "\n", LOCK_EX);
 }
 
-/** True when the app's saved database already has at least one admin. */
-function install_existing_detected(string $lockFile): bool
-{
-    if (!is_file(__DIR__ . '/includes/db_admin.php')) {
-        return false;
-    }
-    try {
-        require_once __DIR__ . '/includes/db_admin.php';
-        $creds = db_admin_load_credentials();
-        foreach (['offline', 'online'] as $side) {
-            $cfg = $creds[$side] ?? [];
-            if (empty($cfg['name'])) {
-                continue;
-            }
-            try {
-                $pdo = new PDO(
-                    'mysql:host=' . $cfg['host'] . ';port=' . ($cfg['port'] ?? '3306') . ';dbname=' . $cfg['name'] . ';charset=utf8mb4',
-                    $cfg['user'],
-                    $cfg['pass'],
-                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3]
-                );
-                if ((int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn() > 0) {
-                    install_write_lock($lockFile, (string) $cfg['name']);
-                    return true;
-                }
-            } catch (Throwable $e) {
-                // this side not reachable / not installed
-            }
-        }
-    } catch (Throwable $e) {
-        return false;
-    }
-    return false;
-}
-
-if (is_file($installLockFile) || install_existing_detected($installLockFile)) {
+if (is_file($installLockFile)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=utf-8');
     ?>

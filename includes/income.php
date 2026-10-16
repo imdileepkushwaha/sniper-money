@@ -2,6 +2,7 @@
 /**
  * User income / commission report helpers
  */
+require_once __DIR__ . '/../config/database.php';
 
 /** Full catalog of income types (for historical filters / meta lookup). */
 function income_types_catalog(): array

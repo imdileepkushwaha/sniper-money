@@ -9,6 +9,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             continue;
         }
         $val = trim((string) $_POST[$key]);
+        if ($key === 'currency_symbol') {
+            $val = currency_symbol_normalize($val, (string) ($_POST['currency'] ?? setting('currency', 'INR')));
+        }
         if ($key === 'member_id_prefix') {
             $val = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $val) ?? '');
             if ($val === '') {
@@ -66,7 +69,7 @@ $prefix = setting('member_id_prefix', 'MLM');
 $pad = (int) setting('member_id_pad', '5');
 $sampleId = $prefix . str_pad('1', $pad, '0', STR_PAD_LEFT);
 $currency = setting('currency', 'INR');
-$symbol = setting('currency_symbol', '₹');
+$symbol = currency_symbol();
 $logoUrl = company_logo_url();
 $favUrl = company_favicon_url();
 ?>

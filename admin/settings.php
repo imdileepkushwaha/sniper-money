@@ -119,6 +119,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($key === 'maintenance_mode') {
                     $val = ($val === 'on') ? 'on' : 'off';
                 }
+                if ($key === 'currency_symbol') {
+                    $val = currency_symbol_normalize($val, (string) ($_POST['currency'] ?? setting('currency', 'INR')));
+                }
                 $saveSetting($pdo, $key, $val);
             }
         }
@@ -314,7 +317,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="form-group">
                         <label>Currency Symbol</label>
-                        <input type="text" name="currency_symbol" value="<?= e($settings['currency_symbol'] ?? '₹') ?>">
+                        <input type="text" name="currency_symbol" value="<?= e(currency_symbol()) ?>">
                     </div>
                 </div>
             </div>

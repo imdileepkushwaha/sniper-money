@@ -187,33 +187,44 @@ function user_logout_session(): void
 
 function currency(float $amount): string
 {
-    $symbol = currency_symbol();
-    $code = strtoupper(setting('currency', 'INR'));
+    return htmlspecialchars(currency_symbol(), ENT_QUOTES, 'UTF-8') . number_format($amount, 2);
+}
 
-    // Prefer HTML entity for INR so encoding never breaks (avoids mojibake like â‚¹)
-    if ($symbol === '₹' || strtoupper($code) === 'INR' || $symbol === 'Rs' || $symbol === 'Rs.') {
-        return '&#8377;' . number_format($amount, 2);
+/** True when a saved symbol is empty or a broken rupee (â‚¹ / &#8377;). */
+function currency_symbol_is_broken(string $symbol): bool
+{
+    $symbol = trim($symbol);
+    if ($symbol === '' || $symbol === '?' || $symbol === '??') {
+        return true;
     }
+    return (bool) preg_match('/â|Ã.|Ôé|&#0*8377;|&amp;#0*8377;/u', $symbol);
+}
 
-    return htmlspecialchars($symbol, ENT_QUOTES, 'UTF-8') . number_format($amount, 2);
+/** Normalize a symbol. Broken or INR aliases become the real rupee sign. */
+function currency_symbol_normalize(string $symbol, string $code = 'INR'): string
+{
+    $symbol = trim($symbol);
+    $code = strtoupper(trim($code));
+    $rupee = "\u{20B9}";
+    if ($symbol === $rupee || strcasecmp($symbol, 'rs') === 0 || strcasecmp($symbol, 'rs.') === 0 || strcasecmp($symbol, 'inr') === 0 || currency_symbol_is_broken($symbol)) {
+        return $rupee;
+    }
+    if ($symbol === '' && ($code === '' || $code === 'INR')) {
+        return $rupee;
+    }
+    return $symbol;
 }
 
 /** Normalized currency symbol for display (fixes corrupted UTF-8 in DB). */
 function currency_symbol(): string
 {
-    $symbol = trim(setting('currency_symbol', '₹'));
-    $code = strtoupper(setting('currency', 'INR'));
-    if ($symbol === '' || $symbol === '₹' || $code === 'INR' || $symbol === 'Rs' || $symbol === 'Rs.'
-        || preg_match('/Ôé╣|Ã¢|â‚¹/u', $symbol)) {
-        return '₹';
-    }
-    return $symbol;
+    return currency_symbol_normalize(setting('currency_symbol', ''), setting('currency', 'INR'));
 }
 
-/** HTML-safe currency symbol for labels (INR uses &#8377;). */
+/** HTML-safe currency symbol for labels. */
 function currency_symbol_html(): string
 {
-    return currency_symbol() === '₹' ? '&#8377;' : htmlspecialchars(currency_symbol(), ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars(currency_symbol(), ENT_QUOTES, 'UTF-8');
 }
 
 function e(?string $str): string

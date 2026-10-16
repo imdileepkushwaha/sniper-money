@@ -164,7 +164,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 ('tds_deduction_percent', '0'),
 ('daily_closing_admin_charge', '0'),
 ('currency', 'INR'),
-('currency_symbol', 'â‚¹'),
+('currency_symbol', UNHEX('E282B9')),
 ('contact_person', ''),
 ('contact_phone', ''),
 ('contact_whatsapp', ''),
