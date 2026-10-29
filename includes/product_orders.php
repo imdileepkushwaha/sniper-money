@@ -199,6 +199,78 @@ function product_delivery_step_index(?string $status): int
     return $idx === false ? 0 : (int) $idx;
 }
 
+function product_delivery_next_status(?string $status): ?string
+{
+    $steps = product_delivery_timeline_steps();
+    $idx = product_delivery_step_index($status);
+    if ($idx < 0 || $idx >= count($steps) - 1) {
+        return null;
+    }
+    return $steps[$idx + 1];
+}
+
+/**
+ * Short admin guide for the current delivery status.
+ * @return array{step:int,of:int,title:string,body:string,next:?string,next_label:?string}
+ */
+function product_delivery_admin_guide(?string $status): array
+{
+    $status = strtolower(trim((string) $status));
+    if ($status === '') {
+        $status = 'pending';
+    }
+    return match ($status) {
+        'processing' => [
+            'step' => 2,
+            'of' => 3,
+            'title' => 'Hand over to courier',
+            'body' => 'Enter courier name and tracking number, then mark as Shipped. The member will see this on Purchase Tracking.',
+            'next' => 'shipped',
+            'next_label' => 'Mark as Shipped',
+        ],
+        'shipped' => [
+            'step' => 3,
+            'of' => 3,
+            'title' => 'Parcel is in transit',
+            'body' => 'When the courier is out for delivery, update the status. Mark Delivered after the member receives the parcel.',
+            'next' => 'out_for_delivery',
+            'next_label' => 'Mark Out for Delivery',
+        ],
+        'out_for_delivery' => [
+            'step' => 3,
+            'of' => 3,
+            'title' => 'Confirm delivery',
+            'body' => 'If the member has received the parcel, mark this order as Delivered to close it.',
+            'next' => 'delivered',
+            'next_label' => 'Mark as Delivered',
+        ],
+        'delivered' => [
+            'step' => 3,
+            'of' => 3,
+            'title' => 'Order complete',
+            'body' => 'This order is delivered. You can still print the address slip if needed.',
+            'next' => null,
+            'next_label' => null,
+        ],
+        'cancelled' => [
+            'step' => 0,
+            'of' => 3,
+            'title' => 'Order cancelled',
+            'body' => 'This order will not be shipped. No further delivery action is needed.',
+            'next' => null,
+            'next_label' => null,
+        ],
+        default => [
+            'step' => 1,
+            'of' => 3,
+            'title' => 'Pack this order',
+            'body' => 'Print the address slip, pack the products, then mark the order as Processing.',
+            'next' => 'processing',
+            'next_label' => 'Mark as Processing',
+        ],
+    };
+}
+
 /**
  * Last used shipping address for member (checkout prefills).
  * @return array{name:string,phone:string,address:string,city:string,state:string,pincode:string}|null

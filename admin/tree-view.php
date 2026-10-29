@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/procedures.php';
+require_once __DIR__ . '/../includes/registration.php';
 require_once __DIR__ . '/../includes/wallet.php';
 require_once __DIR__ . '/../includes/activation.php';
 require_admin();
@@ -14,26 +15,7 @@ $maxDepth = 4;
 
 function tv_updateUplineCounts(PDO $pdo, int $placementId, string $position): void
 {
-    if (sp_call_update_upline_counts($pdo, $placementId, $position)) {
-        return;
-    }
-
-    $current = $placementId;
-    $side = $position;
-    $guard = 0;
-    while ($current && $guard < 100) {
-        $col = $side === 'left' ? 'left_count' : 'right_count';
-        $pdo->prepare("UPDATE members SET $col = $col + 1 WHERE id = ?")->execute([$current]);
-        $stmt = $pdo->prepare('SELECT placement_id, position FROM members WHERE id = ?');
-        $stmt->execute([$current]);
-        $row = $stmt->fetch();
-        if (!$row || !$row['placement_id']) {
-            break;
-        }
-        $current = (int) $row['placement_id'];
-        $side = $row['position'] ?: $side;
-        $guard++;
-    }
+    reg_update_upline_counts($pdo, $placementId, $position);
 }
 
 $formErrors = [];
@@ -93,21 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
         $slot = $pdo->prepare('SELECT id FROM members WHERE placement_id = ? AND position = ? LIMIT 1');
         $slot->execute([$parentId, $position]);
         if ($slot->fetch()) {
-            // Slot already taken — place on next free node down this leg
-            $walk = $parentId;
-            $found = null;
-            for ($i = 0; $i < 50; $i++) {
-                $slot->execute([$walk, $position]);
-                $child = $slot->fetch();
-                if (!$child) {
-                    $found = $walk;
-                    break;
-                }
-                $walk = (int) $child['id'];
-            }
-            if ($found) {
-                $placementId = $found;
-            } else {
+            $placementId = reg_find_binary_placement($pdo, $parentId, $position);
+            if (!$placementId) {
                 $formErrors[] = 'No free ' . strtoupper($position) . ' slot on this leg.';
             }
         } else {

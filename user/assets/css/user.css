@@ -6018,7 +6018,32 @@ a.ulog-submit {
     height: 24px;
 }
 
-.ut-item-node { display: inline-block; vertical-align: top; }
+.ut-item-node { display: inline-block; vertical-align: top; position: relative; }
+.ut-item-node .ut-email,
+.ut-item-node .ut-phone,
+.ut-item-node .ut-mobile,
+.ut-item-node [data-email],
+.ut-item-node [data-phone] { display: none !important; }
+.ut-node-hover {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+    z-index: 8;
+    min-width: 140px;
+    padding: 0.55rem 0.7rem;
+    border-radius: 10px;
+    background: #0f172a;
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+    text-align: center;
+    pointer-events: none;
+}
+.ut-node-hover strong { display: block; font-size: 0.78rem; font-weight: 700; }
+.ut-node-hover span { display: block; margin-top: 0.15rem; font-size: 0.7rem; color: #cbd5e1; }
+.ut-node-hover em { display: block; margin-top: 0.2rem; font-size: 0.68rem; font-style: normal; color: #fbbf24; }
+.ut-item-node:hover .ut-node-hover { display: block; }
 
 .ut-node {
     display: inline-flex;
@@ -9759,7 +9784,7 @@ body.is-maintenance .ulog {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    display: inline-flex;
+    display: inline-flex!important;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;

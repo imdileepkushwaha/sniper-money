@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/utility.php';
+require_once __DIR__ . '/../includes/image_upload.php';
 $pageTitle = 'Add Product';
 products_ensure_columns($pdo);
 
@@ -31,31 +32,9 @@ function product_unique_slug(PDO $pdo, string $base, int $ignoreId = 0): string
     }
 }
 
-function product_save_upload(array $file, string $uploadDir, string $prefix): ?string
+function product_save_upload(array $file, string $prefix): array
 {
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        return null;
-    }
-    if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
-        return null;
-    }
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mime = $finfo->file($file['tmp_name']);
-    $allowed = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/webp' => 'webp',
-        'image/gif' => 'gif',
-    ];
-    if (!isset($allowed[$mime])) {
-        return null;
-    }
-    $name = $prefix . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $allowed[$mime];
-    $dest = rtrim($uploadDir, '/\\') . DIRECTORY_SEPARATOR . $name;
-    if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        return null;
-    }
-    return 'uploads/products/' . $name;
+    return image_store_compressed($file, 'uploads/products', $prefix);
 }
 
 $categories = $pdo->query("SELECT id, name FROM product_categories WHERE status='active' ORDER BY name")->fetchAll();
@@ -88,7 +67,15 @@ if (isset($_GET['edit'])) {
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && empty($_POST)
+    && empty($_FILES)
+    && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
+) {
+    $errors[] = 'Upload was too large for the server. Use images under ' . image_upload_max_label() . ' each.';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST || $_FILES)) {
     $id = (int) ($_POST['id'] ?? 0);
     $skuMode = ($_POST['sku_mode'] ?? 'auto') === 'manual' ? 'manual' : 'auto';
     $name = trim($_POST['name'] ?? '');
@@ -122,11 +109,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $discount = (float) ($_POST['discount_percent'] ?? 0);
     }
-    $offerFlash = trim($_POST['offer_flash_text'] ?? '');
-    $offerCountdown = trim($_POST['offer_countdown'] ?? '');
-    $offerBank = trim($_POST['offer_bank_text'] ?? '');
+    $offerFlash = '';
+    $offerCountdown = '';
+    $offerBank = '';
     $stockQty = 0;
-    // Meta / shipping / stock UI removed — keep existing values on edit, defaults on create
+    // Offer / meta / shipping / stock UI removed — keep existing values on edit, defaults on create
     $metaTitle = '';
     $metaDescription = '';
     $weight = 0.0;
@@ -134,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $width = 0.0;
     $height = 0.0;
     if ($id > 0) {
-        $keep = $pdo->prepare('SELECT stock_qty, meta_title, meta_description, weight, length, width, height FROM products WHERE id = ?');
+        $keep = $pdo->prepare('SELECT stock_qty, meta_title, meta_description, weight, length, width, height, offer_flash_text, offer_countdown, offer_bank_text FROM products WHERE id = ?');
         $keep->execute([$id]);
         $prev = $keep->fetch() ?: [];
         $stockQty = (int) ($prev['stock_qty'] ?? 0);
@@ -144,6 +131,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $length = (float) ($prev['length'] ?? 0);
         $width = (float) ($prev['width'] ?? 0);
         $height = (float) ($prev['height'] ?? 0);
+        $offerFlash = (string) ($prev['offer_flash_text'] ?? '');
+        $offerCountdown = (string) ($prev['offer_countdown'] ?? '');
+        $offerBank = (string) ($prev['offer_bank_text'] ?? '');
     }
 
     $wordCount = preg_match_all('/\S+/u', $name) ?: 0;
@@ -172,13 +162,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    $thumbPath = product_save_upload($_FILES['thumbnail'] ?? [], $uploadDir, 'thumb');
-    if ($thumbPath && $currentThumb) {
-        $full = dirname(__DIR__) . '/' . ltrim(str_replace('\\', '/', $currentThumb), '/');
-        if (is_file($full)) @unlink($full);
+    $thumbRes = product_save_upload($_FILES['thumbnail'] ?? [], 'thumb');
+    $thumbPath = $currentThumb;
+    $newThumbPath = null;
+    if (!$thumbRes['ok']) {
+        $errors[] = 'Thumbnail: ' . ($thumbRes['error'] ?? 'Image upload failed.');
+    } elseif (!empty($thumbRes['path'])) {
+        $newThumbPath = $thumbRes['path'];
+        $thumbPath = $newThumbPath;
     }
-    if (!$thumbPath) {
-        $thumbPath = $currentThumb;
+
+    $galleryNew = [];
+    if (!empty($_FILES['gallery']['name']) && is_array($_FILES['gallery']['name'])) {
+        foreach ($_FILES['gallery']['name'] as $i => $gName) {
+            if ($gName === '') {
+                continue;
+            }
+            $file = [
+                'name' => $_FILES['gallery']['name'][$i],
+                'type' => $_FILES['gallery']['type'][$i],
+                'tmp_name' => $_FILES['gallery']['tmp_name'][$i],
+                'error' => $_FILES['gallery']['error'][$i],
+                'size' => $_FILES['gallery']['size'][$i],
+            ];
+            $gRes = product_save_upload($file, 'gal');
+            if (!$gRes['ok']) {
+                $errors[] = (string) $gName . ': ' . ($gRes['error'] ?? 'Image upload failed.');
+            } elseif (!empty($gRes['path'])) {
+                $galleryNew[] = $gRes['path'];
+            }
+        }
     }
 
     if (!$errors) {
@@ -230,22 +243,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('success', 'Product added.');
             }
 
-            if (!empty($_FILES['gallery']['name']) && is_array($_FILES['gallery']['name'])) {
+            if ($newThumbPath && $currentThumb && $currentThumb !== $newThumbPath) {
+                image_delete_stored($currentThumb);
+            }
+
+            if ($galleryNew) {
                 $sort = 0;
-                foreach ($_FILES['gallery']['name'] as $i => $gName) {
-                    if ($gName === '') continue;
-                    $file = [
-                        'name' => $_FILES['gallery']['name'][$i],
-                        'type' => $_FILES['gallery']['type'][$i],
-                        'tmp_name' => $_FILES['gallery']['tmp_name'][$i],
-                        'error' => $_FILES['gallery']['error'][$i],
-                        'size' => $_FILES['gallery']['size'][$i],
-                    ];
-                    $path = product_save_upload($file, $uploadDir, 'gal');
-                    if ($path) {
-                        $pdo->prepare('INSERT INTO product_images (product_id, image_path, sort_order) VALUES (?,?,?)')
-                            ->execute([$productId, $path, $sort++]);
-                    }
+                foreach ($galleryNew as $path) {
+                    $pdo->prepare('INSERT INTO product_images (product_id, image_path, sort_order) VALUES (?,?,?)')
+                        ->execute([$productId, $path, $sort++]);
                 }
             }
 
@@ -267,6 +273,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         } catch (PDOException $e) {
             $errors[] = 'Save failed: SKU/slug already exists or DB error.';
+        }
+    }
+
+    if ($errors) {
+        if ($newThumbPath) {
+            image_delete_stored($newThumbPath);
+            $thumbPath = $currentThumb;
+        }
+        foreach ($galleryNew as $path) {
+            image_delete_stored($path);
         }
     }
 
@@ -451,7 +467,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     </label>
                                     <input type="file" name="thumbnail" id="pfThumb" accept="image/png,image/jpeg,image/webp,image/gif" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)">
                                     <p class="pg-upload__file" id="pfThumbName"><?= $hasThumb ? e(basename((string)$v('thumbnail'))) : 'No file selected' ?></p>
-                                    <p class="pg-upload__hint">PNG, JPG or WebP · max 2 MB</p>
+                                    <p class="pg-upload__hint">JPG, PNG, WebP or GIF · max <?= e(image_upload_max_label()) ?> · compressed on server</p>
                                 </div>
                             </div>
                         </div>
@@ -476,7 +492,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 </span>
                                 <strong>Click to upload gallery images</strong>
                                 <span>or drag &amp; drop here</span>
-                                <em>PNG, JPG or WebP · max 2 MB each</em>
+                                <em>JPG, PNG, WebP or GIF · max <?= e(image_upload_max_label()) ?> each · compressed on server</em>
                             </label>
                             <input type="file" name="gallery[]" id="pfGallery" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)">
 
@@ -572,7 +588,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="form-group">
                             <label>Selling Price * <span class="pf-auto-tag">Incl. GST</span></label>
                             <input type="number" step="0.01" min="0" name="price" id="pfPrice" value="<?= e((string)$v('price', '0')) ?>" required>
-                            <p class="pf-help">Final price member pays — GST is already included in this amount.</p>
+                            <!-- <p class="pf-help">Final price member pays — GST is already included in this amount.</p> -->
                         </div>
                         <?php $curGst = (float) $v('gst_percent', 0); ?>
                         <div class="form-group">
@@ -586,7 +602,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="form-group">
                             <label>HSN Code</label>
                             <input type="text" name="hsn_code" id="pfHsn" maxlength="8" inputmode="numeric" pattern="\d{4,8}" title="4 to 8 digits" value="<?= e((string)$v('hsn_code', '')) ?>" placeholder="e.g. 3004">
-                            <p class="pf-help">4–8 digit HSN code printed on the invoice.</p>
+                            <!-- <p class="pf-help">4–8 digit HSN code printed on the invoice.</p> -->
                         </div>
                         <div class="pf-gst-box" style="grid-column:1/-1">
                             <div class="pf-gst-card">
@@ -653,30 +669,6 @@ require_once __DIR__ . '/../includes/header.php';
                             <label>Discount % <span class="pf-auto-tag">Auto</span></label>
                             <input type="number" step="0.01" name="discount_percent" id="pfDiscount" value="<?= e((string)$v('discount_percent', '0')) ?>" readonly class="pf-readonly">
                             <!-- <p class="pf-help">MRP aur Selling Price se auto calculate hota hai.</p> -->
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pf-card">
-                    <div class="pf-card-head">
-                        <span class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
-                        <div>
-                            <h2>Offer strip</h2>
-                            <p class="pf-card-sub">Flash line, countdown timer display, aur bank copy — optional.</p>
-                        </div>
-                    </div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label>Flash Offer Text</label>
-                            <input type="text" name="offer_flash_text" value="<?= e((string)$v('offer_flash_text', '')) ?>" placeholder="e.g., Flash deal ends in">
-                        </div>
-                        <div class="form-group">
-                            <label>Countdown (HH:MM:SS)</label>
-                            <input type="text" name="offer_countdown" value="<?= e((string)$v('offer_countdown', '')) ?>" placeholder="48:00:00" pattern="^\d{1,3}:[0-5]\d:[0-5]\d$" title="Format: HH:MM:SS">
-                        </div>
-                        <div class="form-group" style="grid-column:1/-1">
-                            <label>Card / Bank Offer Text</label>
-                            <input type="text" name="offer_bank_text" value="<?= e((string)$v('offer_bank_text', '')) ?>" placeholder="Extra 10% off with HDFC card">
                         </div>
                     </div>
                 </div>

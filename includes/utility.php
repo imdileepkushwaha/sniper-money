@@ -8,7 +8,7 @@ function utility_toggle_status(PDO $pdo, string $table, int $id): void
     $allowed = [
         'countries','states','cities','banks','bank_accounts','deductions','news','plans','package_plans',
         'product_categories','product_subcategories','product_sizes','product_colors','subcategory_settings',
-        'products','product_vendors','commodity_prices',
+        'products','product_vendors',
         'franchisee_types','franchisees',
     ];
     if (!in_array($table, $allowed, true) || $id < 1) {
@@ -25,7 +25,7 @@ function utility_delete(PDO $pdo, string $table, int $id): bool
     $allowed = [
         'countries','states','cities','banks','bank_accounts','deductions','news','plans','package_plans',
         'product_categories','product_subcategories','product_sizes','product_colors','subcategory_settings',
-        'products','product_vendors','commodity_prices','stock_purchases',
+        'products','product_vendors','stock_purchases',
         'franchisee_types','franchisees',
     ];
     if (!in_array($table, $allowed, true) || $id < 1) {

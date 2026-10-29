@@ -10,8 +10,12 @@ $slipId = (int) ($_GET['slip'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_delivery') {
     $oid = (int) ($_POST['order_id'] ?? 0);
+    $postedStatus = trim((string) ($_POST['next_status'] ?? ''));
+    if ($postedStatus === '') {
+        $postedStatus = (string) ($_POST['delivery_status'] ?? 'pending');
+    }
     $res = product_orders_admin_update_fulfillment($pdo, $oid, [
-        'delivery_status' => (string) ($_POST['delivery_status'] ?? 'pending'),
+        'delivery_status' => $postedStatus,
         'courier_name' => (string) ($_POST['courier_name'] ?? ''),
         'tracking_no' => (string) ($_POST['tracking_no'] ?? ''),
         'delivery_note' => (string) ($_POST['delivery_note'] ?? ''),
@@ -60,13 +64,12 @@ if ($viewId > 0 && $slipId < 1) {
         $mem = $pdo->prepare('SELECT member_id, full_name, username, phone, email FROM members WHERE id = ? LIMIT 1');
         $mem->execute([(int) $viewOrder['member_id']]);
         $viewOrder['_member'] = $mem->fetch() ?: [];
+        $pageTitle = 'Order ' . (string) ($viewOrder['invoice_no'] ?? ('#' . $viewId));
+    } else {
+        $pageTitle = 'Order not found';
     }
 }
 
-$total = product_orders_admin_count($pdo, $q, $status, $delivery);
-$totalPages = max(1, (int) ceil($total / $perPage));
-$rows = product_orders_admin_list($pdo, $perPage, $offset, $q, $status, $delivery);
-$stats = product_orders_admin_stats($pdo);
 $deliveryMap = product_delivery_statuses();
 require_once __DIR__ . '/../includes/header.php';
 
@@ -354,6 +357,265 @@ window.addEventListener('load', function () {
     require_once __DIR__ . '/../includes/footer.php';
     exit;
 endif;
+
+if ($viewId > 0):
+    if (!$viewOrder):
+?>
+<div class="panel">
+    <div class="panel-body">
+        <div class="alert alert-error">This order was not found. It may have been removed.</div>
+        <a href="product-orders.php" class="btn btn-outline">Back to all orders</a>
+    </div>
+</div>
+<?php
+        require_once __DIR__ . '/../includes/footer.php';
+        exit;
+    endif;
+
+    $m = $viewOrder['_member'] ?? [];
+    $ds = (string) ($viewOrder['delivery_status'] ?? 'pending');
+    if ($ds === '') {
+        $ds = 'pending';
+    }
+    $guide = product_delivery_admin_guide($ds);
+    $stepIdx = product_delivery_step_index($ds);
+    $timelineSteps = product_delivery_timeline_steps();
+    $viewGst = product_order_gst_summary($viewItems);
+    $qtyTotal = 0;
+    foreach ($viewItems as $it) {
+        $qtyTotal += (int) ($it['qty'] ?? 0);
+    }
+    $cityLine = trim(implode(', ', array_filter([
+        (string) ($viewOrder['shipping_city'] ?? ''),
+        (string) ($viewOrder['shipping_state'] ?? ''),
+    ])));
+    if (!empty($viewOrder['shipping_pincode'])) {
+        $cityLine = trim($cityLine . ' — ' . $viewOrder['shipping_pincode'], ' —');
+    }
+    $addrText = trim(implode("\n", array_filter([
+        (string) ($viewOrder['shipping_name'] ?? ''),
+        (string) ($viewOrder['shipping_phone'] ?? ''),
+        (string) ($viewOrder['shipping_address'] ?? ''),
+        $cityLine,
+    ])));
+    $isCancelled = $ds === 'cancelled';
+    $isDone = $ds === 'delivered' || $isCancelled;
+    $tone = $isCancelled ? 'bad' : ($ds === 'delivered' ? 'ok' : ($stepIdx >= 2 ? 'ship' : 'wait'));
+?>
+<div class="po-od">
+    <div class="po-od-nav">
+        <a href="product-orders.php" class="po-od-back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            All orders
+        </a>
+        <span>Order workspace</span>
+    </div>
+
+    <header class="po-od-hero">
+        <div class="po-od-hero-main">
+            <p class="po-od-kicker">Invoice</p>
+            <h1><?= e((string) $viewOrder['invoice_no']) ?></h1>
+            <p class="po-od-meta">
+                Placed <?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['created_at']))) ?>
+                · <?= (int) $qtyTotal ?> <?= $qtyTotal === 1 ? 'item' : 'items' ?>
+                · <?= currency((float) $viewOrder['total_amount']) ?>
+            </p>
+            <div class="po-od-pills">
+                <span class="po-od-pill is-pay">Paid: <?= e(ucfirst((string) $viewOrder['status'])) ?></span>
+                <span class="po-od-pill is-<?= e($tone) ?>">Delivery: <?= e(product_delivery_label($ds)) ?></span>
+            </div>
+        </div>
+        <div class="po-od-hero-actions">
+            <a href="product-orders.php?slip=<?= (int) $viewOrder['id'] ?>&autoprint=1" class="btn btn-primary" target="_blank">Print address slip</a>
+            <a href="product-orders.php?slip=<?= (int) $viewOrder['id'] ?>" class="btn btn-outline" target="_blank">Preview slip</a>
+        </div>
+    </header>
+
+    <section class="po-od-next is-<?= e($tone) ?>">
+        <div class="po-od-next-step"><?= $guide['step'] > 0 ? 'Step ' . (int) $guide['step'] . ' of ' . (int) $guide['of'] : 'Closed' ?></div>
+        <h2><?= e($guide['title']) ?></h2>
+        <p><?= e($guide['body']) ?></p>
+        <?php if (!$isDone && $guide['next']):
+            $needCourier = in_array($guide['next'], ['shipped', 'out_for_delivery'], true)
+                && trim((string) ($viewOrder['courier_name'] ?? '')) === '';
+        ?>
+        <?php if ($needCourier): ?>
+        <p class="po-od-next-form">
+            <a href="#poOdUpdate" class="btn btn-primary">Add courier details below</a>
+            <span class="po-od-next-hint">Fill courier and tracking, then <?= e(strtolower((string) $guide['next_label'])) ?>.</span>
+        </p>
+        <?php else: ?>
+        <form method="post" class="po-od-next-form">
+            <input type="hidden" name="action" value="update_delivery">
+            <input type="hidden" name="order_id" value="<?= (int) $viewOrder['id'] ?>">
+            <input type="hidden" name="courier_name" value="<?= e((string) ($viewOrder['courier_name'] ?? '')) ?>">
+            <input type="hidden" name="tracking_no" value="<?= e((string) ($viewOrder['tracking_no'] ?? '')) ?>">
+            <input type="hidden" name="delivery_note" value="<?= e((string) ($viewOrder['delivery_note'] ?? '')) ?>">
+            <button type="submit" name="next_status" value="<?= e((string) $guide['next']) ?>" class="btn btn-primary"><?= e((string) $guide['next_label']) ?></button>
+            <span class="po-od-next-hint">Or change any field in the form below and save.</span>
+        </form>
+        <?php endif; endif; ?>
+    </section>
+
+    <ol class="po-od-track" aria-label="Delivery progress">
+        <?php foreach ($timelineSteps as $i => $key):
+            $cls = $isCancelled ? '' : ($i < $stepIdx ? 'is-done' : ($i === $stepIdx ? 'is-now' : ''));
+        ?>
+        <li class="<?= $cls ?>">
+            <span class="po-od-track-dot"><?= $i < $stepIdx && !$isCancelled ? '✓' : (string) ($i + 1) ?></span>
+            <strong><?= e($deliveryMap[$key] ?? $key) ?></strong>
+        </li>
+        <?php endforeach; ?>
+    </ol>
+
+    <div class="po-od-grid">
+        <div class="po-od-col">
+            <article class="po-od-card">
+                <div class="po-od-card-head">
+                    <h3>Ship to this address</h3>
+                    <?php if ($addrText !== ''): ?>
+                    <button type="button" class="btn btn-outline btn-sm" data-po-copy="<?= e($addrText) ?>">Copy address</button>
+                    <?php endif; ?>
+                </div>
+                <div class="po-od-addr">
+                    <strong><?= e((string) ($viewOrder['shipping_name'] ?? '—')) ?></strong>
+                    <?php if (!empty($viewOrder['shipping_phone'])): ?>
+                        <a href="tel:<?= e((string) $viewOrder['shipping_phone']) ?>"><?= e((string) $viewOrder['shipping_phone']) ?></a>
+                    <?php endif; ?>
+                    <p><?= nl2br(e((string) ($viewOrder['shipping_address'] ?? 'No address saved'))) ?></p>
+                    <?php if ($cityLine !== ''): ?><p class="po-od-city"><?= e($cityLine) ?></p><?php endif; ?>
+                </div>
+            </article>
+
+            <article class="po-od-card">
+                <div class="po-od-card-head">
+                    <h3>Member</h3>
+                    <?php if (!empty($viewOrder['member_id'])): ?>
+                    <a class="btn btn-outline btn-sm" href="member-view.php?id=<?= (int) $viewOrder['member_id'] ?>">Open profile</a>
+                    <?php endif; ?>
+                </div>
+                <dl class="po-od-kv">
+                    <div><dt>Member ID</dt><dd><?= e((string) ($m['member_id'] ?? '—')) ?></dd></div>
+                    <div><dt>Name</dt><dd><?= e((string) ($m['full_name'] ?? '—')) ?></dd></div>
+                    <div><dt>Phone</dt><dd><?= !empty($m['phone']) ? '<a href="tel:' . e((string) $m['phone']) . '">' . e((string) $m['phone']) . '</a>' : '—' ?></dd></div>
+                    <div><dt>Email</dt><dd><?= e((string) ($m['email'] ?? '—')) ?></dd></div>
+                </dl>
+            </article>
+
+            <article class="po-od-card">
+                <div class="po-od-card-head">
+                    <h3>Products to pack</h3>
+                    <span><?= (int) $qtyTotal ?> pcs</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                            <tr><th>Product</th><th>Qty</th><th>GST (incl.)</th><th>Amount</th></tr>
+                        </thead>
+                        <tbody>
+                        <?php if (!$viewItems): ?>
+                            <tr><td colspan="4">No items on this order.</td></tr>
+                        <?php else: foreach ($viewItems as $it): $itRate = (float) ($it['gst_percent'] ?? 0); ?>
+                            <tr>
+                                <td>
+                                    <strong><?= e($it['product_name']) ?></strong>
+                                    <?= !empty($it['sku']) ? '<br><small>' . e($it['sku']) . '</small>' : '' ?>
+                                    <?= !empty($it['hsn_code']) ? '<br><small class="muted">HSN ' . e($it['hsn_code']) . '</small>' : '' ?>
+                                </td>
+                                <td><?= (int) $it['qty'] ?></td>
+                                <td><?= $itRate > 0 ? currency((float) $it['gst_amount']) . ' <small>@ ' . e(gst_rate_label($itRate)) . '%</small>' : '<span class="muted">—</span>' ?></td>
+                                <td><?= currency((float) $it['line_total']) ?></td>
+                            </tr>
+                        <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="po-od-totals">
+                    <?php if ($viewGst['has_gst']): ?>
+                    <div><span>Taxable</span><strong><?= currency($viewGst['taxable_total']) ?></strong></div>
+                    <div><span>GST</span><strong><?= currency($viewGst['gst_total']) ?></strong></div>
+                    <?php endif; ?>
+                    <div class="is-grand"><span>Order total</span><strong><?= currency((float) $viewOrder['total_amount']) ?></strong></div>
+                </div>
+            </article>
+        </div>
+
+        <aside class="po-od-col">
+            <article class="po-od-card po-od-update" id="poOdUpdate">
+                <div class="po-od-card-head">
+                    <h3>Update delivery</h3>
+                </div>
+                <p class="po-od-form-lead">Change status after you pack, dispatch, or deliver. Courier details are shown to the member.</p>
+                <form method="post" class="po-od-form">
+                    <input type="hidden" name="action" value="update_delivery">
+                    <input type="hidden" name="order_id" value="<?= (int) $viewOrder['id'] ?>">
+
+                    <div class="form-group">
+                        <label>Delivery status</label>
+                        <select name="delivery_status" required>
+                            <?php foreach ($deliveryMap as $k => $lab): ?>
+                            <option value="<?= e($k) ?>" <?= $ds === $k ? 'selected' : '' ?>><?= e($lab) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small>Use the step buttons above for the next action, or pick any status here.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Courier name</label>
+                        <input type="text" name="courier_name" value="<?= e((string) ($viewOrder['courier_name'] ?? '')) ?>" placeholder="Delhivery, BlueDart, India Post…">
+                        <small>Required when you mark the order Shipped.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Tracking / AWB no.</label>
+                        <input type="text" name="tracking_no" value="<?= e((string) ($viewOrder['tracking_no'] ?? '')) ?>" placeholder="e.g. 1234 5678 9012">
+                        <small>Member can track with this number.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Note for member (optional)</label>
+                        <input type="text" name="delivery_note" value="<?= e((string) ($viewOrder['delivery_note'] ?? '')) ?>" placeholder="Shown on invoice / tracking">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save delivery details</button>
+                </form>
+                <?php if (!empty($viewOrder['shipped_at']) || !empty($viewOrder['delivered_at'])): ?>
+                <dl class="po-od-kv po-od-kv-tight">
+                    <?php if (!empty($viewOrder['shipped_at'])): ?>
+                    <div><dt>Shipped</dt><dd><?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['shipped_at']))) ?></dd></div>
+                    <?php endif; ?>
+                    <?php if (!empty($viewOrder['delivered_at'])): ?>
+                    <div><dt>Delivered</dt><dd><?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['delivered_at']))) ?></dd></div>
+                    <?php endif; ?>
+                </dl>
+                <?php endif; ?>
+            </article>
+        </aside>
+    </div>
+</div>
+<script>
+(function () {
+    document.querySelectorAll('[data-po-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-po-copy') || '';
+            if (!text) return;
+            var done = function () {
+                var old = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(function () { btn.textContent = old; }, 1400);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(function () {});
+            }
+        });
+    });
+})();
+</script>
+<?php
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
+endif;
+
+$total = product_orders_admin_count($pdo, $q, $status, $delivery);
+$totalPages = max(1, (int) ceil($total / $perPage));
+$rows = product_orders_admin_list($pdo, $perPage, $offset, $q, $status, $delivery);
+$stats = product_orders_admin_stats($pdo);
 ?>
 
 <div class="stats-grid no-print">
@@ -363,98 +625,6 @@ endif;
     <div class="stat-card"><div class="label">In Transit</div><div class="value"><?= (int) $stats['in_transit'] ?></div></div>
     <div class="stat-card"><div class="label">Delivered</div><div class="value"><?= (int) $stats['delivered_count'] ?></div></div>
 </div>
-
-<?php if ($viewOrder):
-    $m = $viewOrder['_member'] ?? [];
-    $ds = (string) ($viewOrder['delivery_status'] ?? 'pending');
-?>
-<div class="panel" style="margin-bottom:1.25rem">
-    <div class="panel-header">
-        <div>
-            <h2>Order <?= e((string) $viewOrder['invoice_no']) ?></h2>
-            <p class="members-sub">
-                <?= e(($m['member_id'] ?? '') . ' — ' . ($m['full_name'] ?? '')) ?>
-                · Paid <?= currency((float) $viewOrder['total_amount']) ?>
-                · <?= e(date('d M Y H:i', strtotime((string) $viewOrder['created_at']))) ?>
-            </p>
-        </div>
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
-            <a href="product-orders.php?slip=<?= (int) $viewOrder['id'] ?>&autoprint=1" class="btn btn-primary btn-sm" target="_blank">Print Address Slip</a>
-            <a href="product-orders.php?slip=<?= (int) $viewOrder['id'] ?>" class="btn btn-outline btn-sm" target="_blank">View Slip</a>
-            <a href="product-orders.php" class="btn btn-outline btn-sm">Back to list</a>
-        </div>
-    </div>
-    <div class="panel-body" style="display:grid;grid-template-columns:1.2fr 1fr;gap:1.25rem">
-        <div>
-            <h3 style="margin:0 0 0.5rem;font-size:0.95rem">Shipping</h3>
-            <p style="margin:0;line-height:1.55">
-                <strong><?= e((string) ($viewOrder['shipping_name'] ?? '')) ?></strong><br>
-                <?= e((string) ($viewOrder['shipping_phone'] ?? '')) ?><br>
-                <?= nl2br(e((string) ($viewOrder['shipping_address'] ?? ''))) ?><br>
-                <?php if (!empty($viewOrder['shipping_city']) || !empty($viewOrder['shipping_state']) || !empty($viewOrder['shipping_pincode'])): ?>
-                    <?= e(trim(($viewOrder['shipping_city'] ?? '') . ', ' . ($viewOrder['shipping_state'] ?? '') . ' - ' . ($viewOrder['shipping_pincode'] ?? ''), ' ,-')) ?>
-                <?php endif; ?>
-            </p>
-            <div class="table-wrap" style="margin-top:1rem">
-                <table class="data">
-                    <thead>
-                        <tr><th>Product</th><th>Qty</th><th>GST (incl.)</th><th>Amount</th></tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($viewItems as $it): $itRate = (float) ($it['gst_percent'] ?? 0); ?>
-                        <tr>
-                            <td><?= e($it['product_name']) ?><?= !empty($it['sku']) ? ' <small>(' . e($it['sku']) . ')</small>' : '' ?><?= !empty($it['hsn_code']) ? '<br><small class="muted">HSN ' . e($it['hsn_code']) . '</small>' : '' ?></td>
-                            <td><?= (int) $it['qty'] ?></td>
-                            <td><?= $itRate > 0 ? currency((float) $it['gst_amount']) . ' <small>@ ' . e(gst_rate_label($itRate)) . '%</small>' : '<span class="muted">—</span>' ?></td>
-                            <td><?= currency((float) $it['line_total']) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <?php $viewGst = product_order_gst_summary($viewItems); if ($viewGst['has_gst']): ?>
-                        <tr>
-                            <td colspan="2"><strong>Total</strong> <small class="muted">Taxable <?= currency($viewGst['taxable_total']) ?></small></td>
-                            <td><strong><?= currency($viewGst['gst_total']) ?></strong></td>
-                            <td><strong><?= currency((float) $viewOrder['total_amount']) ?></strong></td>
-                        </tr>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div>
-            <h3 style="margin:0 0 0.75rem;font-size:0.95rem">Update delivery</h3>
-            <form method="post" class="form-grid" style="display:grid;gap:0.75rem">
-                <input type="hidden" name="action" value="update_delivery">
-                <input type="hidden" name="order_id" value="<?= (int) $viewOrder['id'] ?>">
-                <div class="form-group">
-                    <label>Delivery status</label>
-                    <select name="delivery_status" required>
-                        <?php foreach ($deliveryMap as $k => $lab): ?>
-                        <option value="<?= e($k) ?>" <?= $ds === $k ? 'selected' : '' ?>><?= e($lab) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Courier</label>
-                    <input type="text" name="courier_name" value="<?= e((string) ($viewOrder['courier_name'] ?? '')) ?>" placeholder="e.g. BlueDart / Delhivery">
-                </div>
-                <div class="form-group">
-                    <label>Tracking no.</label>
-                    <input type="text" name="tracking_no" value="<?= e((string) ($viewOrder['tracking_no'] ?? '')) ?>" placeholder="AWB / tracking ID">
-                </div>
-                <div class="form-group">
-                    <label>Note (optional)</label>
-                    <input type="text" name="delivery_note" value="<?= e((string) ($viewOrder['delivery_note'] ?? '')) ?>" placeholder="Shown to member on invoice">
-                </div>
-                <button type="submit" class="btn btn-primary">Save delivery status</button>
-            </form>
-            <p class="muted" style="margin:0.75rem 0 0;font-size:0.8rem">
-                Payment: <strong><?= e(ucfirst((string) $viewOrder['status'])) ?></strong>
-                · Delivery: <strong><?= e(product_delivery_label($ds)) ?></strong>
-            </p>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
 
 <div class="panel">
     <div class="panel-header">

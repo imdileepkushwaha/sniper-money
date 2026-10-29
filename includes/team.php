@@ -337,16 +337,8 @@ function team_render_node(array $member, int $level, bool $isRoot, int $viewRoot
         $cls .= ' is-inactive';
     }
 
-    $titleBits = [$member['full_name'], $member['member_id']];
-    if ($noPlan) {
-        $titleBits[] = 'No plan';
-    }
-    if ($isInactive) {
-        $titleBits[] = ucfirst((string) ($member['status'] ?? 'inactive'));
-    }
-
     $href = 'my-treeview.php?root=' . (int) $member['id'];
-    echo '<a href="' . $href . '" class="' . $cls . '" title="' . e(implode(' · ', $titleBits)) . '">';
+    echo '<a href="' . $href . '" class="' . $cls . '">';
     echo '<span class="ut-avatar">';
     echo '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
     echo '</span>';
@@ -358,6 +350,11 @@ function team_render_node(array $member, int $level, bool $isRoot, int $viewRoot
         echo '<div class="ut-level">LVL ' . $level . '</div>';
     }
     echo '</a>';
+    echo '<div class="ut-node-hover" role="tooltip">';
+    echo '<strong>' . e((string) ($member['full_name'] ?: $member['username'])) . '</strong>';
+    echo '<span>' . e((string) $member['member_id']) . '</span>';
+    echo '<em>' . e($noPlan ? 'No Plan' : (string) ($member['package_name'] ?? 'Active')) . '</em>';
+    echo '</div>';
 }
 
 function team_status_pill($memberOrStatus, $packageId = null): string

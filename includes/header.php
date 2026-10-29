@@ -45,7 +45,7 @@ $membersOpen = in_array($currentPage, $memberPages, true);
 $productPages = [
     'product-categories', 'product-subcategories', 'product-sizes', 'product-colors',
     'subcategory-settings', 'product-add', 'product-form', 'product-details', 'product-status',
-    'product-orders', 'stock-report', 'vendors', 'stock-purchase', 'purchase-details', 'commodity-prices',
+    'product-orders', 'stock-report', 'vendors', 'stock-purchase', 'purchase-details',
 ];
 $productOpen = in_array($currentPage, $productPages, true);
 
@@ -264,7 +264,6 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $navSub('vendors', 'Vendor Master', $currentPage) ?>
                         <?= $navSub('stock-purchase', 'Stock Purchase', $currentPage) ?>
                         <?= $navSub('purchase-details', 'Purchase Details', $currentPage) ?>
-                        <?= $navSub('commodity-prices', 'Add Commodities Price', $currentPage) ?>
                     </div>
                 </div>
                 <?php endif; ?>

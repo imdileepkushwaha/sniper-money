@@ -25,13 +25,20 @@ $blockMutate = static function () use ($packagesLocked): void {
     }
 };
 
+$packageMemberCount = static function (int $packageId) use ($pdo): int {
+    if ($packageId <= 0) {
+        return 0;
+    }
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM members WHERE package_id = ?');
+    $stmt->execute([$packageId]);
+    return (int) $stmt->fetchColumn();
+};
+
 // Delete
 if (isset($_GET['delete'])) {
     $blockMutate();
     $id = (int) $_GET['delete'];
-    $used = $pdo->prepare('SELECT COUNT(*) FROM members WHERE package_id = ?');
-    $used->execute([$id]);
-    if ((int) $used->fetchColumn() > 0) {
+    if ($packageMemberCount($id) > 0) {
         flash('error', 'Cannot delete: package is assigned to members. Deactivate instead.');
     } else {
         try {
@@ -110,6 +117,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if (!$errors && $id > 0 && $packageMemberCount($id) > 0) {
+        $errors[] = 'This package already has members, so it cannot be edited.';
+    }
+
     if (!$errors) {
         if ($id > 0) {
             $pdo->prepare('UPDATE packages SET name=?, amount=?, bv=?, capping=?, description=?, status=? WHERE id=?')
@@ -129,8 +140,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $edit = null;
 if (isset($_GET['edit'])) {
+    $editId = (int) $_GET['edit'];
+    if ($packageMemberCount($editId) > 0) {
+        flash('error', 'This package already has members, so it cannot be edited.');
+        header('Location: packages.php');
+        exit;
+    }
     $stmt = $pdo->prepare('SELECT * FROM packages WHERE id = ?');
-    $stmt->execute([(int) $_GET['edit']]);
+    $stmt->execute([$editId]);
     $edit = $stmt->fetch();
 }
 
@@ -289,11 +306,13 @@ require_once __DIR__ . '/../includes/header.php';
         <p class="pkg-desc"><?= e($p['description'] ?: 'No description') ?></p>
         <?php if (!$packagesLocked): ?>
         <div class="pkg-actions">
+            <?php if ((int) ($p['member_count'] ?? 0) === 0): ?>
             <a href="?edit=<?= (int) $p['id'] ?>" class="pkg-btn edit">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                 Edit
             </a>
-            <a href="?toggle=<?= (int) $p['id'] ?>" class="pkg-btn <?= $isActive ? 'disable' : 'enable' ?>">
+            <?php endif; ?>
+            <a href="?toggle=<?= (int) $p['id'] ?>" class="pkg-btn <?= $isActive ? 'disable' : 'enable' ?><?= (int) ($p['member_count'] ?? 0) > 0 ? ' is-solo' : '' ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"/><path d="M18.36 6.64A9 9 0 1112 3"/></svg>
                 <?= $isActive ? 'Disable' : 'Enable' ?>
             </a>

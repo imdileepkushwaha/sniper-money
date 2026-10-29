@@ -29,15 +29,16 @@ function ensure_member_registration_columns(PDO $pdo): void
 
 function reg_find_binary_placement(PDO $pdo, int $startId, string $position): ?int
 {
-    require_once __DIR__ . '/procedures.php';
-    $viaSp = sp_call_find_binary_placement($pdo, $startId, $position);
-    if ($viaSp !== null) {
-        return $viaSp;
+    $position = strtolower(trim($position));
+    if ($startId < 1 || !in_array($position, ['left', 'right'], true)) {
+        return null;
     }
 
     $parentId = $startId;
-    for ($i = 0; $i < 50; $i++) {
-        $stmt = $pdo->prepare('SELECT id FROM members WHERE placement_id = ? AND position = ? LIMIT 1');
+    $seen = [];
+    $stmt = $pdo->prepare('SELECT id FROM members WHERE placement_id = ? AND position = ? LIMIT 1');
+    while ($parentId > 0 && !isset($seen[$parentId])) {
+        $seen[$parentId] = true;
         $stmt->execute([$parentId, $position]);
         $child = $stmt->fetch();
         if (!$child) {
@@ -50,16 +51,12 @@ function reg_find_binary_placement(PDO $pdo, int $startId, string $position): ?i
 
 function reg_update_upline_counts(PDO $pdo, int $placementId, string $position): void
 {
-    require_once __DIR__ . '/procedures.php';
-    if (sp_call_update_upline_counts($pdo, $placementId, $position)) {
-        return;
-    }
-
     $current = $placementId;
-    $side = $position;
-    $guard = 0;
+    $side = strtolower(trim($position));
+    $seen = [];
 
-    while ($current && $guard < 100) {
+    while ($current > 0 && !isset($seen[$current])) {
+        $seen[$current] = true;
         $col = $side === 'left' ? 'left_count' : 'right_count';
         $pdo->prepare("UPDATE members SET {$col} = {$col} + 1 WHERE id = ?")->execute([$current]);
 
@@ -70,8 +67,7 @@ function reg_update_upline_counts(PDO $pdo, int $placementId, string $position):
             break;
         }
         $current = (int) $row['placement_id'];
-        $side = $row['position'] ?: $side;
-        $guard++;
+        $side = strtolower(trim((string) ($row['position'] ?? $side))) ?: $side;
     }
 }
 

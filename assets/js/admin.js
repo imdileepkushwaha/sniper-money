@@ -609,6 +609,24 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         };
 
+        const MAX_PRODUCT_IMAGE = 10 * 1024 * 1024;
+        const productLooksImage = (file) => {
+            if (file.type && file.type.startsWith('image/')) return true;
+            return /\.(jpe?g|png|webp|gif)$/i.test(file.name || '');
+        };
+        const productImageOk = (file) => {
+            if (!file) return false;
+            if (!productLooksImage(file)) {
+                alert((file.name || 'File') + ' is not an image.');
+                return false;
+            }
+            if (file.size > MAX_PRODUCT_IMAGE) {
+                alert((file.name || 'Image') + ' is larger than 10 MB.');
+                return false;
+            }
+            return true;
+        };
+
         const thumb = document.getElementById('pfThumb');
         const thumbBox = document.getElementById('pfThumbBox');
         const thumbPreview = document.getElementById('pfThumbPreview');
@@ -633,12 +651,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
             thumb.addEventListener('change', () => {
                 const file = thumb.files && thumb.files[0];
-                if (file) showThumb(file);
+                if (!file) return;
+                if (!productImageOk(file)) {
+                    thumb.value = '';
+                    return;
+                }
+                showThumb(file);
             });
 
             bindDrag(thumbBox, thumbDrop, (files) => {
                 const file = Array.from(files).find((f) => f.type.startsWith('image/'));
-                if (!file) return;
+                if (!file || !productImageOk(file)) return;
                 const dt = new DataTransfer();
                 dt.items.add(file);
                 thumb.files = dt.files;
@@ -662,10 +685,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             };
 
-            gallery.addEventListener('change', () => renderGallery(gallery.files));
+            gallery.addEventListener('change', () => {
+                const kept = Array.from(gallery.files || []).filter(productImageOk);
+                const dt = new DataTransfer();
+                kept.forEach((f) => dt.items.add(f));
+                gallery.files = dt.files;
+                renderGallery(gallery.files);
+            });
 
             bindDrag(galleryBox, galleryDrop, (files) => {
-                const images = Array.from(files).filter((f) => f.type.startsWith('image/'));
+                const images = Array.from(files).filter((f) => f.type.startsWith('image/') && productImageOk(f));
                 if (!images.length) return;
                 const dt = new DataTransfer();
                 Array.from(gallery.files || []).forEach((f) => dt.items.add(f));

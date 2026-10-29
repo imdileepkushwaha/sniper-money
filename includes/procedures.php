@@ -11,7 +11,7 @@ function ensure_mlm_procedures(PDO $pdo): void
         return;
     }
 
-    // Force reinstall when any required SP is missing
+    // Force reinstall when any required SP is missing or revision changed
     $needed = [
         'sp_update_upline_counts',
         'sp_find_binary_placement',
@@ -19,14 +19,20 @@ function ensure_mlm_procedures(PDO $pdo): void
         'sp_approve_withdrawal',
         'sp_reject_withdrawal',
     ];
+    $rev = '20261023-unlimited-place';
     $missing = false;
     try {
-        foreach ($needed as $name) {
-            $stmt = $pdo->prepare("SHOW PROCEDURE STATUS WHERE Db = DATABASE() AND Name = ?");
-            $stmt->execute([$name]);
-            if (!$stmt->fetch()) {
-                $missing = true;
-                break;
+        if (function_exists('setting') && setting('mlm_procedures_rev', '') !== $rev) {
+            $missing = true;
+        }
+        if (!$missing) {
+            foreach ($needed as $name) {
+                $stmt = $pdo->prepare("SHOW PROCEDURE STATUS WHERE Db = DATABASE() AND Name = ?");
+                $stmt->execute([$name]);
+                if (!$stmt->fetch()) {
+                    $missing = true;
+                    break;
+                }
             }
         }
         if (!$missing) {
@@ -54,7 +60,7 @@ BEGIN
     SET v_current = p_placement_id;
     SET v_side = LOWER(p_position);
 
-    WHILE v_current IS NOT NULL AND v_current > 0 AND v_guard < 100 DO
+    WHILE v_current IS NOT NULL AND v_current > 0 AND v_guard < 1000000 DO
         IF v_side = 'left' THEN
             UPDATE members SET left_count = left_count + 1 WHERE id = v_current;
         ELSE
@@ -94,7 +100,7 @@ BEGIN
     SET v_pos = LOWER(p_position);
     SET p_parent_id = NULL;
 
-    WHILE v_i < 50 DO
+    WHILE v_i < 1000000 DO
         SET v_child = NULL;
         SELECT id INTO v_child
         FROM members
@@ -103,7 +109,7 @@ BEGIN
 
         IF v_child IS NULL THEN
             SET p_parent_id = v_parent;
-            SET v_i = 50;
+            SET v_i = 1000000;
         ELSE
             SET v_parent = v_child;
             SET v_i = v_i + 1;
@@ -321,6 +327,14 @@ END
             $pdo->exec($ddl);
         } catch (Throwable $e) {
             // leave missing; PHP fallbacks will be used
+        }
+    }
+
+    if (function_exists('feature_save')) {
+        try {
+            feature_save($pdo, 'mlm_procedures_rev', $rev);
+        } catch (Throwable $e) {
+            // ignore
         }
     }
 

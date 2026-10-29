@@ -240,18 +240,6 @@ CREATE TABLE IF NOT EXISTS stock_purchase_items (
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS commodity_prices (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    product_id INT NULL,
-    commodity_name VARCHAR(150) NOT NULL,
-    price DECIMAL(12,2) NOT NULL DEFAULT 0,
-    effective_date DATE NOT NULL,
-    note TEXT NULL,
-    status ENUM('active','inactive') DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 -- Product categories, sizes and colors are not seeded. Admin adds them after login.
 
 -- ========== KYC / Password / Closing / Activation ==========

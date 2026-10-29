@@ -152,46 +152,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 function findBinaryPlacement(PDO $pdo, int $startId, string $position): ?int
 {
-    $viaSp = sp_call_find_binary_placement($pdo, $startId, $position);
-    if ($viaSp !== null) {
-        return $viaSp;
-    }
-
-    $parentId = $startId;
-    for ($i = 0; $i < 50; $i++) {
-        $stmt = $pdo->prepare('SELECT id FROM members WHERE placement_id = ? AND position = ? LIMIT 1');
-        $stmt->execute([$parentId, $position]);
-        $child = $stmt->fetch();
-        if (!$child) {
-            return $parentId;
-        }
-        $parentId = (int) $child['id'];
-    }
-    return null;
+    return reg_find_binary_placement($pdo, $startId, $position);
 }
 
 function updateUplineCounts(PDO $pdo, int $placementId, string $position): void
 {
-    if (sp_call_update_upline_counts($pdo, $placementId, $position)) {
-        return;
-    }
-
-    $current = $placementId;
-    $side = $position;
-    $guard = 0;
-
-    while ($current && $guard < 100) {
-        $col = $side === 'left' ? 'left_count' : 'right_count';
-        $pdo->prepare("UPDATE members SET $col = $col + 1 WHERE id = ?")->execute([$current]);
-
-        $stmt = $pdo->prepare('SELECT placement_id, position FROM members WHERE id = ?');
-        $stmt->execute([$current]);
-        $row = $stmt->fetch();
-        if (!$row || !$row['placement_id']) break;
-        $current = (int) $row['placement_id'];
-        $side = $row['position'] ?: $side;
-        $guard++;
-    }
+    reg_update_upline_counts($pdo, $placementId, $position);
 }
 
 // Slot availability map for UI hints

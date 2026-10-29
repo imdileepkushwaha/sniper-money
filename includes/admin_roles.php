@@ -96,7 +96,6 @@ function admin_access_modules(): array
             'vendors' => 'Vendor Master',
             'stock-purchase' => 'Stock Purchase',
             'purchase-details' => 'Purchase Details',
-            'commodity-prices' => 'Commodity Prices',
         ]],
         'franchise' => ['label' => 'Franchisee', 'icon' => '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>', 'pages' => [
             'franchisee-types' => 'Franchisee Types',

@@ -627,7 +627,6 @@ function feature_admin_page_map(): array
         'vendors' => 'products',
         'stock-purchase' => 'products',
         'purchase-details' => 'products',
-        'commodity-prices' => 'products',
         'wallet-topup-requests' => 'wallet_topup',
         'p2p-transfers' => 'p2p',
         'withdrawals' => 'withdrawals',
