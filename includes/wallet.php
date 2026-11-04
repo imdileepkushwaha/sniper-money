@@ -692,3 +692,56 @@ function wallet_income_available(PDO $pdo, array $user): float
     require_once __DIR__ . '/withdrawal.php';
     return wd_available_balance($pdo, $user);
 }
+
+/**
+ * Inactive members activating via product purchase must fund Shopping Wallet first.
+ * @return string|null Relative redirect (topup / transfer), or null when shop is allowed.
+ */
+function product_shop_activation_fund_redirect(PDO $pdo, array $member): ?string
+{
+    if (!function_exists('feature_enabled') || !feature_enabled('feature_product_activates_package')) {
+        return null;
+    }
+    if (!empty($member['package_id'])) {
+        return null;
+    }
+    if (function_exists('feature_module_allowed') && !feature_module_allowed('wallet_topup')) {
+        return null;
+    }
+    $uid = (int) ($member['id'] ?? 0);
+    if ($uid < 1) {
+        return null;
+    }
+    wallet_ensure_schema($pdo);
+    if (wallet_balance($pdo, $uid, 'shopping') > 0) {
+        return null;
+    }
+    if (wallet_balance($pdo, $uid, 'topup') > 0) {
+        return 'wallet-transfer.php?from=topup&to=shopping&next=shop';
+    }
+    return 'wallet-topup.php?next=shop&add=1';
+}
+
+/** Preferred CTA for “activate via shop”: add money → transfer → shop. */
+function product_shop_activation_cta_href(PDO $pdo, array $member): string
+{
+    return product_shop_activation_fund_redirect($pdo, $member) ?? 'purchase-product.php';
+}
+
+/**
+ * Enforce fund gate on shop pages. Redirects and exits when blocked.
+ */
+function product_shop_activation_require_funds(PDO $pdo, array $member): void
+{
+    $to = product_shop_activation_fund_redirect($pdo, $member);
+    if ($to === null) {
+        return;
+    }
+    if (str_contains($to, 'wallet-transfer.php')) {
+        flash('error', 'Transfer Topup → Shopping Wallet first, then buy a product to activate.');
+    } else {
+        flash('error', 'Add money first. After approval, transfer to Shopping Wallet and buy a product to activate.');
+    }
+    header('Location: ' . $to);
+    exit;
+}

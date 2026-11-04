@@ -41,13 +41,21 @@ $showActivateCta = $needsActivation && $featActivations;
 $showShopActivateHint = $needsActivation && !$featActivations && $productActivates && $featProducts;
 $productMinActivate = product_activate_min_amount();
 $productOnly = feature_product_only_activation();
-$shopActivateCopy = $productOnly
-    ? ($productMinActivate > 0
-        ? 'Buy a product priced at least ' . strip_tags(currency($productMinActivate)) . ' to activate your ID.'
-        : 'Buy any product from the shop to activate your ID.')
-    : ($productMinActivate > 0
-        ? 'Buy a product priced at least ' . strip_tags(currency($productMinActivate)) . ' (with a linked package) to activate your ID.'
-        : 'Buy an eligible product from the shop to activate your package and unlock earnings.');
+$shopActivateHref = $showShopActivateHint ? product_shop_activation_cta_href($pdo, $user) : 'purchase-product.php';
+$shopActivateNeedsTopup = $showShopActivateHint && str_contains($shopActivateHref, 'wallet-topup');
+$shopActivateNeedsTransfer = $showShopActivateHint && str_contains($shopActivateHref, 'wallet-transfer');
+$shopActivateCopy = $shopActivateNeedsTopup
+    ? 'First add money to your Topup Wallet. After admin approval, transfer to Shopping Wallet and buy a product to activate.'
+    : ($shopActivateNeedsTransfer
+        ? 'Transfer your Topup balance to Shopping Wallet, then buy a product to activate your ID.'
+        : ($productOnly
+            ? ($productMinActivate > 0
+                ? 'Buy a product priced at least ' . strip_tags(currency($productMinActivate)) . ' to activate your ID.'
+                : 'Buy any product from the shop to activate your ID.')
+            : ($productMinActivate > 0
+                ? 'Buy a product priced at least ' . strip_tags(currency($productMinActivate)) . ' (with a linked package) to activate your ID.'
+                : 'Buy an eligible product from the shop to activate your package and unlock earnings.')));
+$shopActivateBtn = $shopActivateNeedsTopup ? 'Add Money' : ($shopActivateNeedsTransfer ? 'Transfer to Shopping' : 'Open Shop');
 
 $leftBv = (float) ($user['left_bv'] ?? 0);
 $rightBv = (float) ($user['right_bv'] ?? 0);
@@ -77,7 +85,7 @@ try {
     <?php if ($showActivateCta): ?>
         <a href="activate.php" class="up-btn up-btn-primary"><?= $actPending ? 'View Request' : 'Activate Account' ?></a>
     <?php elseif ($showShopActivateHint): ?>
-        <a href="purchase-product.php" class="up-btn up-btn-primary">Shop to Activate</a>
+        <a href="<?= e($shopActivateHref) ?>" class="up-btn up-btn-primary"><?= e($shopActivateBtn) ?></a>
     <?php elseif ($showUpgradeCta): ?>
         <a href="activate.php" class="up-btn up-btn-primary"><?= $upgradePending ? 'View Upgrade' : 'Upgrade Plan' ?></a>
     <?php else: ?>
@@ -113,7 +121,7 @@ try {
         <h2>Activate via product purchase</h2>
         <p><?= e($shopActivateCopy) ?></p>
         <div class="up-activate-actions">
-            <a href="purchase-product.php" class="up-btn up-btn-primary">Open Shop</a>
+            <a href="<?= e($shopActivateHref) ?>" class="up-btn up-btn-primary"><?= e($shopActivateBtn) ?></a>
             <a href="profile.php" class="up-btn up-btn-outline up-activate-ghost">View Profile</a>
         </div>
     </div>
@@ -215,7 +223,7 @@ try {
                     <?php if ($showActivateCta): ?>
                         <a href="activate.php" style="color:inherit;font-weight:800;text-decoration:underline"><?= $actPending ? 'Pending →' : 'Activate →' ?></a>
                     <?php elseif ($showShopActivateHint): ?>
-                        <a href="purchase-product.php" style="color:inherit;font-weight:800;text-decoration:underline">Shop →</a>
+                        <a href="<?= e($shopActivateHref) ?>" style="color:inherit;font-weight:800;text-decoration:underline"><?= $shopActivateNeedsTopup ? 'Add Money →' : ($shopActivateNeedsTransfer ? 'Transfer →' : 'Shop →') ?></a>
                     <?php elseif ($showUpgradeCta): ?>
                         <a href="activate.php" style="color:inherit;font-weight:800;text-decoration:underline"><?= $upgradePending ? 'Pending →' : 'Upgrade →' ?></a>
                     <?php else: ?>
@@ -433,10 +441,10 @@ try {
                 <small><?= $actPending ? 'View request' : 'Pay &amp; submit' ?></small>
             </a>
             <?php elseif ($showShopActivateHint): ?>
-            <a href="purchase-product.php" class="up-q-tile c7">
+            <a href="<?= e($shopActivateHref) ?>" class="up-q-tile c7">
                 <span class="up-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/></svg></span>
-                <strong>Shop</strong>
-                <small>Buy to activate</small>
+                <strong><?= $shopActivateNeedsTopup ? 'Add Money' : ($shopActivateNeedsTransfer ? 'Transfer' : 'Shop') ?></strong>
+                <small><?= $shopActivateNeedsTopup ? 'Fund wallet first' : ($shopActivateNeedsTransfer ? 'Topup → Shopping' : 'Buy to activate') ?></small>
             </a>
             <?php elseif ($showUpgradeCta): ?>
             <a href="activate.php" class="up-q-tile c7">
@@ -502,7 +510,7 @@ try {
             <?php if ($showActivateCta): ?>
                 <a href="activate.php" class="up-btn up-btn-primary up-btn-block">Activate Account →</a>
             <?php elseif ($showShopActivateHint): ?>
-                <a href="purchase-product.php" class="up-btn up-btn-primary up-btn-block">Shop to Activate →</a>
+                <a href="<?= e($shopActivateHref) ?>" class="up-btn up-btn-primary up-btn-block"><?= e($shopActivateBtn) ?> →</a>
             <?php elseif ($showUpgradeCta): ?>
                 <a href="activate.php" class="up-btn up-btn-primary up-btn-block"><?= $upgradePending ? 'View Upgrade →' : 'Upgrade Plan →' ?></a>
             <?php else: ?>

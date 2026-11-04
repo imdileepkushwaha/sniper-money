@@ -69,7 +69,7 @@ $flash = get_flash();
     </div>
     <div class="up-head-actions">
         <?php if (feature_module_allowed('products')): ?>
-        <a href="purchase-product.php" class="up-btn up-btn-outline">Buy Products</a>
+        <a href="<?= e(product_shop_activation_cta_href($pdo, $user)) ?>" class="up-btn up-btn-outline">Buy Products</a>
         <?php endif; ?>
         <a href="wallet.php" class="up-btn up-btn-outline">All Wallets</a>
     </div>

@@ -16,6 +16,7 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 product_orders_ensure_tables($pdo);
 product_shipping_ensure_table($pdo);
 wallet_ensure_schema($pdo);
+product_shop_activation_require_funds($pdo, $user);
 
 $uid = (int) $user['id'];
 $step = strtolower(trim((string) ($_GET['step'] ?? $_POST['step'] ?? 'address')));
@@ -204,10 +205,23 @@ $flash = get_flash();
 ?>
 <div class="ck-page">
     <div class="ck-head">
-        <div>
-            <h1>Checkout <span class="ck-count"><?= $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?></span></h1>
+        <div class="ck-head-main">
+            <span class="ck-head-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            </span>
+            <div class="ck-head-copy">
+                <span class="ck-head-kicker">Secure checkout</span>
+                <h1>Checkout</h1>
+                <p><?= $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?> · choose address &amp; pay</p>
+            </div>
+            <?php if ($itemCount > 0): ?>
+            <span class="ck-count"><?= (int) $itemCount ?></span>
+            <?php endif; ?>
         </div>
-        <a href="purchase-cart.php" class="ck-back">← Back to cart</a>
+        <a href="purchase-cart.php" class="ck-back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            Back to cart
+        </a>
     </div>
 
     <nav class="ck-steps" aria-label="Checkout steps">
@@ -438,19 +452,45 @@ $flash = get_flash();
 
         <aside class="ck-side">
             <div class="ck-summary">
-                <h2>Order Summary</h2>
-                <?php foreach ($built['lines'] as $line): ?>
-                <div class="ck-sum-line">
-                    <span><?= e($line['product_name']) ?> × <?= (int) $line['qty'] ?></span>
-                    <strong><?= currency((float) $line['line_total']) ?></strong>
+                <div class="ck-sum-head">
+                    <span class="ck-sum-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h5"/></svg>
+                    </span>
+                    <div>
+                        <h2>Order Summary</h2>
+                        <p><?= (int) $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?> · review before pay</p>
+                    </div>
                 </div>
-                <?php endforeach; ?>
-                <?php if ((float) ($built['gst_total'] ?? 0) > 0): ?>
-                <div class="ck-sum-row"><span>GST (included)</span><strong><?= currency((float) $built['gst_total']) ?></strong></div>
+                <?php if (!empty($built['lines'])): ?>
+                <div class="ck-sum-items">
+                    <?php foreach ($built['lines'] as $line): ?>
+                    <div class="ck-sum-line">
+                        <span><?= e($line['product_name']) ?> × <?= (int) $line['qty'] ?></span>
+                        <strong><?= currency((float) $line['line_total']) ?></strong>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
                 <?php endif; ?>
-                <div class="ck-sum-row"><span>Subtotal</span><strong><?= currency($subtotal) ?></strong></div>
-                <div class="ck-sum-row"><span>Total PV</span><strong><?= number_format($totalBv, 2) ?></strong></div>
-                <div class="ck-sum-row is-total"><span>Total Amount</span><strong><?= currency($subtotal) ?></strong></div>
+                <div class="ck-sum-body">
+                    <?php if ((float) ($built['gst_total'] ?? 0) > 0): ?>
+                    <div class="ck-sum-row">
+                        <span>GST (included)</span>
+                        <strong><?= currency((float) $built['gst_total']) ?></strong>
+                    </div>
+                    <?php endif; ?>
+                    <div class="ck-sum-row">
+                        <span>Subtotal</span>
+                        <strong><?= currency($subtotal) ?></strong>
+                    </div>
+                    <div class="ck-sum-row">
+                        <span>Total PV</span>
+                        <strong><?= number_format($totalBv, 2) ?></strong>
+                    </div>
+                    <div class="ck-sum-row is-total">
+                        <span>Total Amount</span>
+                        <strong><?= currency($subtotal) ?></strong>
+                    </div>
+                </div>
                 <?php if ($saveTotal > 0): ?>
                     <div class="ck-save">You save <?= currency($saveTotal) ?> on this order!</div>
                 <?php endif; ?>

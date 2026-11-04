@@ -221,5 +221,5 @@ function user_flash_render(): void
         return;
     }
     $type = $flash['type'] === 'success' ? 'ok' : ($flash['type'] === 'error' ? 'err' : 'info');
-    echo '<div class="up-alert up-alert-' . e($type) . '">' . e($flash['message']) . '</div>';
+    echo '<div class="up-alert up-alert-' . e($type) . ' no-print">' . e($flash['message']) . '</div>';
 }

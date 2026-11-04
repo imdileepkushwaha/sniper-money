@@ -17,6 +17,7 @@ wallet_topup_ensure_requests_table($pdo);
 $uid = (int) $user['id'];
 $errors = [];
 $openModal = false;
+$openAdd = isset($_GET['add']) || isset($_POST['add']);
 
 $form = [
     'amount' => $_POST['amount'] ?? '',
@@ -137,7 +138,7 @@ $flash = get_flash();
         <button type="button" class="up-btn up-btn-primary" data-wal-open-add>Add Money</button>
         <a href="wallet-transfer.php?from=topup&to=shopping<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>" class="up-btn up-btn-outline">Transfer</a>
         <?php if ($featProducts): ?>
-        <a href="purchase-product.php" class="up-btn up-btn-outline">Buy Products</a>
+        <a href="<?= e(product_shop_activation_cta_href($pdo, $user)) ?>" class="up-btn up-btn-outline">Buy Products</a>
         <?php endif; ?>
         <?php if ($featWalletActivate): ?>
         <a href="wallet-topup-activate.php" class="up-btn up-btn-outline">Activate Member</a>
@@ -312,7 +313,7 @@ $flash = get_flash();
     </div>
 </section>
 
-<dialog class="wal-dialog" id="walAddMoneyDialog"<?= $openModal || $errors ? ' open' : '' ?>>
+<dialog class="wal-dialog" id="walAddMoneyDialog"<?= $openModal || $errors || $openAdd ? ' open' : '' ?>>
     <form method="post" enctype="multipart/form-data" class="wal-dialog-card">
         <input type="hidden" name="action" value="add_money">
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
@@ -353,9 +354,9 @@ $flash = get_flash();
 
             <div class="wal-pay-split" data-wal-pay-split>
                 <div class="wal-pay-side">
-                    <?php if ($payBanks): ?>
                     <div class="wal-pay-online" data-wal-pay-online>
                         <div class="wal-pay-section-title">Bank account details</div>
+                        <?php if ($payBanks): ?>
                         <div class="wal-pay-banks">
                             <?php foreach ($payBanks as $ba):
                                 $acctNo = trim((string) ($ba['account_number'] ?? ''));
@@ -405,6 +406,9 @@ $flash = get_flash();
                                 </article>
                             <?php endforeach; ?>
                         </div>
+                        <?php else: ?>
+                        <div class="wal-bank-empty">No bank details added</div>
+                        <?php endif; ?>
                     </div>
 
                     <div class="wal-pay-upi" data-wal-pay-upi hidden>
@@ -436,7 +440,7 @@ $flash = get_flash();
                                 </div>
                             <?php endforeach; ?>
                             <?php if (!$hasUpiBlock): ?>
-                                <div class="wal-upi-empty">No UPI ID / QR configured. Ask admin to add UPI details.</div>
+                                <div class="wal-upi-empty"><?= $payBanks ? 'No UPI ID / QR configured. Ask admin to add UPI details.' : 'No bank details added' ?></div>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -447,7 +451,6 @@ $flash = get_flash();
                             <p>Pay at company office / collector, then submit this request. UTR &amp; proof are optional for cash.</p>
                         </div>
                     </div>
-                    <?php endif; ?>
                 </div>
 
                 <div class="wal-form-side">
@@ -588,7 +591,7 @@ $flash = get_flash();
         });
     }
     syncMode();
-    <?php if ($openModal || $errors): ?>
+    <?php if ($openModal || $errors || $openAdd): ?>
     openDlg();
     <?php endif; ?>
 })();

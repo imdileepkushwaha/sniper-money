@@ -496,18 +496,34 @@ function product_orders_catalog(PDO $pdo, string $q = ''): array
 
 /**
  * Resolve cart lines against live stock/prices.
- * @return array{ok:bool,error:?string,lines:array,subtotal:float,total_bv:float}
+ * Skips deleted/inactive items and clamps qty to stock so one bad id cannot blank the cart.
+ *
+ * @return array{
+ *   ok:bool,error:?string,warning:?string,lines:array,subtotal:float,total_bv:float,
+ *   mrp_total?:float,save_total?:float,gst_total?:float,taxable_total?:float,cart:array
+ * }
  */
 function product_orders_build_lines(PDO $pdo, array $cart): array
 {
     product_orders_ensure_tables($pdo);
+    $empty = [
+        'ok' => false,
+        'error' => 'Your cart is empty.',
+        'warning' => null,
+        'lines' => [],
+        'subtotal' => 0.0,
+        'total_bv' => 0.0,
+        'cart' => [],
+    ];
     if (!$cart) {
-        return ['ok' => false, 'error' => 'Your cart is empty.', 'lines' => [], 'subtotal' => 0.0, 'total_bv' => 0.0];
+        return $empty;
     }
 
     $lines = [];
+    $cleanCart = [];
     $subtotal = 0.0;
     $totalBv = 0.0;
+    $warnings = [];
 
     $stmt = $pdo->prepare("
         SELECT id, name, sku, price, gst_percent, hsn_code, bv, stock_qty, status, package_id, thumbnail
@@ -542,17 +558,17 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
         $stmt->execute([$pid]);
         $p = $stmt->fetch();
         if (!$p || ($p['status'] ?? '') !== 'active') {
-            return ['ok' => false, 'error' => 'One or more products are unavailable.', 'lines' => [], 'subtotal' => 0.0, 'total_bv' => 0.0];
+            $warnings[] = 'One or more unavailable products were removed from your cart.';
+            continue;
         }
         $stock = (int) ($p['stock_qty'] ?? 0);
+        if ($stock < 1) {
+            $warnings[] = ($p['name'] ?? 'Product') . ' is out of stock and was removed.';
+            continue;
+        }
         if ($stock < $qty) {
-            return [
-                'ok' => false,
-                'error' => ($p['name'] ?? 'Product') . ' has only ' . $stock . ' in stock.',
-                'lines' => [],
-                'subtotal' => 0.0,
-                'total_bv' => 0.0,
-            ];
+            $warnings[] = ($p['name'] ?? 'Product') . ' qty adjusted to ' . $stock . ' (available stock).';
+            $qty = $stock;
         }
         $unit = round((float) $p['price'], 2);
         $mrp = round((float) ($p['mrp'] ?? 0), 2);
@@ -582,12 +598,20 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
             'package_id' => product_orders_resolve_package_id($pdo, $pid, $p['package_id'] ?? null) ?: null,
             'thumbnail' => (string) ($p['thumbnail'] ?? ''),
         ];
+        $cleanCart[$pid] = $qty;
         $subtotal += $lineTotal;
         $totalBv += $lineBv;
     }
 
+    // Drop ghost / adjusted ids from the session cart so the badge matches the UI.
+    product_orders_cart_set($cleanCart);
+
     if (!$lines) {
-        return ['ok' => false, 'error' => 'Your cart is empty.', 'lines' => [], 'subtotal' => 0.0, 'total_bv' => 0.0];
+        $empty['error'] = $warnings
+            ? 'Your cart items are no longer available.'
+            : 'Your cart is empty.';
+        $empty['warning'] = $warnings ? implode(' ', array_unique($warnings)) : null;
+        return $empty;
     }
 
     $mrpTotal = 0.0;
@@ -598,6 +622,7 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
     return [
         'ok' => true,
         'error' => null,
+        'warning' => $warnings ? implode(' ', array_unique($warnings)) : null,
         'lines' => $lines,
         'subtotal' => round($subtotal, 2),
         'total_bv' => round($totalBv, 2),
@@ -605,6 +630,7 @@ function product_orders_build_lines(PDO $pdo, array $cart): array
         'save_total' => round(max(0, $mrpTotal - $subtotal), 2),
         'gst_total' => round($gstTotal, 2),
         'taxable_total' => round($subtotal - $gstTotal, 2),
+        'cart' => $cleanCart,
     ];
 }
 

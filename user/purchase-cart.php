@@ -14,6 +14,7 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 }
 
 product_orders_ensure_tables($pdo);
+product_shop_activation_require_funds($pdo, $user);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
@@ -49,28 +50,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $cart = product_orders_cart_get();
 $built = product_orders_build_lines($pdo, $cart);
-$lines = $built['ok'] ? $built['lines'] : [];
+$lines = $built['lines'] ?? [];
+$cart = $built['cart'] ?? product_orders_cart_get();
 $itemCount = product_orders_cart_count();
 $subtotal = (float) ($built['subtotal'] ?? 0);
 $saveTotal = (float) ($built['save_total'] ?? 0);
 $totalBv = (float) ($built['total_bv'] ?? 0);
+$cartWarning = trim((string) ($built['warning'] ?? ''));
 
 require_once __DIR__ . '/includes/header.php';
 $flash = get_flash();
 ?>
 <div class="ck-page">
     <div class="ck-head">
-        <div>
-            <h1>Your Cart <span class="ck-count"><?= $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?></span></h1>
+        <div class="ck-head-main">
+            <span class="ck-head-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.8a2 2 0 001.95-1.55L21 8H7"/></svg>
+            </span>
+            <div class="ck-head-copy">
+                <span class="ck-head-kicker">Shopping</span>
+                <h1>Your Cart</h1>
+                <p><?= $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?> ready for checkout</p>
+            </div>
+            <?php if ($itemCount > 0): ?>
+            <span class="ck-count"><?= (int) $itemCount ?></span>
+            <?php endif; ?>
         </div>
-        <a href="purchase-product.php" class="ck-back">← Continue Shopping</a>
+        <a href="purchase-product.php" class="ck-back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            Continue Shopping
+        </a>
     </div>
 
     <?php if ($flash): ?>
         <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
     <?php endif; ?>
-    <?php if (!$built['ok'] && $cart): ?>
-        <div class="up-alert up-alert-err"><?= e($built['error'] ?? 'Cart error') ?></div>
+    <?php if ($cartWarning !== ''): ?>
+        <div class="up-alert up-alert-err"><?= e($cartWarning) ?></div>
     <?php endif; ?>
 
     <?php if (!$lines): ?>
@@ -170,14 +186,33 @@ $flash = get_flash();
 
             <aside class="ck-side">
                 <div class="ck-summary">
-                    <h2>Order Summary</h2>
-                    <div class="ck-sum-row"><span>Subtotal (<?= $itemCount ?> items)</span><strong><?= currency($subtotal) ?></strong></div>
-                    <div class="ck-sum-row"><span>Total PV</span><strong><?= number_format($totalBv, 2) ?></strong></div>
-                    <div class="ck-sum-row is-total"><span>Total Amount</span><strong><?= currency($subtotal) ?></strong></div>
+                    <div class="ck-sum-head">
+                        <span class="ck-sum-ico" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h5"/></svg>
+                        </span>
+                        <div>
+                            <h2>Order Summary</h2>
+                            <p><?= (int) $itemCount ?> item<?= $itemCount === 1 ? '' : 's' ?> in cart</p>
+                        </div>
+                    </div>
+                    <div class="ck-sum-body">
+                        <div class="ck-sum-row">
+                            <span>Subtotal</span>
+                            <strong><?= currency($subtotal) ?></strong>
+                        </div>
+                        <div class="ck-sum-row">
+                            <span>Total PV</span>
+                            <strong><?= number_format($totalBv, 2) ?></strong>
+                        </div>
+                        <div class="ck-sum-row is-total">
+                            <span>Total Amount</span>
+                            <strong><?= currency($subtotal) ?></strong>
+                        </div>
+                    </div>
                     <?php if ($saveTotal > 0): ?>
                         <div class="ck-save">You save <?= currency($saveTotal) ?> on this order!</div>
                     <?php endif; ?>
-                    <a href="purchase-checkout.php?step=address" class="ck-cta">→ Proceed to Checkout</a>
+                    <a href="purchase-checkout.php?step=address" class="ck-cta">Proceed to Checkout</a>
                     <p class="ck-secure">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
                         Pay securely with Shopping Wallet

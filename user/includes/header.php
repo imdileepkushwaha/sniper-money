@@ -3,6 +3,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../../includes/kyc.php';
 require_once __DIR__ . '/../../includes/withdrawal.php';
 require_once __DIR__ . '/../../includes/activation.php';
+require_once __DIR__ . '/../../includes/wallet.php';
 require_user();
 feature_guard_user_page();
 
@@ -137,11 +138,16 @@ if ($needsActivationNav) {
         ];
     }
 } elseif ($needsShopActivationNav) {
-    $minHint = $productMinActivate > 0
-        ? 'Buy a product of at least ' . strip_tags(currency($productMinActivate))
-        : 'Buy an eligible product from the shop';
+    $shopActivateHref = product_shop_activation_cta_href($pdo, $user);
+    $minHint = str_contains($shopActivateHref, 'wallet-topup')
+        ? 'Add money first, then buy a product'
+        : (str_contains($shopActivateHref, 'wallet-transfer')
+            ? 'Transfer Topup → Shopping, then buy'
+            : ($productMinActivate > 0
+                ? 'Buy a product of at least ' . strip_tags(currency($productMinActivate))
+                : 'Buy an eligible product from the shop'));
     $userNotifyItems[] = [
-        'href' => 'purchase-product.php',
+        'href' => $shopActivateHref,
         'title' => 'Activate via product purchase',
         'small' => $minHint,
         'tone' => 'red',
@@ -537,7 +543,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="tpin.php" data-search="tpin topup pin transfer epin">T-Pin</a>
                     <?php endif; ?>
                     <?php elseif ($needsShopActivationNav): ?>
-                    <a href="purchase-product.php" data-search="activate product shop purchase">Activate via Shop</a>
+                    <a href="<?= e(product_shop_activation_cta_href($pdo, $user)) ?>" data-search="activate product shop purchase add money">Activate via Shop</a>
                     <?php elseif ($canUpgradeNav || $planNavPending): ?>
                     <a href="activate.php" data-search="upgrade package difference">Upgrade Plan</a>
                     <?php endif; ?>
