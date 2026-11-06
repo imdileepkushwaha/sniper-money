@@ -60,6 +60,7 @@
     </div>
 </div>
 <div class="up-overlay" id="upOverlay"></div>
+<script src="../assets/js/theme.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/js/theme.js') ?>"></script>
 <script src="assets/js/user.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/user.js') ?>"></script>
 </body>
 </html>

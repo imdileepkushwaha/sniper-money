@@ -107,18 +107,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 
-<div class="panel">
+<div class="panel fr-team-add">
     <div class="panel-header">
         <h2>Register Sub-Franchise / Downline Point</h2>
-        <p style="color:#64748b;font-size:0.88rem;margin-top:0.25rem">
+        <p class="panel-subtitle">
             As a <strong><?= e($currentFranchise['type_name'] ?? '') ?></strong>, you can appoint distributors and retailers under your channel.
         </p>
     </div>
 
     <div class="panel-body">
         <?php if ($errors): ?>
-            <div class="alert alert-danger" style="margin-bottom:1.5rem">
-                <ul style="margin:0;padding-left:1.2rem">
+            <div class="alert alert-danger fr-team-alert">
+                <ul>
                     <?php foreach ($errors as $err): ?>
                         <li><?= e($err) ?></li>
                     <?php endforeach; ?>
@@ -126,91 +126,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
-        <form method="post" action="team-add.php">
-            <!-- Premium Sponsor Authority Card (Locked Uplink) -->
-            <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0c4a6e 100%); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.75rem; color: #fff; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.2); position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
-                <!-- Decorative background elements -->
-                <div style="position: absolute; right: -20px; top: -20px; width: 140px; height: 140px; background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, transparent 70%); border-radius: 50%; pointer-events: none;"></div>
-                <div style="position: absolute; right: 80px; bottom: -30px; width: 120px; height: 120px; background: radial-gradient(circle, rgba(14, 165, 233, 0.15) 0%, transparent 70%); border-radius: 50%; pointer-events: none;"></div>
+        <form method="post" action="team-add.php" class="fr-team-form">
+            <div class="fr-sponsor-card">
+                <div class="fr-sponsor-glow fr-sponsor-glow-a" aria-hidden="true"></div>
+                <div class="fr-sponsor-glow fr-sponsor-glow-b" aria-hidden="true"></div>
 
-                <!-- Card Header -->
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding-bottom: 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 1.25rem;">
-                    <div style="display: flex; align-items: center; gap: 0.75rem;">
-                        <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);">
-                            <svg style="width: 22px; height: 22px; stroke: #fff; fill: none;" viewBox="0 0 24 24" stroke-width="2">
+                <div class="fr-sponsor-head">
+                    <div class="fr-sponsor-title-row">
+                        <div class="fr-sponsor-ico" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                 <path d="m9 12 2 2 4-4"/>
                             </svg>
                         </div>
                         <div>
-                            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; font-weight: 600;">Authorized Appointer</span>
-                            <h3 style="font-size: 1.1rem; color: #f8fafc; font-weight: 700; margin: 0; line-height: 1.2;">1. Sponsor &amp; Uplink Information</h3>
+                            <span class="fr-sponsor-kicker">Authorized Appointer</span>
+                            <h3>1. Sponsor &amp; Uplink Information</h3>
                         </div>
                     </div>
-                    <div style="display: inline-flex; align-items: center; gap: 0.45rem; background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 600; color: #34d399;">
-                        <svg style="width: 14px; height: 14px; stroke: currentColor; fill: none;" viewBox="0 0 24 24" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    <div class="fr-sponsor-lock">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                         <span>Direct Channel Parent Locked</span>
                     </div>
                 </div>
 
-                <!-- Card Details Grid -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
-                    <!-- Franchise Code Card -->
-                    <div style="background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; justify-content: center;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem;">
-                            <span style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Sponsor Franchise Code</span>
-                            <svg style="width: 16px; height: 16px; stroke: #38bdf8; fill: none;" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="13" y2="12"/></svg>
+                <div class="fr-sponsor-grid">
+                    <div class="fr-sponsor-tile">
+                        <div class="fr-sponsor-tile-top">
+                            <span>Sponsor Franchise Code</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="13" y2="12"/></svg>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <span style="font-family: 'SF Mono', Monaco, Consolas, monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.04em;">
-                                <?= e($currentFranchise['franchisee_code']) ?>
-                            </span>
-                            <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 6px;">ID LOCK</span>
+                        <div class="fr-sponsor-code-row">
+                            <span class="fr-sponsor-code"><?= e($currentFranchise['franchisee_code']) ?></span>
+                            <span class="fr-sponsor-tag">ID LOCK</span>
                         </div>
                     </div>
 
-                    <!-- Business / Owner Name Card -->
-                    <div style="background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; justify-content: center;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem;">
-                            <span style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Franchise / Owner Name</span>
-                            <svg style="width: 16px; height: 16px; stroke: #a78bfa; fill: none;" viewBox="0 0 24 24" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <div class="fr-sponsor-tile">
+                        <div class="fr-sponsor-tile-top">
+                            <span>Franchise / Owner Name</span>
+                            <svg class="is-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         </div>
-                        <div style="font-size: 1.05rem; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            <?= e($currentFranchise['name']) ?>
-                        </div>
+                        <div class="fr-sponsor-name"><?= e($currentFranchise['name']) ?></div>
                         <?php if (!empty($currentFranchise['contact_person'])): ?>
-                            <small style="color: #94a3b8; font-size: 0.78rem;">Contact: <?= e($currentFranchise['contact_person']) ?></small>
+                            <small>Contact: <?= e($currentFranchise['contact_person']) ?></small>
                         <?php endif; ?>
                     </div>
 
-                    <!-- Authority Role & Tier Card -->
-                    <div style="background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; justify-content: center;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem;">
-                            <span style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Your Tier &amp; Authority</span>
-                            <svg style="width: 16px; height: 16px; stroke: #fbbf24; fill: none;" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                    <div class="fr-sponsor-tile">
+                        <div class="fr-sponsor-tile-top">
+                            <span>Your Tier &amp; Authority</span>
+                            <svg class="is-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                            <span style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 9999px; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);">
-                                <?= e($currentFranchise['type_name'] ?? 'Franchise') ?>
-                            </span>
+                        <div class="fr-sponsor-badges">
+                            <span class="fr-sponsor-role"><?= e($currentFranchise['type_name'] ?? 'Franchise') ?></span>
                             <?php if ((float)($currentFranchise['commission_percent'] ?? 0) > 0): ?>
-                                <span style="background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.4); color: #fde047; font-size: 0.78rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 6px;">
-                                    <?= number_format((float)$currentFranchise['commission_percent'], 0) ?>% Margin
-                                </span>
+                                <span class="fr-sponsor-margin"><?= number_format((float)$currentFranchise['commission_percent'], 0) ?>% Margin</span>
                             <?php endif; ?>
                         </div>
                     </div>
                 </div>
 
-                <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.78rem; color: #94a3b8; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                <div class="fr-sponsor-foot">
                     <span>The new sub-franchise created below will be automatically bound under your network hierarchy for overriding commissions.</span>
-                    <span style="color: #cbd5e1; font-weight: 600;">Status: <span style="color: #34d399;">Active Uplink</span></span>
+                    <span class="fr-sponsor-status">Status: <em>Active Uplink</em></span>
                 </div>
             </div>
 
-            <!-- Role & Business Information -->
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1.25rem;margin-bottom:1.5rem">
-                <h3 style="font-size:0.95rem;color:#0f172a;margin-bottom:0.75rem">2. Appointee Business Details</h3>
+            <div class="fr-team-section">
+                <h3>2. Appointee Business Details</h3>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Appoint As Role / Type *</label>
@@ -222,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <small style="color:#64748b">Only roles below your tier are available</small>
+                        <small class="fr-field-hint">Only roles below your tier are available</small>
                     </div>
 
                     <div class="form-group">
@@ -260,16 +244,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <input type="text" name="pincode" value="<?= e($_POST['pincode'] ?? '') ?>" placeholder="Pincode">
                     </div>
 
-                    <div class="form-group" style="grid-column:1/-1">
+                    <div class="form-group fr-team-full">
                         <label>Full Address</label>
                         <textarea name="address" rows="2" placeholder="Shop / Office address..."><?= e($_POST['address'] ?? '') ?></textarea>
                     </div>
                 </div>
             </div>
 
-            <!-- Login Credentials -->
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1.25rem;margin-bottom:1.5rem">
-                <h3 style="font-size:0.95rem;color:#0f172a;margin-bottom:0.75rem">3. Portal Login Credentials</h3>
+            <div class="fr-team-section">
+                <h3>3. Portal Login Credentials</h3>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Login Username *</label>
@@ -288,8 +271,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
 
-            <div class="form-actions" style="margin-top:1.5rem">
-                <button type="submit" class="btn btn-primary" style="padding:0.65rem 1.8rem;font-size:0.95rem">Create Sub-Franchise</button>
+            <div class="form-actions fr-team-actions">
+                <button type="submit" class="btn btn-primary fr-team-submit">Create Sub-Franchise</button>
                 <a href="team-report.php" class="btn btn-outline">Cancel</a>
             </div>
         </form>

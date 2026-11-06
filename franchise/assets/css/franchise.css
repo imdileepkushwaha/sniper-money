@@ -946,3 +946,386 @@ textarea:focus {
 .stat-card.g-amber .bg-icon {
     color: rgba(255, 255, 255, 0.2) !important;
 }
+
+/* ===== Team Add (sub-franchise register) ===== */
+.fr-team-alert {
+    margin-bottom: 1.5rem;
+}
+.fr-team-alert ul {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.fr-sponsor-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.75rem;
+    color: #fff;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0c4a6e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+        0 10px 25px -5px rgba(15, 23, 42, 0.25),
+        0 8px 10px -6px rgba(15, 23, 42, 0.2);
+}
+.fr-sponsor-glow {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.fr-sponsor-glow-a {
+    right: -20px;
+    top: -20px;
+    width: 140px;
+    height: 140px;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, transparent 70%);
+}
+.fr-sponsor-glow-b {
+    right: 80px;
+    bottom: -30px;
+    width: 120px;
+    height: 120px;
+    background: radial-gradient(circle, rgba(14, 165, 233, 0.15) 0%, transparent 70%);
+}
+.fr-sponsor-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    margin-bottom: 1.25rem;
+}
+.fr-sponsor-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.fr-sponsor-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+    color: #fff;
+    flex-shrink: 0;
+}
+.fr-sponsor-ico svg { width: 22px; height: 22px; }
+.fr-sponsor-kicker {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    font-weight: 600;
+}
+.fr-sponsor-title-row h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #f8fafc;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.fr-sponsor-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #34d399;
+}
+.fr-sponsor-lock svg { width: 14px; height: 14px; }
+.fr-sponsor-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+}
+.fr-sponsor-tile {
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.fr-sponsor-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+}
+.fr-sponsor-tile-top span {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+.fr-sponsor-tile-top svg {
+    width: 16px;
+    height: 16px;
+    stroke: #38bdf8;
+}
+.fr-sponsor-tile-top svg.is-violet { stroke: #a78bfa; }
+.fr-sponsor-tile-top svg.is-gold { stroke: #fbbf24; }
+.fr-sponsor-code-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.fr-sponsor-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #38bdf8;
+    letter-spacing: 0.04em;
+}
+.fr-sponsor-tag {
+    background: rgba(56, 189, 248, 0.15);
+    color: #38bdf8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+}
+.fr-sponsor-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fr-sponsor-tile small {
+    color: #94a3b8;
+    font-size: 0.78rem;
+}
+.fr-sponsor-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.fr-sponsor-role {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);
+}
+.fr-sponsor-margin {
+    background: rgba(251, 191, 36, 0.18);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    color: #fde047;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+}
+.fr-sponsor-foot {
+    position: relative;
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.78rem;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.fr-sponsor-status {
+    color: #cbd5e1;
+    font-weight: 600;
+}
+.fr-sponsor-status em {
+    color: #34d399;
+    font-style: normal;
+}
+
+.fr-team-section {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+.fr-team-section h3 {
+    margin: 0 0 0.85rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--ink, #0f172a);
+}
+.fr-field-hint {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--ink-muted, #64748b);
+}
+.fr-team-full { grid-column: 1 / -1; }
+.fr-team-actions { margin-top: 1.5rem; }
+.fr-team-submit {
+    padding: 0.65rem 1.8rem;
+    font-size: 0.95rem;
+}
+
+/* ===== Franchise Profile ===== */
+.fr-profile {
+    margin-top: 0;
+}
+.fr-profile-panel {
+    margin-bottom: 0;
+}
+.fr-profile-body {
+    padding: 1.5rem;
+}
+.fr-profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border, #f1f5f9);
+}
+.fr-profile-avatar {
+    width: 58px !important;
+    height: 58px !important;
+    font-size: 1.4rem !important;
+    font-weight: 700 !important;
+}
+.fr-profile-name {
+    margin: 0 0 0.2rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--ink, #0f172a);
+}
+.fr-profile-meta {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.fr-profile-code {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--primary-soft, #e0f2fe);
+    color: var(--brand, #0284c7);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.fr-profile-type {
+    font-size: 0.82rem;
+    color: var(--ink-muted, #64748b);
+}
+.fr-profile-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    font-size: 0.9rem;
+}
+.fr-profile-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--border, #f8fafc);
+    color: var(--ink-soft, #1e293b);
+}
+.fr-profile-row > span:first-child {
+    color: var(--ink-muted, #64748b);
+    flex-shrink: 0;
+}
+.fr-profile-row strong {
+    color: var(--ink, #1e293b);
+    font-weight: 700;
+    text-align: right;
+}
+.fr-profile-row code {
+    font-size: 0.86rem;
+    color: var(--ink, #0f172a);
+    background: var(--surface-2, #f8fafc);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 6px;
+    padding: 0.1rem 0.4rem;
+}
+.fr-profile-addr {
+    text-align: right;
+    max-width: 60%;
+}
+.fr-profile-kyc-title {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--ink, #0f172a);
+    letter-spacing: -0.01em;
+}
+.fr-profile-kyc {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    font-size: 0.88rem;
+}
+.fr-profile-kyc-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: var(--surface-2, #f8fafc);
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--border, #eef2f6);
+    color: var(--ink-soft, #334155);
+}
+.fr-profile-kyc-item strong {
+    color: var(--ink, #1e293b);
+}
+.fr-profile-alert {
+    margin-bottom: 1.25rem;
+}
+.fr-profile-alert ul {
+    padding-left: 1.2rem;
+    margin: 0;
+}
+.fr-profile-pass-form .form-group {
+    margin-bottom: 1.2rem;
+}
+.fr-profile-pass-form .form-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    margin-bottom: 0.4rem;
+    color: var(--ink-soft, #334155);
+}
+.fr-profile-pass-last {
+    margin-bottom: 1.5rem !important;
+}
+.fr-profile-pass-btn {
+    padding: 0.75rem 1.6rem;
+    font-weight: 600;
+}
+.fr-profile-pass-form .password-field .form-control {
+    padding-right: 2.75rem;
+}
+.fr-profile-pass-form .password-toggle:hover {
+    color: #0284c7;
+    background: #f0f9ff;
+}

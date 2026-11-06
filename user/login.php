@@ -13,7 +13,7 @@ if (($maintenanceOn || $licenseBlocked) && !empty($_SESSION['user_id'])) {
     if (empty($_SESSION['flash'])) {
         flash('error', $licenseBlocked
             ? (client_license_message() ?: 'Access is temporarily unavailable. Please contact support.')
-            : 'Portal is under maintenance. You have been signed out. Please try again later.');
+            : ops_maintenance_message());
     }
 }
 
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $licenseBlocked = true;
     } elseif ($maintenanceOn || is_maintenance_mode()) {
         clear_setting_cache('maintenance_mode');
-        $error = 'Portal is under maintenance. Login is temporarily disabled.';
+        $error = ops_maintenance_message();
         $maintenanceOn = true;
     } else {
         $login = trim($_POST['login'] ?? '');
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = client_license_message() ?: 'Access is temporarily unavailable. Please contact support.';
                 $licenseBlocked = true;
             } elseif (is_maintenance_mode()) {
-                $error = 'Portal is under maintenance. Login is temporarily disabled.';
+                $error = ops_maintenance_message();
                 $maintenanceOn = true;
             } elseif ($member && password_verify($password, $member['password'])) {
                 if (($member['status'] ?? '') === 'blocked') {
@@ -181,7 +181,7 @@ if ($flash && $flash['type'] === 'error' && (
         </form>
 
         <footer class="ulog-foot">
-            <p>New here? <a href="register.php">Create an account</a> &bull; <a href="../franchise/login.php">Franchise Login</a></p>
+            <p><?php if (ops_registration_open()): ?>New here? <a href="register.php">Create an account</a> &bull; <?php endif; ?><a href="../franchise/login.php">Franchise Login</a></p>
             <p class="ulog-copy">&copy; <?= date('Y') ?> <?= e($company) ?></p>
         </footer>
     </main>
@@ -211,7 +211,7 @@ if ($flash && $flash['type'] === 'error' && (
             </span>
             <div>
                 <strong><?= $licenseBlocked ? 'Access blocked' : 'Maintenance mode is ON' ?></strong>
-                <span><?= e($licenseBlocked ? (client_license_message() ?: 'Please contact support.') : 'Login is disabled right now. Please try again later.') ?></span>
+                <span><?= e($licenseBlocked ? (client_license_message() ?: 'Please contact support.') : ops_maintenance_message()) ?></span>
             </div>
         </div>
         <?php if ($wasSignedOut || $signedOutMsg !== ''): ?>
@@ -221,7 +221,7 @@ if ($flash && $flash['type'] === 'error' && (
             </span>
             <div>
                 <strong>Signed out</strong>
-                <span><?= e($signedOutMsg !== '' ? $signedOutMsg : ($licenseBlocked ? (client_license_message() ?: 'Access blocked.') : 'Portal is under maintenance. You have been signed out. Please try again later.')) ?></span>
+                <span><?= e($signedOutMsg !== '' ? $signedOutMsg : ($licenseBlocked ? (client_license_message() ?: 'Access blocked.') : ops_maintenance_message())) ?></span>
             </div>
         </div>
         <?php endif; ?>

@@ -109,13 +109,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_activity('admin_user_edit', $username . ($password !== '' ? ' (password reset)' : ''));
             flash('success', 'Admin ' . $username . ' updated.');
         } else {
-            $pdo->prepare("INSERT INTO admins (username, email, password, full_name, role, role_id, status, created_by) VALUES (?, ?, ?, ?, 'sub', ?, ?, ?)")
-                ->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), $fullName, $roleId, $status, $meId]);
-            log_activity('admin_user_add', $username);
-            flash('success', 'Admin ' . $username . ' created. They can sign in from the admin login page.');
+            if (!ops_can_create_sub_admin($pdo)) {
+                $errors[] = 'Sub-admin limit reached (max ' . ops_max_sub_admins() . '). Ask Super Admin to raise the limit in Ops Center.';
+            } else {
+                $pdo->prepare("INSERT INTO admins (username, email, password, full_name, role, role_id, status, created_by) VALUES (?, ?, ?, ?, 'sub', ?, ?, ?)")
+                    ->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), $fullName, $roleId, $status, $meId]);
+                log_activity('admin_user_add', $username);
+                flash('success', 'Admin ' . $username . ' created. They can sign in from the admin login page.');
+            }
         }
-        header('Location: admin-users.php');
-        exit;
+        if (!$errors) {
+            header('Location: admin-users.php');
+            exit;
+        }
     }
 }
 

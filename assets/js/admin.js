@@ -66,11 +66,195 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.querySelectorAll('[data-confirm]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-            if (!confirm(el.getAttribute('data-confirm'))) {
-                e.preventDefault();
+    // Custom confirm modal (replaces native window.confirm)
+    const ensureConfirmModal = () => {
+        let root = document.getElementById('adminConfirmModal');
+        if (root) return root;
+        root = document.createElement('div');
+        root.id = 'adminConfirmModal';
+        root.className = 'cfm-modal';
+        root.hidden = true;
+        root.innerHTML = `
+            <div class="cfm-backdrop" data-cfm-cancel></div>
+            <div class="cfm-dialog" role="dialog" aria-modal="true" aria-labelledby="cfmTitle" aria-describedby="cfmMsg">
+                <button type="button" class="cfm-x" data-cfm-cancel aria-label="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="cfm-top">
+                    <div class="cfm-ico" aria-hidden="true">
+                        <svg class="cfm-ico-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+                        <svg class="cfm-ico-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>
+                    </div>
+                    <div class="cfm-copy">
+                        <p class="cfm-kicker" id="cfmKicker">Confirmation</p>
+                        <h3 class="cfm-title" id="cfmTitle">Please Confirm</h3>
+                    </div>
+                </div>
+                <p class="cfm-msg" id="cfmMsg"></p>
+                <div class="cfm-note is-danger-only" id="cfmNote">This action cannot be undone.</div>
+                <div class="cfm-actions">
+                    <button type="button" class="cfm-btn cfm-btn-ghost cfm-cancel" data-cfm-cancel>Cancel</button>
+                    <button type="button" class="cfm-btn cfm-btn-solid cfm-ok" data-cfm-ok>Confirm</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(root);
+        return root;
+    };
+
+    const showConfirm = ({ title, message, confirmText, cancelText, danger }) => new Promise((resolve) => {
+        const root = ensureConfirmModal();
+        const titleEl = root.querySelector('#cfmTitle');
+        const msgEl = root.querySelector('#cfmMsg');
+        const kickerEl = root.querySelector('#cfmKicker');
+        const noteEl = root.querySelector('#cfmNote');
+        const okBtn = root.querySelector('[data-cfm-ok]');
+        const cancelBtns = root.querySelectorAll('[data-cfm-cancel]');
+        let settled = false;
+
+        titleEl.textContent = title || 'Please Confirm';
+        msgEl.textContent = message || 'Are you sure?';
+        okBtn.textContent = confirmText || 'Confirm';
+        root.querySelector('.cfm-cancel').textContent = cancelText || 'Cancel';
+        kickerEl.textContent = danger ? 'Destructive action' : 'Please confirm';
+        if (noteEl) noteEl.hidden = !danger;
+        root.classList.toggle('is-danger', !!danger);
+
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            root.classList.remove('is-open');
+            document.body.classList.remove('cfm-open');
+            document.removeEventListener('keydown', onKey);
+            cancelBtns.forEach((b) => b.removeEventListener('click', onCancel));
+            okBtn.removeEventListener('click', onOk);
+            window.setTimeout(() => {
+                root.hidden = true;
+                resolve(ok);
+            }, 160);
+        };
+        const onCancel = () => finish(false);
+        const onOk = () => finish(true);
+        const onKey = (e) => {
+            if (e.key === 'Escape') finish(false);
+            if (e.key === 'Enter') finish(true);
+        };
+
+        cancelBtns.forEach((b) => b.addEventListener('click', onCancel));
+        okBtn.addEventListener('click', onOk);
+        document.addEventListener('keydown', onKey);
+        root.hidden = false;
+        // force reflow so enter animation plays
+        void root.offsetWidth;
+        root.classList.add('is-open');
+        document.body.classList.add('cfm-open');
+        okBtn.focus();
+    });
+
+    const isDeleteAction = (el, message) => {
+        const href = el.getAttribute('href') || '';
+        const value = el.getAttribute('value') || '';
+        const name = el.getAttribute('name') || '';
+        return el.classList.contains('btn-icon-delete')
+            || el.classList.contains('btn-danger')
+            || /delete/i.test(message || '')
+            || href.includes('delete=')
+            || href.includes('inquiry_action=delete')
+            || value === 'delete'
+            || name === 'delete';
+    };
+
+    const proceedConfirmed = (el) => {
+        if (el.tagName === 'A') {
+            const href = el.getAttribute('href');
+            if (href && href !== '#') window.location.href = href;
+            return;
+        }
+        if (el.tagName === 'BUTTON' || el.tagName === 'INPUT') {
+            const form = el.closest('form');
+            if (!form) return;
+            if (el.name) {
+                let hidden = form.querySelector(`input[data-cfm-carry="${CSS.escape(el.name)}"]`);
+                if (!hidden) {
+                    hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = el.name;
+                    hidden.setAttribute('data-cfm-carry', el.name);
+                    form.appendChild(hidden);
+                }
+                hidden.value = el.value || '1';
             }
+            form.dataset.cfmConfirmed = '1';
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+        }
+    };
+
+    document.querySelectorAll('[data-confirm]').forEach((el) => {
+        el.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const message = el.getAttribute('data-confirm') || 'Are you sure?';
+            const danger = isDeleteAction(el, message);
+            const ok = await showConfirm({
+                title: danger ? 'Confirm Delete' : 'Please Confirm',
+                message,
+                confirmText: danger ? 'Delete' : 'Confirm',
+                cancelText: 'Cancel',
+                danger,
+            });
+            if (ok) proceedConfirmed(el);
+        });
+    });
+
+    const parseConfirmMessage = (attr) => {
+        const match = (attr || '').match(/confirm\(\s*['"]([^'"]+)['"]\s*\)/);
+        return match ? match[1] : 'Are you sure?';
+    };
+
+    // Convert inline onsubmit="return confirm(...)" forms to custom modal
+    document.querySelectorAll('form[onsubmit*="confirm"]').forEach((form) => {
+        const message = parseConfirmMessage(form.getAttribute('onsubmit'));
+        form.removeAttribute('onsubmit');
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.cfmConfirmed === '1') {
+                delete form.dataset.cfmConfirmed;
+                return;
+            }
+            e.preventDefault();
+            const isDel = /delete/i.test(message);
+            const ok = await showConfirm({
+                title: isDel ? 'Confirm Delete' : 'Please Confirm',
+                message,
+                confirmText: isDel ? 'Delete' : 'Confirm',
+                cancelText: 'Cancel',
+                danger: isDel || /remove|overwrite|clear all|rebuild/i.test(message),
+            });
+            if (!ok) return;
+            form.dataset.cfmConfirmed = '1';
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+        });
+    });
+
+    // Convert inline onclick="return confirm(...)" buttons/links
+    document.querySelectorAll('[onclick*="confirm"]').forEach((el) => {
+        if (el.hasAttribute('data-confirm')) return;
+        const message = parseConfirmMessage(el.getAttribute('onclick'));
+        el.removeAttribute('onclick');
+        el.setAttribute('data-confirm', message);
+        el.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const danger = isDeleteAction(el, message) || /overwrite|clear all|remove/i.test(message);
+            const ok = await showConfirm({
+                title: /delete/i.test(message) ? 'Confirm Delete' : 'Please Confirm',
+                message,
+                confirmText: /delete/i.test(message) ? 'Delete' : 'Confirm',
+                cancelText: 'Cancel',
+                danger,
+            });
+            if (ok) proceedConfirmed(el);
         });
     });
 

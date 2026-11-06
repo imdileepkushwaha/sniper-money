@@ -37,75 +37,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 }
 ?>
 
-<div class="franchise-dash-split" style="margin-top:0">
+<div class="franchise-dash-split fr-profile">
     <!-- Franchise Profile Details -->
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel fr-profile-panel">
         <div class="panel-header">
             <div>
                 <h2>Franchise Account Details</h2>
-                <div style="font-size:0.78rem;color:#64748b;margin-top:0.2rem">Registered credentials and franchise information</div>
+                <div class="panel-subtitle">Registered credentials and franchise information</div>
             </div>
             <span class="badge badge-success"><?= e(strtoupper($currentFranchise['status'])) ?></span>
         </div>
-        <div class="panel-body" style="padding:1.5rem">
-            <div style="display:flex;align-items:center;gap:1.25rem;padding-bottom:1.5rem;margin-bottom:1.25rem;border-bottom:1px solid #f1f5f9">
-                <div class="user-avatar fr-avatar" style="width:58px;height:58px;font-size:1.4rem;font-weight:700">
+        <div class="panel-body fr-profile-body">
+            <div class="fr-profile-hero">
+                <div class="user-avatar fr-avatar fr-profile-avatar">
                     <?= strtoupper(substr($currentFranchise['name'] ?? 'F', 0, 1)) ?>
                 </div>
                 <div>
-                    <h3 style="font-size:1.15rem;font-weight:700;color:#0f172a;margin-bottom:0.2rem"><?= e($currentFranchise['name']) ?></h3>
-                    <div style="display:flex;gap:0.5rem;align-items:center">
-                        <span class="badge" style="background:#e0f2fe;color:#0284c7;font-weight:600"><?= e($currentFranchise['franchisee_code']) ?></span>
-                        <span style="font-size:0.82rem;color:#64748b"><?= e($currentFranchise['type_name'] ?? 'Franchise') ?></span>
+                    <h3 class="fr-profile-name"><?= e($currentFranchise['name']) ?></h3>
+                    <div class="fr-profile-meta">
+                        <span class="fr-profile-code"><?= e($currentFranchise['franchisee_code']) ?></span>
+                        <span class="fr-profile-type"><?= e($currentFranchise['type_name'] ?? 'Franchise') ?></span>
                     </div>
                 </div>
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:0.85rem;font-size:0.9rem">
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Contact Person:</span>
-                    <strong style="color:#1e293b"><?= e($currentFranchise['contact_person'] ?? '—') ?></strong>
+            <div class="fr-profile-rows">
+                <div class="fr-profile-row">
+                    <span>Contact Person:</span>
+                    <strong><?= e($currentFranchise['contact_person'] ?? '—') ?></strong>
                 </div>
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Username:</span>
+                <div class="fr-profile-row">
+                    <span>Username:</span>
                     <code><?= e($currentFranchise['username'] ?? '—') ?></code>
                 </div>
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Mobile Number:</span>
+                <div class="fr-profile-row">
+                    <span>Mobile Number:</span>
                     <span><?= e($currentFranchise['phone'] ?? '—') ?></span>
                 </div>
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Email Address:</span>
+                <div class="fr-profile-row">
+                    <span>Email Address:</span>
                     <span><?= e($currentFranchise['email'] ?? '—') ?></span>
                 </div>
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Address:</span>
-                    <span style="text-align:right;max-width:60%"><?= e($currentFranchise['address'] ?? '—') ?>, <?= e($currentFranchise['city'] ?? '') ?>, <?= e($currentFranchise['state'] ?? '') ?> <?= e($currentFranchise['pincode'] ?? '') ?></span>
+                <div class="fr-profile-row">
+                    <span>Address:</span>
+                    <span class="fr-profile-addr"><?= e($currentFranchise['address'] ?? '—') ?>, <?= e($currentFranchise['city'] ?? '') ?>, <?= e($currentFranchise['state'] ?? '') ?> <?= e($currentFranchise['pincode'] ?? '') ?></span>
                 </div>
                 <?php if (!empty($currentFranchise['sponsor_code'])): ?>
-                <div style="display:flex;justify-content:space-between;padding-bottom:0.55rem;border-bottom:1px solid #f8fafc">
-                    <span style="color:#64748b">Sponsor Franchise:</span>
+                <div class="fr-profile-row">
+                    <span>Sponsor Franchise:</span>
                     <span><?= e($currentFranchise['sponsor_name']) ?> (<code><?= e($currentFranchise['sponsor_code']) ?></code>)</span>
                 </div>
                 <?php endif; ?>
             </div>
 
-            <h4 style="font-size:0.92rem;font-weight:700;margin-top:1.5rem;margin-bottom:0.75rem;color:#0f172a;letter-spacing:-0.01em">Identification & KYC Documents</h4>
-            <div style="display:flex;flex-direction:column;gap:0.65rem;font-size:0.88rem">
-                <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid #eef2f6">
-                    <span>Aadhaar: <strong style="color:#1e293b"><?= e($currentFranchise['aadhaar_no'] ?: '—') ?></strong></span>
+            <h4 class="fr-profile-kyc-title">Identification &amp; KYC Documents</h4>
+            <div class="fr-profile-kyc">
+                <div class="fr-profile-kyc-item">
+                    <span>Aadhaar: <strong><?= e($currentFranchise['aadhaar_no'] ?: '—') ?></strong></span>
                     <?php if (!empty($currentFranchise['aadhaar_file'])): ?>
                         <a href="../<?= e(ltrim($currentFranchise['aadhaar_file'], '/')) ?>" target="_blank" class="btn btn-outline btn-sm">View File ↗</a>
                     <?php endif; ?>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid #eef2f6">
-                    <span>PAN: <strong style="color:#1e293b"><?= e($currentFranchise['pan_no'] ?: '—') ?></strong></span>
+                <div class="fr-profile-kyc-item">
+                    <span>PAN: <strong><?= e($currentFranchise['pan_no'] ?: '—') ?></strong></span>
                     <?php if (!empty($currentFranchise['pan_file'])): ?>
                         <a href="../<?= e(ltrim($currentFranchise['pan_file'], '/')) ?>" target="_blank" class="btn btn-outline btn-sm">View File ↗</a>
                     <?php endif; ?>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:0.65rem 0.85rem;border-radius:8px;border:1px solid #eef2f6">
-                    <span>GSTIN: <strong style="color:#1e293b"><?= e($currentFranchise['gst_no'] ?: '—') ?></strong></span>
+                <div class="fr-profile-kyc-item">
+                    <span>GSTIN: <strong><?= e($currentFranchise['gst_no'] ?: '—') ?></strong></span>
                     <?php if (!empty($currentFranchise['gst_file'])): ?>
                         <a href="../<?= e(ltrim($currentFranchise['gst_file'], '/')) ?>" target="_blank" class="btn btn-outline btn-sm">View File ↗</a>
                     <?php endif; ?>
@@ -115,23 +115,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
     </div>
 
     <!-- Security / Password Update -->
-    <div class="panel" style="margin-bottom:0">
+    <div class="panel fr-profile-panel">
         <div class="panel-header">
             <div>
                 <h2>Change Password</h2>
-                <div style="font-size:0.78rem;color:#64748b;margin-top:0.2rem">Update your franchise portal account password</div>
+                <div class="panel-subtitle">Update your franchise portal account password</div>
             </div>
         </div>
-        <div class="panel-body" style="padding:1.5rem">
+        <div class="panel-body fr-profile-body">
             <?php if ($success !== ''): ?>
-                <div class="alert alert-success" style="margin-bottom:1.25rem">
+                <div class="alert alert-success fr-profile-alert">
                     <?= e($success) ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($errors): ?>
-                <div class="alert alert-danger" style="margin-bottom:1.25rem">
-                    <ul style="padding-left:1.2rem;margin:0">
+                <div class="alert alert-danger fr-profile-alert">
+                    <ul>
                         <?php foreach ($errors as $err): ?>
                             <li><?= e($err) ?></li>
                         <?php endforeach; ?>
@@ -139,25 +139,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                 </div>
             <?php endif; ?>
 
-            <form method="post" action="profile.php">
+            <form method="post" action="profile.php" class="fr-profile-pass-form">
                 <input type="hidden" name="change_password" value="1">
 
-                <div class="form-group" style="margin-bottom:1.2rem">
-                    <label class="form-label" style="font-weight:600;font-size:0.86rem;margin-bottom:0.4rem;display:block">Current Password *</label>
-                    <input type="password" name="current_password" class="form-control" required placeholder="Enter current password">
+                <div class="form-group">
+                    <label class="form-label" for="fr_current_password">Current Password *</label>
+                    <div class="password-field">
+                        <input type="password" id="fr_current_password" name="current_password" class="form-control" required placeholder="Enter current password" autocomplete="current-password">
+                        <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
+                            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom:1.2rem">
-                    <label class="form-label" style="font-weight:600;font-size:0.86rem;margin-bottom:0.4rem;display:block">New Password *</label>
-                    <input type="password" name="new_password" class="form-control" minlength="6" required placeholder="Minimum 6 characters">
+                <div class="form-group">
+                    <label class="form-label" for="fr_new_password">New Password *</label>
+                    <div class="password-field">
+                        <input type="password" id="fr_new_password" name="new_password" class="form-control" minlength="6" required placeholder="Minimum 6 characters" autocomplete="new-password">
+                        <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
+                            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom:1.5rem">
-                    <label class="form-label" style="font-weight:600;font-size:0.86rem;margin-bottom:0.4rem;display:block">Confirm New Password *</label>
-                    <input type="password" name="confirm_password" class="form-control" minlength="6" required placeholder="Re-enter new password">
+                <div class="form-group fr-profile-pass-last">
+                    <label class="form-label" for="fr_confirm_password">Confirm New Password *</label>
+                    <div class="password-field">
+                        <input type="password" id="fr_confirm_password" name="confirm_password" class="form-control" minlength="6" required placeholder="Re-enter new password" autocomplete="new-password">
+                        <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
+                            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary" style="padding:0.75rem 1.6rem;font-weight:600">
+                <button type="submit" class="btn btn-primary fr-profile-pass-btn">
                     Update Password
                 </button>
             </form>

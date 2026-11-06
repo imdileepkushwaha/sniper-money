@@ -5,7 +5,11 @@
  * A new server must not include that lock file. The form then asks for the new database.
  * Do not point the form at a database that already has an admin.
  */
-date_default_timezone_set('Asia/Kolkata');
+if (function_exists('app_apply_timezone')) {
+    app_apply_timezone(null, 'Asia/Kolkata');
+} else {
+    date_default_timezone_set('Asia/Kolkata');
+}
 $installLockFile = __DIR__ . '/config/install.lock';
 
 function install_write_lock(string $file, string $dbName): void

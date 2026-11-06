@@ -70,6 +70,9 @@ function feature_defaults(): array
         'closing_auto_last_slot' => '',
         'closing_auto_last_run_at' => '',
         'closing_auto_last_message' => '',
+
+        // App-wide business timezone (PHP + MySQL session). Keeps local & live clocks aligned.
+        'app_timezone' => 'Asia/Kolkata',
     ];
 }
 

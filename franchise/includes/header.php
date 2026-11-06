@@ -35,12 +35,15 @@ $pageLabel = $pageTitle ?? 'Dashboard';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
     <title><?= e($pageLabel) ?> | Franchise Portal | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/admin.css') ?>">
     <link rel="stylesheet" href="assets/css/franchise.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/franchise.css') ?>">
+    <link rel="stylesheet" href="../assets/css/theme-dark-admin.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/theme-dark-admin.css') ?>">
+    <link rel="stylesheet" href="assets/css/theme-dark-franchise.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/theme-dark-franchise.css') ?>">
 </head>
 <body>
 <div class="app">
@@ -202,6 +205,11 @@ $pageLabel = $pageTitle ?? 'Dashboard';
             </div>
 
             <div class="topbar-right">
+                <button type="button" class="topbar-btn" data-theme-toggle title="Dark mode" aria-label="Switch to dark mode">
+                    <svg class="theme-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1110.5 3a7 7 0 0010.5 11.5z"/></svg>
+                    <svg class="theme-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                </button>
+
                 <a href="billing.php" class="btn btn-primary btn-sm topbar-bill-btn" title="Create New Member Bill">
                     <svg style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     <span class="topbar-bill-label">New Member Bill</span>

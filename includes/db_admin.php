@@ -3,6 +3,158 @@
  * Super Admin DB credentials, connection resolve, backup & restore helpers.
  */
 
+/** Default business timezone for the whole app (PHP + MySQL session). */
+function app_timezone_default(): string
+{
+    return 'Asia/Kolkata';
+}
+
+/**
+ * Allowed IANA timezones for Super Admin picker.
+ * @return array<string,string> id => label
+ */
+function app_timezone_choices(): array
+{
+    return [
+        'Asia/Kolkata' => 'India (Asia/Kolkata, IST +05:30)',
+        'Asia/Dubai' => 'UAE (Asia/Dubai, +04:00)',
+        'Asia/Singapore' => 'Singapore (Asia/Singapore, +08:00)',
+        'Asia/Dhaka' => 'Bangladesh (Asia/Dhaka, +06:00)',
+        'Asia/Kathmandu' => 'Nepal (Asia/Kathmandu, +05:45)',
+        'UTC' => 'UTC (+00:00)',
+        'Europe/London' => 'UK (Europe/London)',
+        'America/New_York' => 'US Eastern (America/New_York)',
+    ];
+}
+
+function app_timezone_normalize(?string $tz): string
+{
+    $tz = trim((string) $tz);
+    if ($tz === '') {
+        return app_timezone_default();
+    }
+    try {
+        new DateTimeZone($tz);
+        return $tz;
+    } catch (Throwable $e) {
+        return app_timezone_default();
+    }
+}
+
+/**
+ * Active app timezone. Uses settings when available, else default.
+ */
+function app_timezone(): string
+{
+    if (!empty($GLOBALS['__app_timezone']) && is_string($GLOBALS['__app_timezone'])) {
+        return app_timezone_normalize($GLOBALS['__app_timezone']);
+    }
+    $tz = app_timezone_default();
+    if (function_exists('setting')) {
+        try {
+            $tz = app_timezone_normalize(setting('app_timezone', $tz));
+        } catch (Throwable $e) {
+            $tz = app_timezone_default();
+        }
+    }
+    $GLOBALS['__app_timezone'] = $tz;
+    return $tz;
+}
+
+/**
+ * MySQL session offset string for a timezone (+05:30). Works without tz tables.
+ */
+function app_timezone_mysql_offset(?string $tz = null): string
+{
+    $tz = app_timezone_normalize($tz ?? (function_exists('app_timezone') ? app_timezone() : app_timezone_default()));
+    try {
+        $dt = new DateTimeImmutable('now', new DateTimeZone($tz));
+        $seconds = $dt->getOffset();
+        $sign = $seconds < 0 ? '-' : '+';
+        $seconds = abs($seconds);
+        $hours = intdiv($seconds, 3600);
+        $mins = intdiv($seconds % 3600, 60);
+        return sprintf('%s%02d:%02d', $sign, $hours, $mins);
+    } catch (Throwable $e) {
+        return '+05:30';
+    }
+}
+
+/**
+ * Lock PHP + MySQL session to the same business timezone.
+ * Call on every PDO connect and again after settings load.
+ */
+function app_apply_timezone(?PDO $pdo = null, ?string $tz = null, bool $refreshCache = false): string
+{
+    if ($refreshCache && function_exists('clear_setting_cache')) {
+        clear_setting_cache('app_timezone');
+        unset($GLOBALS['__app_timezone']);
+    }
+
+    if ($tz !== null) {
+        $tz = app_timezone_normalize($tz);
+    } elseif (function_exists('setting')) {
+        try {
+            $tz = app_timezone_normalize(setting('app_timezone', app_timezone_default()));
+        } catch (Throwable $e) {
+            $tz = app_timezone_default();
+        }
+    } else {
+        $tz = app_timezone_default();
+    }
+
+    @date_default_timezone_set($tz);
+    $GLOBALS['__app_timezone'] = $tz;
+
+    if ($pdo instanceof PDO) {
+        $offset = app_timezone_mysql_offset($tz);
+        try {
+            $pdo->exec("SET time_zone = " . $pdo->quote($offset));
+        } catch (Throwable $e) {
+            try {
+                $pdo->exec("SET time_zone = " . $pdo->quote($tz));
+            } catch (Throwable $e2) {
+                // connection still usable; PHP dates remain correct
+            }
+        }
+    }
+
+    return $tz;
+}
+
+/**
+ * Format a DB datetime/date string (or unix ts) in the app timezone.
+ * DB values are treated as already stored in the app timezone wall-clock.
+ */
+function app_datetime(?string $value, string $format = 'd M Y, h:i A'): string
+{
+    if ($value === null) {
+        return '';
+    }
+    $value = trim($value);
+    if ($value === '' || $value === '0000-00-00' || $value === '0000-00-00 00:00:00') {
+        return '';
+    }
+    $tz = new DateTimeZone(app_timezone());
+    try {
+        if (ctype_digit($value)) {
+            $dt = (new DateTimeImmutable('@' . $value))->setTimezone($tz);
+        } else {
+            $dt = new DateTimeImmutable($value, $tz);
+        }
+        return $dt->format($format);
+    } catch (Throwable $e) {
+        $ts = strtotime($value);
+        return $ts ? date($format, $ts) : $value;
+    }
+}
+
+/** Current wall-clock now for SQL writes when NOW() must match PHP. */
+function app_now_sql(): string
+{
+    return (new DateTimeImmutable('now', new DateTimeZone(app_timezone())))->format('Y-m-d H:i:s');
+}
+
 function db_admin_credentials_path(): string
 {
     return dirname(__DIR__) . '/config/db-credentials.php';
@@ -179,13 +331,9 @@ function db_admin_try_pdo(array $cfg): array
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
-        try {
-            // Match PHP (Asia/Kolkata). Offset form works even when the server
-            // MySQL timezone tables are missing and the server clock is UTC.
-            $pdo->exec("SET time_zone = '+05:30'");
-        } catch (Throwable $e) {
-            // connection still usable
-        }
+        // Match PHP business timezone. Offset form works even when MySQL
+        // timezone tables are missing (common on shared hosts / UTC servers).
+        app_apply_timezone($pdo, app_timezone_default());
         return ['ok' => true, 'message' => 'Connected to ' . $host . ' / ' . $name, 'pdo' => $pdo];
     } catch (Throwable $e) {
         return ['ok' => false, 'message' => $e->getMessage(), 'pdo' => null];
@@ -324,6 +472,110 @@ function db_admin_stream_backup(PDO $pdo, string $dbName): void
     $out("SET FOREIGN_KEY_CHECKS=1;\n");
     $out("-- End of backup\n");
     exit;
+}
+
+/**
+ * Write a full SQL dump to a file on disk (for scheduled backups).
+ * @return array{ok:bool,message:string,path?:string,bytes?:int}
+ */
+function db_admin_write_backup(PDO $pdo, string $dbName, string $filepath): array
+{
+    $dir = dirname($filepath);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return ['ok' => false, 'message' => 'Could not create backup folder.'];
+    }
+
+    $fh = @fopen($filepath, 'wb');
+    if (!$fh) {
+        return ['ok' => false, 'message' => 'Could not open backup file for writing.'];
+    }
+
+    $write = static function (string $line) use ($fh): void {
+        fwrite($fh, $line);
+    };
+
+    try {
+        $tables = [];
+        foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_NUM) as $row) {
+            $tables[] = (string) $row[0];
+        }
+
+        $meta = json_encode([
+            'app' => 'binarymlm',
+            'marker' => db_admin_backup_marker(),
+            'database' => $dbName,
+            'created' => date('c'),
+            'tables' => count($tables),
+        ], JSON_UNESCAPED_SLASHES);
+
+        $write("-- " . db_admin_backup_marker() . " " . $meta . "\n");
+        $write("-- Binary MLM SQL backup\n");
+        $write("-- Generated: " . date('Y-m-d H:i:s') . "\n");
+        $write("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n\n");
+
+        foreach ($tables as $table) {
+            $create = $pdo->query('SHOW CREATE TABLE `' . str_replace('`', '``', $table) . '`')->fetch(PDO::FETCH_NUM);
+            if (!$create) {
+                continue;
+            }
+            $write("-- ----------------------------\n");
+            $write("-- Table structure `{$table}`\n");
+            $write("-- ----------------------------\n");
+            $write("DROP TABLE IF EXISTS `{$table}`;\n");
+            $write($create[1] . ";\n\n");
+            $write("-- Dumping data for `{$table}`\n");
+
+            $stmt = $pdo->query('SELECT * FROM `' . str_replace('`', '``', $table) . '`', PDO::FETCH_ASSOC);
+            $buffer = [];
+            while ($row = $stmt->fetch()) {
+                $vals = [];
+                foreach ($row as $v) {
+                    if ($v === null) {
+                        $vals[] = 'NULL';
+                    } else {
+                        $vals[] = $pdo->quote((string) $v);
+                    }
+                }
+                $buffer[] = '(' . implode(',', $vals) . ')';
+                if (count($buffer) >= 80) {
+                    $write('INSERT INTO `' . $table . '` VALUES ' . implode(",\n", $buffer) . ";\n");
+                    $buffer = [];
+                }
+            }
+            if ($buffer) {
+                $write('INSERT INTO `' . $table . '` VALUES ' . implode(",\n", $buffer) . ";\n");
+            }
+            $write("\n");
+            unset($stmt);
+        }
+
+        $write("SET FOREIGN_KEY_CHECKS=1;\n");
+        $write("-- End of backup\n");
+        fclose($fh);
+
+        if (function_exists('feature_save')) {
+            try {
+                feature_save($pdo, 'db_backup_last_file', date('Y-m-d H:i:s'));
+                if (function_exists('clear_setting_cache')) {
+                    clear_setting_cache('db_backup_last_file');
+                }
+            } catch (Throwable $e) {
+                // ignore
+            }
+        }
+
+        clearstatcache(true, $filepath);
+        return [
+            'ok' => true,
+            'message' => 'Backup saved.',
+            'path' => $filepath,
+            'bytes' => (int) (@filesize($filepath) ?: 0),
+        ];
+    } catch (Throwable $e) {
+        fclose($fh);
+        @unlink($filepath);
+        return ['ok' => false, 'message' => 'Backup failed: ' . $e->getMessage()];
+    }
 }
 
 /**

@@ -9,7 +9,13 @@ if (!client_license_ok()) {
 }
 
 if (is_maintenance_mode()) {
-    flash('error', 'Portal is under maintenance. Registration is temporarily disabled.');
+    flash('error', ops_maintenance_message());
+    header('Location: login.php');
+    exit;
+}
+
+if (!ops_registration_open()) {
+    flash('error', ops_registration_closed_message());
     header('Location: login.php');
     exit;
 }

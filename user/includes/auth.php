@@ -22,7 +22,7 @@ function require_user(): void
     // Maintenance: kick logged-in members immediately
     if (is_maintenance_mode()) {
         user_logout_session();
-        flash('error', 'Portal is under maintenance. You have been signed out. Please try again later.');
+        flash('error', ops_maintenance_message());
         header('Location: login.php');
         exit;
     }

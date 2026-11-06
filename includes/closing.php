@@ -855,7 +855,7 @@ function closing_schedule_config(): array
         'frequency' => $freq,
         'weekday' => max(1, min(7, (int) setting('closing_auto_weekday', '1'))),
         'time' => strlen($time) === 4 ? '0' . $time : $time,
-        'timezone' => setting('closing_auto_timezone', 'Asia/Kolkata') ?: 'Asia/Kolkata',
+        'timezone' => setting('closing_auto_timezone', '') ?: (function_exists('app_timezone') ? app_timezone() : 'Asia/Kolkata'),
         'last_slot' => setting('closing_auto_last_slot', ''),
         'last_run_at' => setting('closing_auto_last_run_at', ''),
         'last_message' => setting('closing_auto_last_message', ''),

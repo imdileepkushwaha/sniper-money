@@ -9,6 +9,9 @@ $isLocal = (bool) preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $hostName);
 
 require_once __DIR__ . '/../includes/db_admin.php';
 
+// Lock PHP clock before any date()/NOW() usage (MySQL session set on connect).
+app_apply_timezone(null, app_timezone_default());
+
 $__dbCreds = db_admin_load_credentials();
 $__dbAttempts = db_admin_connection_attempts($isLocal, $__dbCreds);
 $__dbLastError = 'Database connection failed.';
@@ -60,8 +63,6 @@ $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' :
 define('APP_NAME', 'Binary MLM Admin');
 define('APP_URL', $scheme . '://' . $hostName);
 define('BASE_PATH', dirname(__DIR__));
-
-date_default_timezone_set('Asia/Kolkata');
 
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=utf-8');
@@ -414,6 +415,7 @@ require_once __DIR__ . '/../includes/features.php';
 require_once __DIR__ . '/../includes/matrix.php';
 require_once __DIR__ . '/../includes/login_throttle.php';
 require_once __DIR__ . '/../includes/admin_roles.php';
+require_once __DIR__ . '/../includes/ops.php';
 
 // Ensure feature defaults + super_admins when DB is ready (no-op if tables missing).
 try {
@@ -421,6 +423,13 @@ try {
     feature_ensure_superadmin_table($pdo);
 } catch (Throwable $e) {
     // ignore during early install
+}
+
+// Re-apply timezone from settings so live + local always share the same clock.
+try {
+    app_apply_timezone($pdo, null, true);
+} catch (Throwable $e) {
+    app_apply_timezone($pdo, app_timezone_default());
 }
 
 const APP_SCHEMA_VERSION = '2026.10.12a';

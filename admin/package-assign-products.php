@@ -350,44 +350,6 @@ $flash = get_flash();
 </template>
 
 <style>
-.tpin-readonly {
-    background: #f1f5f9 !important;
-    color: #0f172a !important;
-    cursor: default !important;
-}
-.tpin-readonly:focus {
-    box-shadow: none !important;
-    border-color: #e2e8f0 !important;
-}
-.tpin-transfer-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .65rem;
-    margin-bottom: 1.25rem;
-}
-.tpin-step {
-    display: flex;
-    align-items: center;
-    gap: .55rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: .65rem .75rem;
-    font-size: .82rem;
-    font-weight: 600;
-    color: #334155;
-}
-.tpin-step span {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    display: inline-grid;
-    place-items: center;
-    background: #0f172a;
-    color: #fff;
-    font-size: .75rem;
-    flex-shrink: 0;
-}
 .pkg-assign-toolbar {
     display: flex;
     align-items: center;
@@ -395,7 +357,7 @@ $flash = get_flash();
     gap: .75rem;
     margin: .35rem 0 .75rem;
 }
-.pkg-assign-toolbar strong { font-size: .92rem; color: #0f172a; }
+.pkg-assign-toolbar strong { font-size: .92rem; color: var(--ink); }
 .pkg-assign-locked-badge {
     display: inline-flex;
     align-items: center;
@@ -404,8 +366,8 @@ $flash = get_flash();
     letter-spacing: .04em;
     text-transform: uppercase;
     color: #b45309;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: var(--warn-bg);
+    border: 1px solid rgba(245, 158, 11, 0.45);
     border-radius: 999px;
     padding: .35rem .7rem;
 }
@@ -413,8 +375,8 @@ $flash = get_flash();
     margin-bottom: .85rem;
     padding: .75rem .9rem;
     border-radius: 10px;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: var(--warn-bg);
+    border: 1px solid rgba(245, 158, 11, 0.45);
     color: #92400e;
     font-size: .875rem;
     font-weight: 500;
@@ -498,37 +460,8 @@ $flash = get_flash();
 .pkg-product-row .pkg-remove-row {
     white-space: nowrap;
 }
-.pkg-summary {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .75rem;
-    margin-top: 1rem;
-}
-.pkg-summary-item {
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    background: #f8fafc;
-    padding: .85rem 1rem;
-}
-.pkg-summary-item span {
-    display: block;
-    font-size: .78rem;
-    color: #64748b;
-    margin-bottom: .25rem;
-}
-.pkg-summary-item strong {
-    font-size: 1.1rem;
-    color: #0f172a;
-}
-.pkg-summary-item.is-discount {
-    background: #fff1f3;
-    border-color: #fecdd3;
-}
-.pkg-summary-item.is-discount strong { color: #e11d48; }
 .tpin-gen-actions { gap: .65rem; align-items: center; }
 @media (max-width: 800px) {
-    .tpin-transfer-steps,
-    .pkg-summary { grid-template-columns: 1fr; }
     .pkg-product-row .pkg-qty { max-width: none; }
 }
 </style>

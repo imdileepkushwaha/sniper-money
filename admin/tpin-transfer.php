@@ -290,48 +290,7 @@ $flash = get_flash();
 </div>
 
 <style>
-.tpin-readonly {
-    background: #f1f5f9 !important;
-    color: #0f172a !important;
-    cursor: default !important;
-}
-.tpin-readonly:focus {
-    box-shadow: none !important;
-    border-color: #e2e8f0 !important;
-}
 .tpin-gen-actions { gap: .65rem; align-items: center; }
-.tpin-transfer-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .65rem;
-    margin-bottom: 1.25rem;
-}
-.tpin-step {
-    display: flex;
-    align-items: center;
-    gap: .55rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: .65rem .75rem;
-    font-size: .82rem;
-    font-weight: 600;
-    color: #334155;
-}
-.tpin-step span {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    display: inline-grid;
-    place-items: center;
-    background: #0f172a;
-    color: #fff;
-    font-size: .75rem;
-    flex-shrink: 0;
-}
-@media (max-width: 700px) {
-    .tpin-transfer-steps { grid-template-columns: 1fr; }
-}
 </style>
 
 <script>
