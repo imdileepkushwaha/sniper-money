@@ -101,6 +101,7 @@ function admin_access_modules(): array
             'franchisee-types' => 'Franchisee Types',
             'franchisee-add' => 'Franchisee Add',
             'franchisee-report' => 'Franchisee Report',
+            'franchisee-wallet' => 'Franchisee Wallet',
             'direct-franchise-login' => 'Direct Franchise Login',
             'franchisee-purchase' => 'Product Purchase',
             'franchisee-purchase-report' => 'Product Purchase Report',

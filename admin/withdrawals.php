@@ -265,7 +265,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= e($r['payment_method'] ?? '—') ?></td>
                     <td style="max-width:160px;font-size:0.8rem"><?= e($r['account_details'] ?? '—') ?></td>
                     <td><?= status_badge((string) $r['status']) ?></td>
-                    <td><?= date('d M Y H:i', strtotime($r['requested_at'])) ?></td>
+                    <td><?= app_datetime($r['requested_at'], 'd M Y H:i') ?></td>
                     <td>
                         <?php if ($r['status'] === 'pending'): ?>
                         <form method="post" class="action-icons" style="flex-wrap:nowrap">
@@ -319,7 +319,7 @@ $payoutLogs = wd_payout_logs_recent($pdo, 40);
                 <tr><td colspan="8" class="empty-state">No payout events yet.</td></tr>
             <?php else: foreach ($payoutLogs as $pl): ?>
                 <tr>
-                    <td><span class="muted"><?= !empty($pl['created_at']) ? e(date('d M Y H:i', strtotime((string) $pl['created_at']))) : '—' ?></span></td>
+                    <td><span class="muted"><?= !empty($pl['created_at']) ? e(app_datetime($pl['created_at'], 'd M Y H:i')) : '—' ?></span></td>
                     <td><span class="pkg-chip"><?= e((string) $pl['event_type']) ?></span></td>
                     <td>#<?= (int) $pl['withdrawal_id'] ?></td>
                     <td>

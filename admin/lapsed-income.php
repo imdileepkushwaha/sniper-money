@@ -110,7 +110,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tr><td colspan="5"><div class="empty-state"><strong>No lapsed income</strong></div></td></tr>
             <?php else: foreach ($rows as $r): ?>
                 <tr>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                     <td>
                         <div class="member-cell">
                             <strong><a href="member-view.php?id=<?= (int) $r['member_id'] ?>"><?= e((string) ($r['sponsor_name'] ?? '—')) ?></a></strong>

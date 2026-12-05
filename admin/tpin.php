@@ -353,7 +353,7 @@ $flash = get_flash();
                     <td>
                         <?php if (!empty($r['used_code'])): ?>
                             <strong><?= e($r['used_name']) ?></strong>
-                            <span class="tpin-meta"><?= e($r['used_code']) ?><?= !empty($r['used_at']) ? ' · ' . e(date('d M Y H:i', strtotime((string) $r['used_at']))) : '' ?></span>
+                            <span class="tpin-meta"><?= e($r['used_code']) ?><?= !empty($r['used_at']) ? ' · ' . e(app_datetime($r['used_at'], 'd M Y H:i')) : '' ?></span>
                         <?php else: ?>
                             <span class="tpin-dash">—</span>
                         <?php endif; ?>

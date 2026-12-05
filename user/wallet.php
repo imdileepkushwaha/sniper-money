@@ -29,8 +29,10 @@ $toneGrad = ['green' => 'g-green', 'blue' => 'g-blue', 'purple' => 'g-purple'];
         <p>Manage your wallet balances — transfer funds and track ledger.</p>
     </div>
     <div class="up-head-actions">
+        <?php if (count($types) >= 2): ?>
         <a href="wallet-transfer.php" class="up-btn up-btn-primary">Transfer</a>
-        <?php if ($showWithdrawUi): ?>
+        <?php endif; ?>
+        <?php if ($showWithdrawUi && wallet_enabled('income')): ?>
         <a href="withdrawal-fund.php" class="up-btn up-btn-outline">Withdraw</a>
         <?php endif; ?>
     </div>
@@ -44,9 +46,10 @@ $toneGrad = ['green' => 'g-green', 'blue' => 'g-blue', 'purple' => 'g-purple'];
         <div class="wal-stat-copy">
             <span class="wal-stat-label">Total Balance</span>
             <strong><?= currency($totalAll) ?></strong>
-            <small>Across all wallets</small>
+            <small>Across enabled wallets</small>
         </div>
     </article>
+    <?php if (wallet_enabled('income') && $showWithdrawUi): ?>
     <article class="wal-stat g-green">
         <span class="wal-stat-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
@@ -54,10 +57,12 @@ $toneGrad = ['green' => 'g-green', 'blue' => 'g-blue', 'purple' => 'g-purple'];
         <div class="wal-stat-copy">
             <span class="wal-stat-label">Withdrawable</span>
             <strong><?= currency($incomeAvail) ?></strong>
-            <small>Income − pending withdrawals</small>
+            <small><?= e(wallet_short('income')) ?> − pending withdrawals</small>
         </div>
     </article>
+    <?php endif; ?>
 </div>
+
 
 <div class="wal-grid">
     <?php foreach ($types as $key => $meta): ?>
@@ -104,7 +109,7 @@ $toneGrad = ['green' => 'g-green', 'blue' => 'g-blue', 'purple' => 'g-purple'];
                     <tr><td colspan="5" class="wal-empty">No wallet transactions yet.</td></tr>
                 <?php else: foreach ($recent as $r): ?>
                     <tr>
-                        <td><?= e(date('d M Y, h:i A', strtotime($r['created_at']))) ?></td>
+                        <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                         <td><?= e(wallet_label($r['wallet_type'])) ?></td>
                         <td><?= e(wallet_ref_label((string) $r['ref_type'])) ?></td>
                         <td class="<?= $r['direction'] === 'credit' ? 'is-in' : 'is-out' ?>">
@@ -146,7 +151,7 @@ $toneGrad = ['green' => 'g-green', 'blue' => 'g-blue', 'purple' => 'g-purple'];
                     <tr><td colspan="3" class="wal-empty">No transfers yet.</td></tr>
                 <?php else: foreach ($transfers as $t): ?>
                     <tr>
-                        <td><?= e(date('d M Y, h:i A', strtotime($t['created_at']))) ?></td>
+                        <td><?= e(app_datetime($t['created_at'], 'd M Y, h:i A')) ?></td>
                         <td><?= e(wallet_label($t['from_wallet'])) ?> → <?= e(wallet_label($t['to_wallet'])) ?></td>
                         <td><?= currency((float) $t['amount']) ?></td>
                     </tr>

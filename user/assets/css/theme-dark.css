@@ -442,6 +442,8 @@ html[data-theme="dark"] textarea,
 html[data-theme="dark"] .search-field,
 html[data-theme="dark"] .shop-search input,
 html[data-theme="dark"] .shop-add-form input[type="number"],
+html[data-theme="dark"] .shop-qty-btn,
+html[data-theme="dark"] .shop-cart-ico-btn,
 html[data-theme="dark"] .up-field input,
 html[data-theme="dark"] .up-field select,
 html[data-theme="dark"] .up-field textarea,
@@ -650,6 +652,21 @@ html[data-theme="dark"] .ck-item-ship {
     color: #94a3b8 !important;
 }
 html[data-theme="dark"] .ck-link-danger { color: #f87171 !important; }
+html[data-theme="dark"] .shop-qty-btn {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .shop-qty-btn:hover:not(:disabled) {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+}
+html[data-theme="dark"] .shop-cart-ico-btn {
+    background: rgba(124, 58, 237, 0.18) !important;
+    border-color: rgba(167, 139, 250, 0.45) !important;
+    color: #c4b5fd !important;
+}
+html[data-theme="dark"] .shop-qty-incart { color: #34d399 !important; }
 html[data-theme="dark"] .shop-product-price strong,
 html[data-theme="dark"] .ck-item-price strong {
     color: #f8fafc !important;

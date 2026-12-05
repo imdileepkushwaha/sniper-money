@@ -190,7 +190,7 @@ if (!$needsActivation) {
                         <?php endif; ?>
                     </td>
                     <td><?= income_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime($r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>

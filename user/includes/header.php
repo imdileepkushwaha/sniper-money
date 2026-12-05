@@ -24,7 +24,7 @@ $initials = user_initials($user['full_name'] ?? 'User');
 $featBinary = plan_uses_binary();
 $featMatrix = plan_uses_matrix();
 $featLevel = plan_uses_level() || plan_mode() === 'level' || plan_mode() === 'unilevel';
-$featTpin = feature_module_allowed('tpin');
+$featTpin = feature_module_allowed('tpin'); // false when SA T-PIN switch OFF or Product Only
 $featActivations = feature_module_allowed('activations');
 $featWalletTopup = feature_module_allowed('wallet_topup');
 $featWalletActivate = feature_module_allowed('wallet_activate');
@@ -86,15 +86,13 @@ $wdOpen = in_array($currentPage, $wdPages, true);
 $wdPendingBadge = $featWithdrawals ? wd_pending_count($pdo, (int) $user['id']) : 0;
 $wdBadge = $wdPendingBadge > 0 ? $wdPendingBadge : count($wdPages);
 $wdBadgeAlert = $wdPendingBadge > 0;
-$walletPages = ['wallet', 'wallet-income', 'wallet-transfer'];
-if ($featWalletTopup) {
-    $walletPages[] = 'wallet-topup';
+$walletEnabledTypes = function_exists('wallet_types_enabled') ? wallet_types_enabled() : [];
+$walletPages = ['wallet', 'wallet-transfer'];
+foreach ($walletEnabledTypes as $wk => $wmeta) {
+    $walletPages[] = pathinfo((string) ($wmeta['page'] ?? ''), PATHINFO_FILENAME);
 }
 if ($featWalletActivate) {
     $walletPages[] = 'wallet-topup-activate';
-}
-if ($featProducts) {
-    $walletPages[] = 'wallet-shopping';
 }
 if ($featP2p) {
     $walletPages[] = 'wallet-p2p';
@@ -187,7 +185,7 @@ try {
         $userNotifyItems[] = [
             'href' => 'index.php#newsTitle',
             'title' => (string) $nn['title'],
-            'small' => !empty($nn['published_at']) ? date('d M Y', strtotime((string) $nn['published_at'])) : 'Company news',
+            'small' => !empty($nn['published_at']) ? app_datetime($nn['published_at'], 'd M Y') : 'Company news',
             'tone' => 'green',
         ];
     }
@@ -369,17 +367,17 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <div class="up-nav-sub" id="upNavSubWallet">
                         <div class="up-nav-sub-inner">
                             <a href="wallet.php" class="up-nav-sublink<?= $currentPage === 'wallet' ? ' is-active' : '' ?>">Overview</a>
-                            <a href="wallet-income.php" class="up-nav-sublink<?= $currentPage === 'wallet-income' ? ' is-active' : '' ?>">Income Wallet</a>
-                            <?php if ($featWalletTopup): ?>
-                            <a href="wallet-topup.php" class="up-nav-sublink<?= $currentPage === 'wallet-topup' ? ' is-active' : '' ?>">Topup Wallet</a>
-                            <?php endif; ?>
+                            <?php foreach ($walletEnabledTypes as $wk => $wmeta):
+                                $wPage = pathinfo((string) ($wmeta['page'] ?? ''), PATHINFO_FILENAME);
+                            ?>
+                            <a href="<?= e((string) $wmeta['page']) ?>" class="up-nav-sublink<?= $currentPage === $wPage ? ' is-active' : '' ?>"><?= e((string) $wmeta['label']) ?></a>
+                            <?php endforeach; ?>
                             <?php if ($featWalletActivate): ?>
                             <a href="wallet-topup-activate.php" class="up-nav-sublink<?= $currentPage === 'wallet-topup-activate' ? ' is-active' : '' ?>">Activate Member</a>
                             <?php endif; ?>
-                            <?php if ($featProducts): ?>
-                            <a href="wallet-shopping.php" class="up-nav-sublink<?= $currentPage === 'wallet-shopping' ? ' is-active' : '' ?>">Shopping Wallet</a>
-                            <?php endif; ?>
+                            <?php if (count($walletEnabledTypes) >= 2): ?>
                             <a href="wallet-transfer.php" class="up-nav-sublink<?= $currentPage === 'wallet-transfer' ? ' is-active' : '' ?>">Transfer</a>
+                            <?php endif; ?>
                             <?php if ($featP2p): ?>
                             <a href="wallet-p2p.php" class="up-nav-sublink<?= $currentPage === 'wallet-p2p' ? ' is-active' : '' ?>">P2P Transfer</a>
                             <?php endif; ?>
@@ -505,22 +503,22 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <?php endif; ?>
                     <a href="income-other.php" data-search="other income">Other Income</a>
                     <a href="wallet.php" data-search="wallet income">My Wallets</a>
-                    <a href="wallet-income.php" data-search="income wallet">Income Wallet</a>
-                    <?php if ($featWalletTopup): ?>
-                    <a href="wallet-topup.php" data-search="topup wallet add money">Topup Wallet</a>
-                    <?php endif; ?>
+                    <?php foreach ($walletEnabledTypes as $wk => $wmeta): ?>
+                    <a href="<?= e((string) $wmeta['page']) ?>" data-search="<?= e(strtolower((string) $wmeta['label'] . ' ' . $wk)) ?>"><?= e((string) $wmeta['label']) ?></a>
+                    <?php endforeach; ?>
                     <?php if ($featWalletActivate): ?>
                     <a href="wallet-topup-activate.php" data-search="activate member topup">Activate with Topup</a>
                     <?php endif; ?>
                     <?php if ($featProducts): ?>
-                    <a href="wallet-shopping.php" data-search="shopping wallet">Shopping Wallet</a>
                     <a href="purchase-product.php" data-search="purchase product shop buy cart">Purchase Product</a>
                     <a href="purchase-cart.php" data-search="cart checkout">Cart / Checkout</a>
                     <a href="purchase-tracking.php" data-search="purchase tracking delivery courier shipment">Purchase Tracking</a>
                     <a href="purchase-report.php" data-search="purchase report orders history">Purchase Report</a>
                     <a href="purchase-invoice.php" data-search="purchase invoice bill">Purchase Invoice</a>
                     <?php endif; ?>
+                    <?php if (count($walletEnabledTypes) >= 2): ?>
                     <a href="wallet-transfer.php" data-search="wallet transfer fund">Wallet Transfer</a>
+                    <?php endif; ?>
                     <?php if ($featP2p): ?>
                     <a href="wallet-p2p.php" data-search="p2p member transfer send fund">P2P Transfer</a>
                     <?php endif; ?>

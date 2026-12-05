@@ -95,12 +95,5 @@ CREATE TABLE IF NOT EXISTS package_plans (
     UNIQUE KEY uk_plan_package (plan_id, package_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Seed samples (ignore if already exist)
+-- Geo stub only. Banks / deductions / plans / packages / franchise types are NOT seeded.
 INSERT IGNORE INTO countries (id, name, code) VALUES (1, 'India', 'IN');
-INSERT IGNORE INTO states (id, country_id, name) VALUES (1, 1, 'Maharashtra'), (2, 1, 'Delhi');
-INSERT IGNORE INTO cities (id, state_id, name) VALUES (1, 1, 'Mumbai'), (2, 1, 'Pune'), (3, 2, 'New Delhi');
-INSERT IGNORE INTO banks (id, name, short_code) VALUES (1, 'State Bank of India', 'SBI'), (2, 'HDFC Bank', 'HDFC');
-INSERT IGNORE INTO deductions (name, deduction_type, value, description) VALUES
-('TDS', 'percent', 5.00, 'Tax Deducted at Source'),
-('Admin Charge', 'percent', 2.00, 'Admin processing fee');
-INSERT IGNORE INTO plans (id, name, description) VALUES (1, 'Binary Plan', 'Standard binary MLM plan');

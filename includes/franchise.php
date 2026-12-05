@@ -34,6 +34,9 @@ function franchise_ensure_tables(PDO $pdo): void
     $cols = [
         'sponsor_id' => 'INT NULL AFTER type_id',
         'wallet_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER status',
+        'wallet_locked' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER wallet_balance',
+        'commission_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER wallet_locked',
+        'joining_paid' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER commission_balance',
         'gender' => "VARCHAR(20) NULL AFTER contact_person",
         'dob' => 'DATE NULL AFTER gender',
         'aadhaar_no' => 'VARCHAR(20) NULL AFTER email',
@@ -58,7 +61,8 @@ function franchise_ensure_tables(PDO $pdo): void
     // Extra columns for franchisee_types (hierarchy & commissions)
     $typeCols = [
         'commission_percent' => 'DECIMAL(5,2) NOT NULL DEFAULT 0.00 AFTER description',
-        'hierarchy_level' => 'INT NOT NULL DEFAULT 1 AFTER commission_percent',
+        'joining_amount' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER commission_percent',
+        'hierarchy_level' => 'INT NOT NULL DEFAULT 1 AFTER joining_amount',
         'can_create_types' => 'VARCHAR(255) NULL AFTER hierarchy_level',
     ];
     foreach ($typeCols as $col => $def) {
@@ -94,6 +98,32 @@ function franchise_ensure_tables(PDO $pdo): void
         // ignore
     }
 
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS franchisee_wallet_topups (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                franchisee_id INT NOT NULL,
+                amount DECIMAL(12,2) NOT NULL,
+                payment_mode VARCHAR(40) NOT NULL DEFAULT 'upi',
+                utr_reference VARCHAR(80) DEFAULT NULL,
+                proof_path VARCHAR(255) DEFAULT NULL,
+                note VARCHAR(255) DEFAULT NULL,
+                status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+                admin_note VARCHAR(255) DEFAULT NULL,
+                reviewed_by INT DEFAULT NULL,
+                reviewed_at DATETIME DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_fr_topup_fr (franchisee_id),
+                KEY idx_fr_topup_status (status),
+                KEY idx_fr_topup_utr (utr_reference)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    // Intentionally NO seed of franchisee_types / franchisees.
+    // New installs stay empty until Client Admin → Franchisee Types / Add.
 }
 
 /** Lookup franchisee by code for sponsor field. */
@@ -214,6 +244,7 @@ function franchise_get(PDO $pdo, int $id): ?array
     $stmt = $pdo->prepare('
         SELECT f.*, t.name AS type_name, t.code AS type_code,
                COALESCE(t.commission_percent, 0) AS commission_percent,
+               COALESCE(t.joining_amount, 0) AS joining_amount,
                COALESCE(t.hierarchy_level, 4) AS hierarchy_level,
                t.can_create_types,
                s.franchisee_code AS sponsor_code, s.name AS sponsor_name, st.name AS sponsor_type_name
@@ -886,6 +917,358 @@ function franchise_pw_complete_reset(PDO $pdo, int $resetId, int $franchiseeId, 
     $pdo->prepare('UPDATE franchise_password_resets SET used_at = NOW() WHERE id = ?')->execute([$resetId]);
     log_activity('franchise_password_reset', "Password reset completed for franchisee #$franchiseeId");
     return true;
+}
+
+function franchise_next_username(PDO $pdo, string $code): string
+{
+    $base = strtolower(preg_replace('/[^a-z0-9]/i', '', $code) ?: 'fruser');
+    $candidate = $base;
+    $n = 0;
+    $stmt = $pdo->prepare('SELECT id FROM franchisees WHERE username = ? LIMIT 1');
+    while (true) {
+        $stmt->execute([$candidate]);
+        if (!$stmt->fetch()) {
+            return $candidate;
+        }
+        $n++;
+        $candidate = $base . $n;
+    }
+}
+
+function franchise_joining_amount(array $franchise): float
+{
+    return max(0.0, (float) ($franchise['joining_amount'] ?? 0));
+}
+
+function franchise_joining_required(array $franchise): bool
+{
+    return franchise_joining_amount($franchise) > 0 && (int) ($franchise['joining_paid'] ?? 0) !== 1;
+}
+
+function franchise_type_joining_amount(PDO $pdo, int $typeId): float
+{
+    if ($typeId < 1) {
+        return 0.0;
+    }
+    $stmt = $pdo->prepare('SELECT COALESCE(joining_amount, 0) FROM franchisee_types WHERE id = ? LIMIT 1');
+    $stmt->execute([$typeId]);
+    return max(0.0, (float) $stmt->fetchColumn());
+}
+
+function franchise_wallet_needs_topup(array $franchise): bool
+{
+    if (franchise_joining_required($franchise)) {
+        return true;
+    }
+    return (float) ($franchise['wallet_balance'] ?? 0) < 0.01;
+}
+
+function franchise_wallet_store_proof(array $file, int $franchiseeId, bool $required = true): array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        if (!$required) {
+            return ['ok' => true, 'error' => null, 'path' => null];
+        }
+        return ['ok' => false, 'error' => 'Please upload payment proof.', 'path' => null];
+    }
+    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => 'Proof upload failed. Please try again.', 'path' => null];
+    }
+    if (($file['size'] ?? 0) > 3 * 1024 * 1024) {
+        return ['ok' => false, 'error' => 'Payment proof must be under 3MB.', 'path' => null];
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($file['tmp_name']);
+    $allowed = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+    if (!isset($allowed[$mime])) {
+        return ['ok' => false, 'error' => 'Only JPG, PNG or WebP images are allowed.', 'path' => null];
+    }
+    if (@getimagesize($file['tmp_name']) === false) {
+        return ['ok' => false, 'error' => 'Invalid image file.', 'path' => null];
+    }
+    $uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'franchisee-wallet';
+    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+        return ['ok' => false, 'error' => 'Could not create upload folder.', 'path' => null];
+    }
+    $name = 'fr_topup_' . $franchiseeId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $allowed[$mime];
+    $dest = $uploadDir . DIRECTORY_SEPARATOR . $name;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) {
+        return ['ok' => false, 'error' => 'Could not save payment proof.', 'path' => null];
+    }
+    return ['ok' => true, 'error' => null, 'path' => 'uploads/franchisee-wallet/' . $name];
+}
+
+/**
+ * @return array{ok:bool,error?:string}
+ */
+function franchise_wallet_submit(PDO $pdo, int $franchiseeId, float $amount, string $mode, string $utr, string $note, array $file): array
+{
+    franchise_ensure_tables($pdo);
+    $fr = franchise_get($pdo, $franchiseeId);
+    if (!$fr || ($fr['status'] ?? '') !== 'active') {
+        return ['ok' => false, 'error' => 'Franchise account not found or inactive.'];
+    }
+
+    $amount = round($amount, 2);
+    if ($amount <= 0) {
+        return ['ok' => false, 'error' => 'Enter a valid amount.'];
+    }
+
+    $mode = strtolower(trim($mode));
+    if (!in_array($mode, ['online', 'upi', 'cash', 'bank'], true)) {
+        $mode = 'upi';
+    }
+    if ($mode === 'bank') {
+        $mode = 'online';
+    }
+    $utr = trim($utr);
+    $cashMode = $mode === 'cash';
+    if ($cashMode) {
+        $utr = '';
+    } elseif ($utr === '') {
+        return ['ok' => false, 'error' => 'UTR / reference is required for ' . strtoupper($mode) . ' payments.'];
+    }
+
+    if (franchise_joining_required($fr)) {
+        $need = franchise_joining_amount($fr);
+        if (abs($amount - $need) > 0.009) {
+            return ['ok' => false, 'error' => 'First wallet deposit must be exactly ₹' . number_format($need, 2) . '.'];
+        }
+    }
+
+    $proof = franchise_wallet_store_proof($file, $franchiseeId, !$cashMode);
+    if (!$proof['ok']) {
+        return ['ok' => false, 'error' => $proof['error'] ?? 'Proof upload failed.'];
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $pdo->prepare('SELECT id FROM franchisees WHERE id = ? FOR UPDATE')->execute([$franchiseeId]);
+
+        $pending = $pdo->prepare("SELECT id FROM franchisee_wallet_topups WHERE franchisee_id = ? AND status = 'pending' LIMIT 1");
+        $pending->execute([$franchiseeId]);
+        if ($pending->fetchColumn()) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'A wallet request is already pending. Wait for admin approval.'];
+        }
+
+        if ($utr !== '') {
+            $dup = $pdo->prepare("
+                SELECT id FROM franchisee_wallet_topups
+                WHERE utr_reference = ? AND status IN ('pending','approved')
+                LIMIT 1
+            ");
+            $dup->execute([$utr]);
+            $dupId = (int) $dup->fetchColumn();
+            if ($dupId > 0) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'This UTR / reference is already used on request #' . $dupId . '.'];
+            }
+        }
+
+        $pdo->prepare('
+            INSERT INTO franchisee_wallet_topups
+                (franchisee_id, amount, payment_mode, utr_reference, proof_path, note, status)
+            VALUES (?,?,?,?,?,?,?)
+        ')->execute([
+            $franchiseeId,
+            $amount,
+            $mode,
+            $utr !== '' ? $utr : null,
+            $proof['path'],
+            $note !== '' ? $note : null,
+            'pending',
+        ]);
+        $pdo->commit();
+        return ['ok' => true];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => 'Could not submit request. Please try again.'];
+    }
+}
+
+/**
+ * @return array{ok:bool,message:string}
+ */
+function franchise_wallet_approve(PDO $pdo, int $id, int $adminId, ?string $note = null): array
+{
+    franchise_ensure_tables($pdo);
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare('SELECT * FROM franchisee_wallet_topups WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            $pdo->rollBack();
+            return ['ok' => false, 'message' => 'Request not found.'];
+        }
+        if (($row['status'] ?? '') !== 'pending') {
+            $pdo->rollBack();
+            return ['ok' => false, 'message' => 'This request is already processed.'];
+        }
+
+        $franchiseeId = (int) $row['franchisee_id'];
+        $amount = round((float) $row['amount'], 2);
+        $utr = trim((string) ($row['utr_reference'] ?? ''));
+        if ($utr !== '') {
+            $dup = $pdo->prepare("
+                SELECT id FROM franchisee_wallet_topups
+                WHERE utr_reference = ? AND status = 'approved' AND id <> ?
+                LIMIT 1
+            ");
+            $dup->execute([$utr, $id]);
+            $dupId = (int) $dup->fetchColumn();
+            if ($dupId > 0) {
+                $pdo->rollBack();
+                return ['ok' => false, 'message' => 'Duplicate of approved request #' . $dupId . ' (same UTR). Reject this request.'];
+            }
+        }
+
+        $pdo->prepare('
+            UPDATE franchisee_wallet_topups
+            SET status = ?, admin_note = ?, reviewed_by = ?, reviewed_at = NOW()
+            WHERE id = ?
+        ')->execute(['approved', $note, $adminId ?: null, $id]);
+
+        $pdo->prepare('UPDATE franchisees SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?')
+            ->execute([$amount, $franchiseeId]);
+
+        $fr = franchise_get($pdo, $franchiseeId);
+        if ($fr && franchise_joining_required($fr)) {
+            $need = franchise_joining_amount($fr);
+            $wallet = (float) ($fr['wallet_balance'] ?? 0);
+            if ($wallet + 0.001 >= $need) {
+                $pdo->prepare('UPDATE franchisees SET joining_paid = 1 WHERE id = ?')->execute([$franchiseeId]);
+            }
+        }
+
+        $pdo->commit();
+        return ['ok' => true, 'message' => 'Wallet top-up approved and credited.'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'message' => 'Could not approve request.'];
+    }
+}
+
+/**
+ * @return array{ok:bool,message:string}
+ */
+function franchise_wallet_reject(PDO $pdo, int $id, int $adminId, ?string $note = null): array
+{
+    franchise_ensure_tables($pdo);
+    $stmt = $pdo->prepare('SELECT id, status FROM franchisee_wallet_topups WHERE id = ? LIMIT 1');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return ['ok' => false, 'message' => 'Request not found.'];
+    }
+    if (($row['status'] ?? '') !== 'pending') {
+        return ['ok' => false, 'message' => 'This request is already processed.'];
+    }
+    $pdo->prepare('
+        UPDATE franchisee_wallet_topups
+        SET status = ?, admin_note = ?, reviewed_by = ?, reviewed_at = NOW()
+        WHERE id = ?
+    ')->execute(['rejected', $note ?: 'Rejected by admin', $adminId ?: null, $id]);
+    return ['ok' => true, 'message' => 'Wallet request rejected.'];
+}
+
+function franchise_wallet_pending_count(PDO $pdo): int
+{
+    try {
+        franchise_ensure_tables($pdo);
+        return (int) $pdo->query("SELECT COUNT(*) FROM franchisee_wallet_topups WHERE status = 'pending'")->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** @return list<array<string,mixed>> */
+function franchise_wallet_requests(PDO $pdo, array $filters = []): array
+{
+    franchise_ensure_tables($pdo);
+    $where = ['1=1'];
+    $params = [];
+    if (!empty($filters['franchisee_id'])) {
+        $where[] = 't.franchisee_id = ?';
+        $params[] = (int) $filters['franchisee_id'];
+    }
+    if (!empty($filters['status'])) {
+        $where[] = 't.status = ?';
+        $params[] = $filters['status'];
+    }
+    if (!empty($filters['q'])) {
+        $where[] = '(f.name LIKE ? OR f.franchisee_code LIKE ? OR f.phone LIKE ? OR t.utr_reference LIKE ?)';
+        $q = '%' . $filters['q'] . '%';
+        array_push($params, $q, $q, $q, $q);
+    }
+    $sql = '
+        SELECT t.*, f.franchisee_code, f.name AS franchisee_name, f.phone, f.wallet_balance
+        FROM franchisee_wallet_topups t
+        JOIN franchisees f ON f.id = t.franchisee_id
+        WHERE ' . implode(' AND ', $where) . '
+        ORDER BY t.id DESC
+        LIMIT 300
+    ';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function franchise_wallet_close_duplicate_pendings(PDO $pdo): int
+{
+    franchise_ensure_tables($pdo);
+    $sql = "
+        UPDATE franchisee_wallet_topups t
+        INNER JOIN franchisee_wallet_topups a
+            ON a.id <> t.id
+           AND a.status = 'approved'
+           AND a.utr_reference IS NOT NULL
+           AND a.utr_reference <> ''
+           AND a.utr_reference = t.utr_reference
+        SET t.status = 'rejected',
+            t.admin_note = CONCAT('Duplicate of approved request #', a.id, ' (same UTR)'),
+            t.reviewed_at = IFNULL(t.reviewed_at, NOW())
+        WHERE t.status = 'pending'
+    ";
+    return (int) $pdo->exec($sql);
+}
+
+/** @return list<array<string,mixed>> */
+function franchise_wallet_history(PDO $pdo, int $franchiseeId): array
+{
+    franchise_ensure_tables($pdo);
+    $rows = [];
+    $tops = $pdo->prepare('
+        SELECT id, amount, payment_mode, utr_reference, status, created_at, admin_note
+        FROM franchisee_wallet_topups
+        WHERE franchisee_id = ?
+        ORDER BY id DESC
+    ');
+    $tops->execute([$franchiseeId]);
+    foreach ($tops->fetchAll(PDO::FETCH_ASSOC) as $t) {
+        $rows[] = [
+            'at' => function_exists('app_datetime')
+                ? app_datetime((string) $t['created_at'], 'd M Y, h:i A')
+                : (string) $t['created_at'],
+            'type' => 'topup',
+            'label' => 'Wallet top-up (' . strtoupper((string) $t['payment_mode']) . ')',
+            'ref' => trim((string) ($t['utr_reference'] ?? '')) !== '' ? (string) $t['utr_reference'] : ('#' . (int) $t['id']),
+            'amount' => (float) $t['amount'],
+            'direction' => 'credit',
+            'status' => (string) $t['status'],
+            'detail' => (string) ($t['admin_note'] ?? ''),
+        ];
+    }
+    return $rows;
 }
 
 

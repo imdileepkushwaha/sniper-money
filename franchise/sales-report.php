@@ -86,7 +86,7 @@ foreach ($sales as $s) {
                     <td><strong><?= e($s['bill_no']) ?></strong></td>
                     <td><code><?= e($s['member_code']) ?></code></td>
                     <td><?= e($s['member_name']) ?><br><small style="color:#64748b"><?= e($s['member_phone']) ?></small></td>
-                    <td><?= date('d M Y', strtotime($s['sale_date'])) ?></td>
+                    <td><?= app_datetime($s['sale_date'], 'd M Y') ?></td>
                     <td><span class="badge badge-info" style="text-transform:uppercase"><?= e($s['payment_mode']) ?></span></td>
                     <td><strong style="color:#0284c7">₹<?= number_format((float) $s['total_amount'], 2) ?></strong></td>
                     <td>

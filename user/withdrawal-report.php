@@ -142,8 +142,8 @@ $allCount = (int) $ac->fetchColumn();
                     <td><?= e($r['payment_method'] ?? '—') ?></td>
                     <td><div class="wd-account"><?= nl2br(e($r['account_details'] ?? '—')) ?></div></td>
                     <td><?= wd_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime($r['requested_at']))) ?></td>
-                    <td><?= !empty($r['processed_at']) ? e(date('d M Y', strtotime($r['processed_at']))) : '—' ?></td>
+                    <td><?= e(app_datetime($r['requested_at'], 'd M Y, h:i A')) ?></td>
+                    <td><?= !empty($r['processed_at']) ? e(app_datetime($r['processed_at'], 'd M Y')) : '—' ?></td>
                     <td><small class="wd-note"><?= e($r['admin_note'] ?? '—') ?></small></td>
                 </tr>
             <?php endforeach; endif; ?>

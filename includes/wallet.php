@@ -1,12 +1,165 @@
 <?php
 /**
- * Multi-wallet helpers: Income / Topup / Shopping.
- * Income wallet maps to existing members.wallet_balance.
+ * Multi-wallet helpers: Income / Topup / Shopping + custom wallets (SA).
+ * Core balances live on members.*; custom wallets use member_wallet_balances.
  */
+
+/** @return list<string> */
+function wallet_core_keys(): array
+{
+    return ['income', 'topup', 'shopping'];
+}
+
+function wallet_is_core(string $type): bool
+{
+    return in_array($type, wallet_core_keys(), true);
+}
+
+/** Normalize a custom wallet key: lowercase slug, 2–32 chars. */
+function wallet_normalize_key(string $key): string
+{
+    $key = strtolower(trim($key));
+    $key = preg_replace('/[^a-z0-9_]+/', '_', $key) ?? '';
+    $key = trim($key, '_');
+    if (strlen($key) > 32) {
+        $key = substr($key, 0, 32);
+    }
+    return $key;
+}
+
+/**
+ * Custom wallets stored as JSON in settings.wallet_custom_list
+ * @return list<array{key:string,label:string,desc:string,enabled:string,tone:string}>
+ */
+function wallet_custom_list(): array
+{
+    $raw = setting('wallet_custom_list', '[]');
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+    $out = [];
+    foreach ($decoded as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $key = wallet_normalize_key((string) ($row['key'] ?? ''));
+        if ($key === '' || wallet_is_core($key)) {
+            continue;
+        }
+        $label = trim((string) ($row['label'] ?? ''));
+        if ($label === '') {
+            $label = ucwords(str_replace('_', ' ', $key));
+        }
+        $tone = (string) ($row['tone'] ?? 'slate');
+        if (!in_array($tone, ['green', 'blue', 'purple', 'orange', 'slate'], true)) {
+            $tone = 'slate';
+        }
+        $out[] = [
+            'key' => $key,
+            'label' => mb_substr($label, 0, 60),
+            'desc' => mb_substr(trim((string) ($row['desc'] ?? 'Custom wallet')), 0, 160),
+            'enabled' => (($row['enabled'] ?? '1') === '1' || ($row['enabled'] ?? true) === true) ? '1' : '0',
+            'tone' => $tone,
+        ];
+    }
+    return $out;
+}
+
+/** @param list<array<string,mixed>> $list */
+function wallet_custom_list_save(PDO $pdo, array $list): void
+{
+    $clean = [];
+    foreach ($list as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $key = wallet_normalize_key((string) ($row['key'] ?? ''));
+        if ($key === '' || wallet_is_core($key)) {
+            continue;
+        }
+        $label = trim((string) ($row['label'] ?? ''));
+        if ($label === '') {
+            $label = ucwords(str_replace('_', ' ', $key));
+        }
+        $tone = (string) ($row['tone'] ?? 'slate');
+        if (!in_array($tone, ['green', 'blue', 'purple', 'orange', 'slate'], true)) {
+            $tone = 'slate';
+        }
+        $clean[] = [
+            'key' => $key,
+            'label' => mb_substr($label, 0, 60),
+            'desc' => mb_substr(trim((string) ($row['desc'] ?? 'Custom wallet')), 0, 160),
+            'enabled' => (($row['enabled'] ?? '1') === '1') ? '1' : '0',
+            'tone' => $tone,
+        ];
+    }
+    feature_save($pdo, 'wallet_custom_list', json_encode($clean, JSON_UNESCAPED_UNICODE));
+    clear_setting_cache('wallet_custom_list');
+}
+
+/**
+ * @return array{ok:bool,error:?string,key?:string}
+ */
+function wallet_custom_add(PDO $pdo, string $key, string $label, string $desc = '', string $tone = 'slate'): array
+{
+    $key = wallet_normalize_key($key);
+    if ($key === '' || strlen($key) < 2) {
+        return ['ok' => false, 'error' => 'Enter a valid wallet key (letters/numbers, min 2).'];
+    }
+    if (wallet_is_core($key)) {
+        return ['ok' => false, 'error' => 'This key is reserved for a core wallet.'];
+    }
+    $reserved = ['wallet', 'transfer', 'p2p', 'overview', 'custom'];
+    if (in_array($key, $reserved, true)) {
+        return ['ok' => false, 'error' => 'This wallet key is reserved.'];
+    }
+    $list = wallet_custom_list();
+    foreach ($list as $row) {
+        if ($row['key'] === $key) {
+            return ['ok' => false, 'error' => 'A wallet with this key already exists.'];
+        }
+    }
+    if (count($list) >= 12) {
+        return ['ok' => false, 'error' => 'Maximum 12 custom wallets allowed.'];
+    }
+    $label = trim($label);
+    if ($label === '') {
+        $label = ucwords(str_replace('_', ' ', $key));
+    }
+    $list[] = [
+        'key' => $key,
+        'label' => mb_substr($label, 0, 60),
+        'desc' => mb_substr(trim($desc) !== '' ? trim($desc) : 'Custom wallet', 0, 160),
+        'enabled' => '1',
+        'tone' => $tone,
+    ];
+    wallet_ensure_schema($pdo);
+    wallet_custom_list_save($pdo, $list);
+    return ['ok' => true, 'error' => null, 'key' => $key];
+}
+
+/**
+ * @return array{ok:bool,error:?string}
+ */
+function wallet_custom_delete(PDO $pdo, string $key): array
+{
+    $key = wallet_normalize_key($key);
+    if ($key === '' || wallet_is_core($key)) {
+        return ['ok' => false, 'error' => 'Core wallets cannot be deleted.'];
+    }
+    $list = wallet_custom_list();
+    $next = array_values(array_filter($list, static fn ($r) => ($r['key'] ?? '') !== $key));
+    if (count($next) === count($list)) {
+        return ['ok' => false, 'error' => 'Wallet not found.'];
+    }
+    wallet_custom_list_save($pdo, $next);
+    return ['ok' => true, 'error' => null];
+}
 
 function wallet_types(): array
 {
-    return [
+    $base = [
         'income' => [
             'key' => 'income',
             'label' => 'Income Wallet',
@@ -15,6 +168,8 @@ function wallet_types(): array
             'page' => 'wallet-income.php',
             'desc' => 'Commission earnings. Withdraw or transfer to other wallets.',
             'tone' => 'green',
+            'feature' => 'feature_wallet_income_enabled',
+            'core' => true,
         ],
         'topup' => [
             'key' => 'topup',
@@ -24,6 +179,8 @@ function wallet_types(): array
             'page' => 'wallet-topup.php',
             'desc' => 'Add money (UTR proof), activate members, or transfer to Shopping.',
             'tone' => 'blue',
+            'feature' => 'feature_wallet_topup_enabled',
+            'core' => true,
         ],
         'shopping' => [
             'key' => 'shopping',
@@ -33,22 +190,101 @@ function wallet_types(): array
             'page' => 'wallet-shopping.php',
             'desc' => 'Spendable balance for product / shopping purchases.',
             'tone' => 'purple',
+            'feature' => 'feature_wallet_shopping_enabled',
+            'core' => true,
         ],
     ];
+
+    foreach ($base as $key => &$meta) {
+        $customName = trim((string) setting('wallet_name_' . $key, ''));
+        if ($customName !== '') {
+            $meta['label'] = $customName;
+            $meta['short'] = mb_strlen($customName) > 18 ? (mb_substr($customName, 0, 16) . '…') : $customName;
+        }
+    }
+    unset($meta);
+
+    foreach (wallet_custom_list() as $row) {
+        $key = $row['key'];
+        $label = $row['label'];
+        $base[$key] = [
+            'key' => $key,
+            'label' => $label,
+            'short' => mb_strlen($label) > 18 ? (mb_substr($label, 0, 16) . '…') : $label,
+            'column' => null,
+            'page' => 'wallet-view.php?type=' . rawurlencode($key),
+            'desc' => $row['desc'],
+            'tone' => $row['tone'],
+            'feature' => '',
+            'core' => false,
+            'custom_enabled' => $row['enabled'],
+        ];
+    }
+
+    return $base;
+}
+
+/** Feature flag key for a core wallet type (empty for custom). */
+function wallet_feature_key(string $type): string
+{
+    $map = [
+        'income' => 'feature_wallet_income_enabled',
+        'topup' => 'feature_wallet_topup_enabled',
+        'shopping' => 'feature_wallet_shopping_enabled',
+    ];
+    return $map[$type] ?? '';
+}
+
+/** Whether a wallet type is switched on in Super Admin. */
+function wallet_enabled(string $type): bool
+{
+    $types = wallet_types();
+    if (!isset($types[$type])) {
+        return false;
+    }
+    if (!empty($types[$type]['core'])) {
+        $key = wallet_feature_key($type);
+        if ($key === '') {
+            return false;
+        }
+        if (function_exists('feature_enabled')) {
+            return feature_enabled($key);
+        }
+        return setting($key, '1') === '1';
+    }
+    return ($types[$type]['custom_enabled'] ?? '0') === '1';
 }
 
 /** Wallet cards / nav types enabled for this install. */
 function wallet_types_enabled(): array
 {
-    $all = wallet_types();
-    $out = ['income' => $all['income']];
-    if (function_exists('feature_module_allowed') && feature_module_allowed('wallet_topup')) {
-        $out['topup'] = $all['topup'];
-    }
-    if (function_exists('feature_module_allowed') && feature_module_allowed('products')) {
-        $out['shopping'] = $all['shopping'];
+    $out = [];
+    foreach (wallet_types() as $key => $meta) {
+        if (wallet_enabled($key)) {
+            $out[$key] = $meta;
+        }
     }
     return $out;
+}
+
+/** Widen ENUM wallet_type columns so custom keys fit. */
+function wallet_schema_widen_varchar(PDO $pdo, string $table, string $column, string $default = ''): void
+{
+    try {
+        $stmt = $pdo->query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '` LIKE ' . $pdo->quote($column));
+        $col = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : null;
+        if (!$col) {
+            return;
+        }
+        $type = strtolower((string) ($col['Type'] ?? ''));
+        if (str_starts_with($type, 'varchar')) {
+            return;
+        }
+        $defSql = $default !== '' ? " NOT NULL DEFAULT " . $pdo->quote($default) : ' NOT NULL';
+        $pdo->exec('ALTER TABLE `' . str_replace('`', '``', $table) . '` MODIFY `' . str_replace('`', '``', $column) . '` VARCHAR(40)' . $defSql);
+    } catch (Throwable $e) {
+        // ignore on shared hosts that block ALTER
+    }
 }
 
 function wallet_ensure_schema(PDO $pdo): void
@@ -77,7 +313,7 @@ function wallet_ensure_schema(PDO $pdo): void
             CREATE TABLE IF NOT EXISTS wallet_ledger (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 member_id INT NOT NULL,
-                wallet_type ENUM('income','topup','shopping') NOT NULL,
+                wallet_type VARCHAR(40) NOT NULL,
                 direction ENUM('credit','debit') NOT NULL,
                 amount DECIMAL(12,2) NOT NULL DEFAULT 0,
                 balance_after DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -101,8 +337,8 @@ function wallet_ensure_schema(PDO $pdo): void
             CREATE TABLE IF NOT EXISTS wallet_transfers (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 member_id INT NOT NULL,
-                from_wallet ENUM('income','topup','shopping') NOT NULL,
-                to_wallet ENUM('income','topup','shopping') NOT NULL,
+                from_wallet VARCHAR(40) NOT NULL,
+                to_wallet VARCHAR(40) NOT NULL,
                 amount DECIMAL(12,2) NOT NULL DEFAULT 0,
                 note VARCHAR(255) NULL,
                 status ENUM('success','failed') NOT NULL DEFAULT 'success',
@@ -121,7 +357,7 @@ function wallet_ensure_schema(PDO $pdo): void
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 from_member_id INT NOT NULL,
                 to_member_id INT NOT NULL,
-                wallet_type ENUM('income','topup','shopping') NOT NULL DEFAULT 'topup',
+                wallet_type VARCHAR(40) NOT NULL DEFAULT 'topup',
                 amount DECIMAL(12,2) NOT NULL DEFAULT 0,
                 note VARCHAR(255) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -133,6 +369,26 @@ function wallet_ensure_schema(PDO $pdo): void
     } catch (Throwable $e) {
         // ignore
     }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS member_wallet_balances (
+                member_id INT NOT NULL,
+                wallet_key VARCHAR(40) NOT NULL,
+                balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (member_id, wallet_key),
+                KEY idx_mwb_wallet (wallet_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    wallet_schema_widen_varchar($pdo, 'wallet_ledger', 'wallet_type');
+    wallet_schema_widen_varchar($pdo, 'wallet_transfers', 'from_wallet');
+    wallet_schema_widen_varchar($pdo, 'wallet_transfers', 'to_wallet');
+    wallet_schema_widen_varchar($pdo, 'wallet_p2p', 'wallet_type', 'topup');
 
     foreach ([
         'charge' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount',
@@ -157,7 +413,8 @@ function wallet_ensure_schema(PDO $pdo): void
 function wallet_column(string $type): ?string
 {
     $types = wallet_types();
-    return $types[$type]['column'] ?? null;
+    $col = $types[$type]['column'] ?? null;
+    return $col !== null && $col !== '' ? (string) $col : null;
 }
 
 function wallet_label(string $type): string
@@ -166,23 +423,68 @@ function wallet_label(string $type): string
     return $types[$type]['label'] ?? ucfirst($type);
 }
 
+function wallet_short(string $type): string
+{
+    $types = wallet_types();
+    return $types[$type]['short'] ?? ucfirst($type);
+}
+
 function wallet_get_balances(PDO $pdo, int $memberId): array
 {
     wallet_ensure_schema($pdo);
     $stmt = $pdo->prepare('SELECT wallet_balance, topup_wallet_balance, shopping_wallet_balance FROM members WHERE id = ? LIMIT 1');
     $stmt->execute([$memberId]);
     $row = $stmt->fetch() ?: [];
-    return [
+    $out = [
         'income' => (float) ($row['wallet_balance'] ?? 0),
         'topup' => (float) ($row['topup_wallet_balance'] ?? 0),
         'shopping' => (float) ($row['shopping_wallet_balance'] ?? 0),
     ];
+    try {
+        $c = $pdo->prepare('SELECT wallet_key, balance FROM member_wallet_balances WHERE member_id = ?');
+        $c->execute([$memberId]);
+        while ($r = $c->fetch(PDO::FETCH_ASSOC)) {
+            $k = (string) ($r['wallet_key'] ?? '');
+            if ($k !== '' && !wallet_is_core($k)) {
+                $out[$k] = (float) ($r['balance'] ?? 0);
+            }
+        }
+    } catch (Throwable $e) {
+        // table may not exist yet on first boot
+    }
+    foreach (wallet_custom_list() as $cw) {
+        if (!array_key_exists($cw['key'], $out)) {
+            $out[$cw['key']] = 0.0;
+        }
+    }
+    return $out;
 }
 
 function wallet_balance(PDO $pdo, int $memberId, string $type): float
 {
     $all = wallet_get_balances($pdo, $memberId);
     return (float) ($all[$type] ?? 0);
+}
+
+/** Sum of a wallet across all members (core column or custom table). */
+function wallet_sum_all(PDO $pdo, string $type): float
+{
+    wallet_ensure_schema($pdo);
+    $col = wallet_column($type);
+    if ($col) {
+        try {
+            return (float) $pdo->query('SELECT COALESCE(SUM(`' . str_replace('`', '``', $col) . '`),0) FROM members')->fetchColumn();
+        } catch (Throwable $e) {
+            return 0.0;
+        }
+    }
+    try {
+        $stmt = $pdo->prepare('SELECT COALESCE(SUM(balance),0) FROM member_wallet_balances WHERE wallet_key = ?');
+        $stmt->execute([$type]);
+        return (float) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return 0.0;
+    }
 }
 
 /**
@@ -192,23 +494,31 @@ function wallet_balance(PDO $pdo, int $memberId, string $type): float
 function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, string $refType = 'manual', ?int $refId = null, ?string $note = null, ?int $createdBy = null, bool $countAsEarning = true): array
 {
     wallet_ensure_schema($pdo);
-    $col = wallet_column($type);
-    if (!$col) {
+    if (!isset(wallet_types()[$type])) {
         return ['ok' => false, 'error' => 'Invalid wallet type.', 'balance' => 0, 'ledger_id' => null];
     }
+    $col = wallet_column($type);
     $amount = round($amount, 2);
     if ($amount <= 0) {
         return ['ok' => false, 'error' => 'Amount must be greater than zero.', 'balance' => wallet_balance($pdo, $memberId, $type), 'ledger_id' => null];
     }
 
     try {
-        $pdo->prepare("UPDATE members SET {$col} = {$col} + ? WHERE id = ?")->execute([$amount, $memberId]);
-        if ($type === 'income' && $countAsEarning) {
-            try {
-                $pdo->prepare('UPDATE members SET total_earnings = total_earnings + ? WHERE id = ?')->execute([$amount, $memberId]);
-            } catch (Throwable $e) {
-                // ignore if column missing
+        if ($col) {
+            $pdo->prepare("UPDATE members SET {$col} = {$col} + ? WHERE id = ?")->execute([$amount, $memberId]);
+            if ($type === 'income' && $countAsEarning) {
+                try {
+                    $pdo->prepare('UPDATE members SET total_earnings = total_earnings + ? WHERE id = ?')->execute([$amount, $memberId]);
+                } catch (Throwable $e) {
+                    // ignore if column missing
+                }
             }
+        } else {
+            $pdo->prepare('
+                INSERT INTO member_wallet_balances (member_id, wallet_key, balance)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)
+            ')->execute([$memberId, $type, $amount]);
         }
         $bal = wallet_balance($pdo, $memberId, $type);
         $pdo->prepare('INSERT INTO wallet_ledger (member_id, wallet_type, direction, amount, balance_after, ref_type, ref_id, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -227,10 +537,10 @@ function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, str
 function wallet_debit(PDO $pdo, int $memberId, string $type, float $amount, string $refType = 'manual', ?int $refId = null, ?string $note = null, ?int $createdBy = null): array
 {
     wallet_ensure_schema($pdo);
-    $col = wallet_column($type);
-    if (!$col) {
+    if (!isset(wallet_types()[$type])) {
         return ['ok' => false, 'error' => 'Invalid wallet type.', 'balance' => 0, 'ledger_id' => null];
     }
+    $col = wallet_column($type);
     $amount = round($amount, 2);
     if ($amount <= 0) {
         return ['ok' => false, 'error' => 'Amount must be greater than zero.', 'balance' => wallet_balance($pdo, $memberId, $type), 'ledger_id' => null];
@@ -242,10 +552,18 @@ function wallet_debit(PDO $pdo, int $memberId, string $type, float $amount, stri
     }
 
     try {
-        $stmt = $pdo->prepare("UPDATE members SET {$col} = {$col} - ? WHERE id = ? AND {$col} >= ?");
-        $stmt->execute([$amount, $memberId, $amount]);
-        if ($stmt->rowCount() < 1) {
-            return ['ok' => false, 'error' => 'Insufficient ' . wallet_label($type) . ' balance.', 'balance' => wallet_balance($pdo, $memberId, $type), 'ledger_id' => null];
+        if ($col) {
+            $stmt = $pdo->prepare("UPDATE members SET {$col} = {$col} - ? WHERE id = ? AND {$col} >= ?");
+            $stmt->execute([$amount, $memberId, $amount]);
+            if ($stmt->rowCount() < 1) {
+                return ['ok' => false, 'error' => 'Insufficient ' . wallet_label($type) . ' balance.', 'balance' => wallet_balance($pdo, $memberId, $type), 'ledger_id' => null];
+            }
+        } else {
+            $stmt = $pdo->prepare('UPDATE member_wallet_balances SET balance = balance - ? WHERE member_id = ? AND wallet_key = ? AND balance >= ?');
+            $stmt->execute([$amount, $memberId, $type, $amount]);
+            if ($stmt->rowCount() < 1) {
+                return ['ok' => false, 'error' => 'Insufficient ' . wallet_label($type) . ' balance.', 'balance' => wallet_balance($pdo, $memberId, $type), 'ledger_id' => null];
+            }
         }
         $newBal = wallet_balance($pdo, $memberId, $type);
         $pdo->prepare('INSERT INTO wallet_ledger (member_id, wallet_type, direction, amount, balance_after, ref_type, ref_id, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -257,22 +575,41 @@ function wallet_debit(PDO $pdo, int $memberId, string $type, float $amount, stri
     }
 }
 
+/** @return array<string, list<string>> */
+function wallet_transfer_allowed_map(): array
+{
+    $customKeys = [];
+    foreach (wallet_custom_list() as $row) {
+        if (($row['enabled'] ?? '0') === '1') {
+            $customKeys[] = $row['key'];
+        }
+    }
+    $map = [
+        'income' => array_values(array_unique(array_merge(['topup', 'shopping'], $customKeys))),
+        'topup' => array_values(array_unique(array_merge(['shopping'], $customKeys))),
+        'shopping' => [],
+    ];
+    foreach ($customKeys as $ck) {
+        $map[$ck] = ['shopping'];
+    }
+    return $map;
+}
+
 /**
  * Transfer between own wallets.
- * Allowed: income → topup, income → shopping, topup → shopping.
+ * Core: income → topup/shopping/custom, topup → shopping/custom, custom → shopping.
  * @return array{ok:bool,error:?string,transfer_id:?int}
  */
 function wallet_transfer(PDO $pdo, int $memberId, string $from, string $to, float $amount, ?string $note = null): array
 {
     wallet_ensure_schema($pdo);
     $amount = round($amount, 2);
-    $allowed = [
-        'income' => ['topup', 'shopping'],
-        'topup' => ['shopping'],
-        'shopping' => [],
-    ];
+    $allowed = wallet_transfer_allowed_map();
     if ($from === $to) {
         return ['ok' => false, 'error' => 'Select two different wallets.', 'transfer_id' => null];
+    }
+    if (!wallet_enabled($from) || !wallet_enabled($to)) {
+        return ['ok' => false, 'error' => 'One of the selected wallets is disabled.', 'transfer_id' => null];
     }
     if (!isset($allowed[$from]) || !in_array($to, $allowed[$from], true)) {
         return ['ok' => false, 'error' => 'This wallet transfer direction is not allowed.', 'transfer_id' => null];
@@ -367,8 +704,11 @@ function wallet_transfer_rows(PDO $pdo, int $memberId, int $limit = 20): array
 /** Wallets a member may send to another member (same wallet type is credited to the receiver). */
 function wallet_p2p_source_types(): array
 {
-    $out = ['income'];
-    if (function_exists('feature_module_allowed') && feature_module_allowed('wallet_topup')) {
+    $out = [];
+    if (wallet_enabled('income')) {
+        $out[] = 'income';
+    }
+    if (wallet_enabled('topup')) {
         $out[] = 'topup';
     }
     return $out;

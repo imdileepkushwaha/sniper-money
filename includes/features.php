@@ -15,7 +15,12 @@ function feature_defaults(): array
         'feature_package_enabled' => '1',
         'feature_tpin_enabled' => '1',
         'feature_utr_activation_enabled' => '1',
+        'feature_wallet_income_enabled' => '1',
         'feature_wallet_topup_enabled' => '1',
+        'feature_wallet_shopping_enabled' => '1',
+        'wallet_name_income' => '',
+        'wallet_name_topup' => '',
+        'wallet_name_shopping' => '',
         'feature_product_shop_enabled' => '1',
         // When on: paid product order can activate member via product.package_id
         'feature_product_activates_package' => '0',
@@ -73,6 +78,7 @@ function feature_defaults(): array
 
         // App-wide business timezone (PHP + MySQL session). Keeps local & live clocks aligned.
         'app_timezone' => 'Asia/Kolkata',
+        'wallet_custom_list' => '[]',
     ];
 }
 
@@ -346,7 +352,8 @@ function feature_enabled(string $key, bool $default = true): bool
 {
     $defaults = feature_defaults();
     $fallback = array_key_exists($key, $defaults) ? $defaults[$key] : ($default ? '1' : '0');
-    return setting($key, $fallback) === '1';
+    $val = strtolower(trim((string) setting($key, $fallback)));
+    return in_array($val, ['1', 'true', 'on', 'yes'], true);
 }
 
 /** @return 'hybrid'|'binary'|'level'|'unilevel'|'matrix' */
@@ -465,7 +472,9 @@ function feature_save_from_post(PDO $pdo, array $post): void
         'feature_package_enabled',
         'feature_tpin_enabled',
         'feature_utr_activation_enabled',
+        'feature_wallet_income_enabled',
         'feature_wallet_topup_enabled',
+        'feature_wallet_shopping_enabled',
         'feature_product_shop_enabled',
         'feature_product_activates_package',
         'feature_product_only_activation',
@@ -522,6 +531,8 @@ function feature_save_from_post(PDO $pdo, array $post): void
         feature_save($pdo, 'feature_tpin_enabled', '0');
         feature_save($pdo, 'feature_utr_activation_enabled', '0');
         feature_save($pdo, 'feature_wallet_topup_enabled', '0');
+        feature_save($pdo, 'feature_wallet_income_enabled', '0');
+        feature_save($pdo, 'feature_wallet_shopping_enabled', '1');
         feature_save($pdo, 'feature_product_shop_enabled', '1');
         feature_save($pdo, 'feature_binary_income', '0');
         feature_save($pdo, 'feature_level_income', '0');
@@ -665,6 +676,7 @@ function feature_user_page_map(): array
         'level-tree' => 'level_tree',
         'activate' => 'activations',
         'tpin' => 'tpin',
+        'wallet-income' => 'wallet_income',
         'wallet-topup' => 'wallet_topup',
         'wallet-topup-activate' => 'wallet_activate',
         'purchase-product' => 'products',
@@ -673,7 +685,7 @@ function feature_user_page_map(): array
         'purchase-report' => 'products',
         'purchase-tracking' => 'products',
         'purchase-invoice' => 'products',
-        'wallet-shopping' => 'products',
+        'wallet-shopping' => 'wallet_shopping',
         'income-binary' => 'income_binary',
         'income-level' => 'income_level',
         'income-referral' => 'income_referral',
@@ -707,17 +719,23 @@ function feature_module_allowed(string $module): bool
         case 'activations':
             return feature_activation_any_rail();
         case 'tpin':
-            return feature_enabled('feature_tpin_enabled');
+            // Hide completely in Product Only; respect Super Admin T-PIN switch otherwise
+            return feature_enabled('feature_tpin_enabled') && !feature_product_only_activation();
         case 'products':
             return feature_enabled('feature_product_shop_enabled');
+        case 'wallet_income':
+            return feature_enabled('feature_wallet_income_enabled');
         case 'wallet_topup':
             return feature_enabled('feature_wallet_topup_enabled');
+        case 'wallet_shopping':
+            return feature_enabled('feature_wallet_shopping_enabled');
         case 'wallet_activate':
             return feature_enabled('feature_wallet_topup_enabled')
                 && feature_enabled('feature_package_enabled')
                 && !feature_product_only_activation();
         case 'withdrawals':
-            return feature_enabled('feature_withdrawals_enabled');
+            return feature_enabled('feature_withdrawals_enabled')
+                && feature_enabled('feature_wallet_income_enabled');
         case 'kyc':
             return feature_enabled('feature_kyc_enabled');
         case 'utility':
@@ -782,7 +800,9 @@ function feature_summary(): array
         'package' => feature_enabled('feature_package_enabled'),
         'tpin' => feature_enabled('feature_tpin_enabled'),
         'utr' => feature_enabled('feature_utr_activation_enabled'),
+        'wallet_income' => feature_enabled('feature_wallet_income_enabled'),
         'wallet_topup' => feature_enabled('feature_wallet_topup_enabled'),
+        'wallet_shopping' => feature_enabled('feature_wallet_shopping_enabled'),
         'products' => feature_enabled('feature_product_shop_enabled'),
         'franchise' => feature_enabled('feature_franchise_enabled'),
         'franchise_only' => feature_franchise_only(),
@@ -951,7 +971,8 @@ function feature_activation_pay_modes(): array
     if (feature_enabled('feature_utr_activation_enabled') && feature_enabled('feature_package_enabled')) {
         $modes[] = 'utr';
     }
-    if (feature_enabled('feature_tpin_enabled')) {
+    // T-PIN activate only when Super Admin switch is ON (and not Product Only)
+    if (feature_enabled('feature_tpin_enabled') && feature_enabled('feature_package_enabled')) {
         $modes[] = 'tpin';
     }
     if (feature_enabled('feature_wallet_topup_enabled') && feature_enabled('feature_package_enabled')) {
@@ -966,6 +987,18 @@ function feature_product_only_activation(): bool
     return feature_enabled('feature_product_only_activation')
         && feature_enabled('feature_product_activates_package')
         && feature_enabled('feature_product_shop_enabled');
+}
+
+/**
+ * Whether Admin "Add Member" / tree-add may show a Package dropdown.
+ * Hidden when Super Admin enables product activation (member activates via shop).
+ */
+function feature_admin_member_add_shows_package(): bool
+{
+    if (feature_product_only_activation() || feature_enabled('feature_product_activates_package')) {
+        return false;
+    }
+    return feature_module_allowed('packages');
 }
 
 /** True when install is configured for Franchise Only mode. */

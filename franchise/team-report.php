@@ -80,7 +80,7 @@ $team = franchise_downline($pdo, $frId);
                             <span class="badge badge-danger">Inactive</span>
                         <?php endif; ?>
                     </td>
-                    <td><?= date('d M Y', strtotime($r['created_at'])) ?></td>
+                    <td><?= app_datetime($r['created_at'], 'd M Y') ?></td>
                 </tr>
                 <?php endforeach; ?>
             <?php endif; ?>

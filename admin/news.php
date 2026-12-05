@@ -102,7 +102,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <strong><?= e($r['title']) ?></strong><br>
                         <small style="color:var(--ink-muted)"><?= e(mb_strimwidth($r['content'], 0, 80, '...')) ?></small>
                     </td>
-                    <td><?= $r['published_at'] ? date('d M Y', strtotime($r['published_at'])) : '—' ?></td>
+                    <td><?= $r['published_at'] ? app_datetime($r['published_at'], 'd M Y') : '—' ?></td>
                     <td><?= status_badge($r['status']) ?></td>
                     <td><?= action_buttons((int)$r['id'], 'Delete this news?', '', $r['status']) ?></td>
                 </tr>

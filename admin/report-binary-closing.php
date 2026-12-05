@@ -94,7 +94,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php else: foreach ($rows as $cr): ?>
                 <tr>
                     <td><strong>#<?= (int) $cr['id'] ?></strong></td>
-                    <td><?= e(date('d M Y H:i', strtotime((string) $cr['created_at']))) ?></td>
+                    <td><?= e(app_datetime($cr['created_at'], 'd M Y H:i')) ?></td>
                     <td><?= (int) $cr['members_paid'] ?></td>
                     <td><?= number_format((float) $cr['pairs_total'], 2) ?></td>
                     <td><strong><?= currency((float) $cr['binary_net_total']) ?></strong></td>

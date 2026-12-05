@@ -329,7 +329,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </td>
                     <td><?= status_badge((string) $r['status']) ?></td>
-                    <td><?= !empty($r['created_at']) ? date('d M Y H:i', strtotime((string) $r['created_at'])) : '—' ?></td>
+                    <td><?= !empty($r['created_at']) ? app_datetime($r['created_at'], 'd M Y H:i') : '—' ?></td>
                     <td>
                         <?php if ($r['status'] === 'pending'): ?>
                         <form method="post" class="action-icons" style="flex-wrap:nowrap">

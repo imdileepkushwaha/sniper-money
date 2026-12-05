@@ -69,7 +69,7 @@ $walletBal = (float) ($currentFranchise['wallet_balance'] ?? 0);
                 <?php foreach ($commissions as $idx => $r): ?>
                 <tr>
                     <td><?= $idx + 1 ?></td>
-                    <td><?= date('d M Y, h:i A', strtotime($r['created_at'])) ?></td>
+                    <td><?= app_datetime($r['created_at'], 'd M Y, h:i A') ?></td>
                     <td><strong><?= e($r['bill_no']) ?></strong></td>
                     <td>
                         <strong><?= e($r['source_code']) ?></strong><br>

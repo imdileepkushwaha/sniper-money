@@ -280,7 +280,7 @@ $renderKycTable = static function (array $rows, array $types, string $backStatus
                         </div>
                     </td>
                     <td>
-                        <?= $r['submitted_at'] ? e(date('d M Y, h:i A', strtotime($r['submitted_at']))) : '—' ?>
+                        <?= $r['submitted_at'] ? e(app_datetime($r['submitted_at'], 'd M Y, h:i A')) : '—' ?>
                     </td>
                     <td><?= status_badge($r['status']) ?></td>
                     <td>
@@ -297,7 +297,7 @@ $renderKycTable = static function (array $rows, array $types, string $backStatus
                             </div>
                         </form>
                         <?php else: ?>
-                            <span class="ink-muted"><?= $r['reviewed_at'] ? e(date('d M Y', strtotime($r['reviewed_at']))) : '—' ?></span>
+                            <span class="ink-muted"><?= $r['reviewed_at'] ? e(app_datetime($r['reviewed_at'], 'd M Y')) : '—' ?></span>
                             <?php if (!empty($r['admin_note'])): ?>
                                 <div class="field-hint"><?= e($r['admin_note']) ?></div>
                             <?php endif; ?>

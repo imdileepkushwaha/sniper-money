@@ -14,11 +14,31 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 wallet_ensure_schema($pdo);
 $uid = (int) $user['id'];
 $balances = wallet_get_balances($pdo, $uid);
-$types = wallet_types();
+$types = wallet_types_enabled();
 $errors = [];
 
-$allowedFrom = ['income', 'topup'];
-$allowedTo = ['topup', 'shopping'];
+$transferMap = wallet_transfer_allowed_map();
+$allowedFrom = [];
+$allowedTo = [];
+foreach ($transferMap as $fromKey => $tos) {
+    if (!wallet_enabled($fromKey) || !$tos) {
+        continue;
+    }
+    $enabledTos = array_values(array_filter($tos, 'wallet_enabled'));
+    if (!$enabledTos) {
+        continue;
+    }
+    $allowedFrom[] = $fromKey;
+    foreach ($enabledTos as $tk) {
+        $allowedTo[$tk] = true;
+    }
+}
+$allowedTo = array_keys($allowedTo);
+if (count($allowedFrom) < 1 || count($allowedTo) < 1 || count($types) < 2) {
+    flash('error', 'Wallet transfer is unavailable — enable at least two wallets in Super Admin.');
+    header('Location: wallet.php');
+    exit;
+}
 $fromGet = (string) ($_GET['from'] ?? '');
 $toGet = (string) ($_GET['to'] ?? '');
 $amountGet = (float) ($_GET['amount'] ?? 0);
@@ -27,8 +47,10 @@ if (!in_array($next, ['shop', 'checkout', ''], true)) {
     $next = '';
 }
 
-$from = (string) ($_POST['from_wallet'] ?? (in_array($fromGet, $allowedFrom, true) ? $fromGet : 'topup'));
-$to = (string) ($_POST['to_wallet'] ?? (in_array($toGet, $allowedTo, true) ? $toGet : 'shopping'));
+$defaultFrom = in_array('topup', $allowedFrom, true) ? 'topup' : $allowedFrom[0];
+$defaultTo = in_array('shopping', $allowedTo, true) ? 'shopping' : $allowedTo[0];
+$from = (string) ($_POST['from_wallet'] ?? (in_array($fromGet, $allowedFrom, true) ? $fromGet : $defaultFrom));
+$to = (string) ($_POST['to_wallet'] ?? (in_array($toGet, $allowedTo, true) ? $toGet : $defaultTo));
 $amount = (float) ($_POST['amount'] ?? ($amountGet > 0 ? $amountGet : 0));
 $note = trim((string) ($_POST['note'] ?? ($next === 'shop' ? 'Transfer for product purchase' : '')));
 
@@ -38,12 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify()) {
     $res = wallet_transfer($pdo, $uid, $from, $to, $amount, $note !== '' ? $note : null);
     if ($res['ok']) {
         if ($next === 'shop' && $to === 'shopping') {
-            flash('success', 'Transferred to Shopping Wallet. You can buy products now.');
+            flash('success', 'Transferred to ' . wallet_label('shopping') . '. You can buy products now.');
             header('Location: purchase-product.php');
             exit;
         }
         if ($next === 'checkout' && $to === 'shopping') {
-            flash('success', 'Transferred to Shopping Wallet. Complete payment.');
+            flash('success', 'Transferred to ' . wallet_label('shopping') . '. Complete payment.');
             header('Location: purchase-checkout.php?step=payment');
             exit;
         }
@@ -127,7 +149,7 @@ $flash = get_flash();
                     <div class="up-field">
                         <label for="from_wallet">From wallet</label>
                         <select name="from_wallet" id="from_wallet" required>
-                            <?php foreach (['income', 'topup'] as $k): ?>
+                            <?php foreach ($allowedFrom as $k): ?>
                                 <option value="<?= e($k) ?>" <?= $from === $k ? 'selected' : '' ?>><?= e(wallet_label($k)) ?> (<?= strip_tags(currency($balances[$k] ?? 0)) ?>)</option>
                             <?php endforeach; ?>
                         </select>
@@ -135,7 +157,7 @@ $flash = get_flash();
                     <div class="up-field">
                         <label for="to_wallet">To wallet</label>
                         <select name="to_wallet" id="to_wallet" required>
-                            <?php foreach (['topup', 'shopping'] as $k): ?>
+                            <?php foreach ($allowedTo as $k): ?>
                                 <option value="<?= e($k) ?>" <?= $to === $k ? 'selected' : '' ?>><?= e(wallet_label($k)) ?> (<?= strip_tags(currency($balances[$k] ?? 0)) ?>)</option>
                             <?php endforeach; ?>
                         </select>
@@ -185,7 +207,7 @@ $flash = get_flash();
                     <tr><td colspan="4" class="wal-empty">No transfers yet.</td></tr>
                 <?php else: foreach ($recent as $t): ?>
                     <tr>
-                        <td><?= e(date('d M Y, h:i A', strtotime($t['created_at']))) ?></td>
+                        <td><?= e(app_datetime($t['created_at'], 'd M Y, h:i A')) ?></td>
                         <td><?= e(wallet_label($t['from_wallet'])) ?> → <?= e(wallet_label($t['to_wallet'])) ?></td>
                         <td><?= currency((float) $t['amount']) ?></td>
                         <td><?= e($t['note'] ?: '—') ?></td>

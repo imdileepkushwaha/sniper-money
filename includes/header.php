@@ -50,7 +50,7 @@ $productPages = [
 $productOpen = in_array($currentPage, $productPages, true);
 
 $franchisePages = [
-    'franchisee-types', 'franchisee-add', 'franchisee-report',
+    'franchisee-types', 'franchisee-add', 'franchisee-report', 'franchisee-wallet',
     'franchisee-purchase', 'franchisee-purchase-report', 'franchisee-stock',
 ];
 $franchiseOpen = in_array($currentPage, $franchisePages, true);
@@ -283,6 +283,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $navSub('franchisee-types', 'Franchisee Type Master', $currentPage) ?>
                         <?= $navSub('franchisee-add', 'Franchisee Add', $currentPage) ?>
                         <?= $navSub('franchisee-report', 'Franchisee Report', $currentPage) ?>
+                        <?= $navSub('franchisee-wallet', 'Franchisee Wallet', $currentPage) ?>
                         <?= $navSub('franchisee-purchase', 'Product Purchase', $currentPage) ?>
                         <?= $navSub('franchisee-purchase-report', 'Product Purchase Report', $currentPage) ?>
                         <?= $navSub('franchisee-stock', 'Stock Details', $currentPage) ?>

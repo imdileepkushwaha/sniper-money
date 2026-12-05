@@ -246,7 +246,7 @@ $flash = get_flash();
                 ?>
                 <tr>
                     <td><?= (int) $r['id'] ?></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                     <td><strong><?= currency((float) $r['amount']) ?></strong></td>
                     <td><?= e($r['payment_mode'] ?? '—') ?></td>
                     <td><?= e($r['utr_reference'] ?? '—') ?></td>
@@ -299,7 +299,7 @@ $flash = get_flash();
                 $isCredit = ($row['direction'] ?? '') === 'credit';
                 ?>
                 <tr>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $row['created_at']))) ?></td>
+                    <td><?= e(app_datetime($row['created_at'], 'd M Y, h:i A')) ?></td>
                     <td><?= e(wallet_ref_label((string) $row['ref_type'])) ?></td>
                     <td><?= e($row['note'] ?: '—') ?></td>
                     <td class="is-in"><?= $isCredit ? currency((float) $row['amount']) : '—' ?></td>
@@ -313,7 +313,7 @@ $flash = get_flash();
     </div>
 </section>
 
-<dialog class="wal-dialog" id="walAddMoneyDialog"<?= $openModal || $errors || $openAdd ? ' open' : '' ?>>
+<dialog class="wal-dialog" id="walAddMoneyDialog">
     <form method="post" enctype="multipart/form-data" class="wal-dialog-card">
         <input type="hidden" name="action" value="add_money">
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
@@ -543,6 +543,10 @@ $flash = get_flash();
 
     function openDlg() {
         if (typeof dlg.showModal === 'function') {
+            // Non-modal `open` attribute sits under sticky .up-topbar; always use top-layer modal.
+            if (dlg.open && !dlg.matches(':modal')) {
+                dlg.close();
+            }
             if (!dlg.open) dlg.showModal();
         } else {
             dlg.setAttribute('open', '');

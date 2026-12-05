@@ -28,8 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($memberId <= 0) {
         $errors[] = 'Select a valid member.';
-    } elseif (!isset(wallet_types()[$walletType])) {
-        $errors[] = 'Invalid wallet type.';
+    } elseif (!isset(wallet_types()[$walletType]) || !wallet_enabled($walletType)) {
+        $errors[] = 'Invalid or disabled wallet type.';
     } elseif ($amount <= 0) {
         $errors[] = 'Enter a valid amount.';
     } else {
@@ -74,44 +74,40 @@ $stmt = $pdo->prepare("
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
-$sumIncome = (float) $pdo->query('SELECT COALESCE(SUM(wallet_balance),0) FROM members')->fetchColumn();
-$sumTopup = (float) $pdo->query('SELECT COALESCE(SUM(topup_wallet_balance),0) FROM members')->fetchColumn();
-$sumShop = (float) $pdo->query('SELECT COALESCE(SUM(shopping_wallet_balance),0) FROM members')->fetchColumn();
 $memberCount = (int) $pdo->query('SELECT COUNT(*) FROM members')->fetchColumn();
 
 $types = wallet_types();
+$enabledTypes = wallet_types_enabled();
+$sumByKey = [];
+foreach (array_keys($enabledTypes) as $ek) {
+    $sumByKey[$ek] = wallet_sum_all($pdo, $ek);
+}
+$statTone = [
+    'income' => 'is-green',
+    'topup' => 'is-blue',
+    'shopping' => 'is-purple',
+];
+$statIco = [
+    'income' => '<path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>',
+    'topup' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+    'shopping' => '<path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/>',
+];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="mw-page">
     <div class="mw-stats">
-        <article class="mw-stat is-green">
+        <?php foreach ($enabledTypes as $ek => $emeta): ?>
+        <article class="mw-stat <?= e($statTone[$ek] ?? 'is-slate') ?>">
             <span class="mw-stat-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><?= $statIco[$ek] ?? $statIco['topup'] ?></svg>
             </span>
             <div>
-                <span class="mw-stat-label">Income Wallets</span>
-                <strong><?= currency($sumIncome) ?></strong>
+                <span class="mw-stat-label"><?= e($emeta['label']) ?></span>
+                <strong><?= currency((float) ($sumByKey[$ek] ?? 0)) ?></strong>
             </div>
         </article>
-        <article class="mw-stat is-blue">
-            <span class="mw-stat-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-            </span>
-            <div>
-                <span class="mw-stat-label">Topup Wallets</span>
-                <strong><?= currency($sumTopup) ?></strong>
-            </div>
-        </article>
-        <article class="mw-stat is-purple">
-            <span class="mw-stat-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/></svg>
-            </span>
-            <div>
-                <span class="mw-stat-label">Shopping Wallets</span>
-                <strong><?= currency($sumShop) ?></strong>
-            </div>
-        </article>
+        <?php endforeach; ?>
         <article class="mw-stat is-slate">
             <span class="mw-stat-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
@@ -144,7 +140,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="form-group">
                     <label>Wallet</label>
                     <select name="wallet_type" required>
-                        <?php foreach ($types as $key => $meta): ?>
+                        <?php foreach ($enabledTypes as $key => $meta): ?>
                             <option value="<?= e($key) ?>" <?= (($_POST['wallet_type'] ?? 'income') === $key) ? 'selected' : '' ?>><?= e($meta['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -176,7 +172,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <h2>Member Wallet Balances</h2>
                 <p class="members-sub">Showing <?= count($rows) ?> of <?= number_format($total) ?> members</p>
             </div>
+            <?php if (wallet_enabled('topup')): ?>
             <a href="wallet-topup-requests.php" class="btn btn-outline btn-sm">Topup Requests</a>
+            <?php endif; ?>
         </div>
 
         <div class="panel-body members-filters">
@@ -207,10 +205,12 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <div class="mw-list" role="list">
                 <?php foreach ($rows as $r):
-                    $income = (float) $r['wallet_balance'];
-                    $topup = (float) ($r['topup_wallet_balance'] ?? 0);
-                    $shop = (float) ($r['shopping_wallet_balance'] ?? 0);
-                    $totalBal = $income + $topup + $shop;
+                    $balMap = wallet_get_balances($pdo, (int) $r['id']);
+                    $totalBal = 0.0;
+                    foreach (array_keys($enabledTypes) as $ek) {
+                        $totalBal += (float) ($balMap[$ek] ?? 0);
+                    }
+                    $balClass = ['income' => 'is-income', 'topup' => 'is-topup', 'shopping' => 'is-shop'];
                     $initial = strtoupper(substr((string) ($r['full_name'] ?: '?'), 0, 1));
                 ?>
                 <article class="mw-row" role="listitem">
@@ -228,18 +228,12 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <div class="mw-bals">
-                        <div class="mw-bal is-income">
-                            <span>Income</span>
-                            <strong><?= currency($income) ?></strong>
+                        <?php foreach ($enabledTypes as $ek => $emeta): ?>
+                        <div class="mw-bal <?= e($balClass[$ek] ?? 'is-total') ?>">
+                            <span><?= e($emeta['short']) ?></span>
+                            <strong><?= currency((float) ($balMap[$ek] ?? 0)) ?></strong>
                         </div>
-                        <div class="mw-bal is-topup">
-                            <span>Topup</span>
-                            <strong><?= currency($topup) ?></strong>
-                        </div>
-                        <div class="mw-bal is-shop">
-                            <span>Shopping</span>
-                            <strong><?= currency($shop) ?></strong>
-                        </div>
+                        <?php endforeach; ?>
                         <div class="mw-bal is-total">
                             <span>Total</span>
                             <strong><?= currency($totalBal) ?></strong>

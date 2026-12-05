@@ -123,7 +123,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= !empty($m['sponsor_mid']) ? e($m['sponsor_mid']) : '—' ?></td>
                     <td><?= e($m['package_name'] ?? '—') ?></td>
                     <td><?= status_badge($m['status']) ?></td>
-                    <td><?= e(date('d M Y', strtotime($m['join_date']))) ?></td>
+                    <td><?= e(app_datetime($m['join_date'], 'd M Y')) ?></td>
                     <td>
                         <a href="level-tree.php?q=<?= urlencode($m['member_id']) ?>" class="btn btn-outline btn-sm">Levels</a>
                     </td>

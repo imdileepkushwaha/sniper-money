@@ -302,7 +302,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <div class="rpt-panel-body">
                 <div class="cls-preview-stats">
-                    <div><span>When</span><strong><?= e(date('d M Y H:i', strtotime((string) $viewRun['created_at']))) ?></strong></div>
+                    <div><span>When</span><strong><?= e(app_datetime($viewRun['created_at'], 'd M Y H:i')) ?></strong></div>
                     <div><span>Paid</span><strong><?= (int) $viewRun['members_paid'] ?></strong></div>
                     <div><span>Binary net</span><strong><?= currency((float) $viewRun['binary_net_total']) ?></strong></div>
                     <div><span>Matching</span><strong><?= currency((float) $viewRun['matching_total']) ?></strong></div>
@@ -374,7 +374,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php else: foreach ($history as $h): ?>
                     <tr>
                         <td><span class="rpt-rank"><?= (int) $h['id'] ?></span></td>
-                        <td><?= e(date('d M Y H:i', strtotime((string) $h['created_at']))) ?></td>
+                        <td><?= e(app_datetime($h['created_at'], 'd M Y H:i')) ?></td>
                         <td><?= (int) $h['members_paid'] ?></td>
                         <td><?= number_format((float) $h['pairs_total'], 2) ?></td>
                         <td><strong class="rpt-amt"><?= currency((float) $h['binary_net_total']) ?></strong></td>

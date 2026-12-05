@@ -224,7 +224,7 @@ $iconOut = '<svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d=
     <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between">
         <div>
             <strong>Last closing #<?= (int) $lastClosing['id'] ?></strong>
-            <span class="muted"> · <?= e(date('d M Y H:i', strtotime((string) $lastClosing['created_at']))) ?></span>
+            <span class="muted"> · <?= e(app_datetime($lastClosing['created_at'], 'd M Y H:i')) ?></span>
             <div class="muted" style="margin-top:0.35rem;font-size:0.85rem">
                 Paid <?= (int) $lastClosing['members_paid'] ?> · Binary net <?= currency((float) $lastClosing['binary_net_total']) ?> · Matching <?= currency((float) $lastClosing['matching_total']) ?>
             </div>
@@ -328,7 +328,7 @@ $iconOut = '<svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d=
                         <td><?= e($m['full_name']) ?></td>
                         <td><?= e($m['package_name'] ?? '—') ?></td>
                         <td><?= status_badge((string) $m['status']) ?></td>
-                        <td><?= date('d M Y', strtotime($m['join_date'])) ?></td>
+                        <td><?= app_datetime($m['join_date'], 'd M Y') ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>
@@ -364,7 +364,7 @@ $iconOut = '<svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d=
                     <td><?= e(ucfirst($c['type'])) ?></td>
                     <td><?= currency((float) $c['amount']) ?></td>
                     <td><?= status_badge((string) $c['status']) ?></td>
-                    <td><?= date('d M Y H:i', strtotime($c['created_at'])) ?></td>
+                    <td><?= app_datetime($c['created_at'], 'd M Y H:i') ?></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>

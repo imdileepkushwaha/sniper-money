@@ -54,7 +54,7 @@ $tkFlash = get_flash();
 <?php
 $status = (string) $ticket['status'];
 $staffName = setting('company_name', 'Binary MLM') . ' Support';
-$fmt = static fn ($d) => $d ? date('d M Y, h:i A', strtotime((string) $d)) : '—';
+$fmt = static fn ($d) => $d ? app_datetime($d, 'd M Y, h:i A') : '—';
 $icons = [
     'category' => '<path d="M4 6h16M4 12h10M4 18h7"/>',
     'ref' => '<path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>',

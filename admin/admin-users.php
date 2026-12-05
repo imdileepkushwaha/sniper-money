@@ -258,8 +258,8 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </td>
                     <td><?= status_badge($r['status'] === 'active' ? 'active' : 'blocked') ?></td>
-                    <td><?= $r['last_login'] ? e(date('d M Y, h:i A', strtotime($r['last_login']))) : '<span class="muted">Never</span>' ?></td>
-                    <td><?= e(date('d M Y', strtotime($r['created_at']))) ?></td>
+                    <td><?= $r['last_login'] ? e(app_datetime($r['last_login'], 'd M Y, h:i A')) : '<span class="muted">Never</span>' ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y')) ?></td>
                     <td>
                         <div class="action-icons">
                             <?= action_edit('?edit=' . (int) $r['id']) ?>

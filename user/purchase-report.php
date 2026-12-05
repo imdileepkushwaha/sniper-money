@@ -100,7 +100,7 @@ $shopBal = wallet_balance($pdo, $uid, 'shopping');
                 ?>
                     <tr>
                         <td><code class="shop-inv"><?= e($r['invoice_no']) ?></code></td>
-                        <td><?= !empty($r['created_at']) ? e(date('d M Y H:i', strtotime((string) $r['created_at']))) : '—' ?></td>
+                        <td><?= !empty($r['created_at']) ? e(app_datetime($r['created_at'], 'd M Y H:i')) : '—' ?></td>
                         <td><strong><?= currency((float) $r['total_amount']) ?></strong></td>
                         <td><?= (float) ($r['gst_total'] ?? 0) > 0 ? currency((float) $r['gst_total']) : '—' ?></td>
                         <td><?= number_format((float) $r['total_bv'], 2) ?></td>

@@ -127,7 +127,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= currency((float)$r['amount']) ?></td>
                     <td><?= e($r['description'] ?? '') ?></td>
                     <td><?= status_badge((string) $r['status']) ?></td>
-                    <td><?= date('d M Y H:i', strtotime($r['created_at'])) ?></td>
+                    <td><?= app_datetime($r['created_at'], 'd M Y H:i') ?></td>
                     <td>
                         <div class="action-icons">
                         <?php if ($r['status'] === 'pending'): ?>

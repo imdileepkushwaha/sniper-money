@@ -126,7 +126,7 @@ $effectiveStatus = member_effective_status($member);
                 <?= status_badge($effectiveStatus) ?>
             </div>
             <h2><?= e($member['full_name']) ?></h2>
-            <p>@<?= e($member['username']) ?> · Joined <?= date('d M Y', strtotime($member['join_date'])) ?></p>
+            <p>@<?= e($member['username']) ?> · Joined <?= app_datetime($member['join_date'], 'd M Y') ?></p>
             <div class="mv-tags">
                 <?php if ($member['package_name']): ?>
                 <span class="mv-tag pink"><?= e($member['package_name']) ?></span>
@@ -255,7 +255,7 @@ $effectiveStatus = member_effective_status($member);
                         <?php endif; ?>
                     </strong>
                 </div>
-                <div class="mv-detail"><span>Joined</span><strong><?= date('d M Y, h:i A', strtotime($member['join_date'])) ?></strong></div>
+                <div class="mv-detail"><span>Joined</span><strong><?= app_datetime($member['join_date'], 'd M Y, h:i A') ?></strong></div>
                 <div class="mv-detail"><span>Commissions Earned</span><strong><?= currency($commTotal) ?></strong></div>
             </div>
         </div>
@@ -349,7 +349,7 @@ $effectiveStatus = member_effective_status($member);
                         </td>
                         <td><strong><?= currency((float)$c['amount']) ?></strong></td>
                         <td><?= status_badge((string) $c['status']) ?></td>
-                        <td><span class="muted"><?= date('d M Y', strtotime($c['created_at'])) ?></span></td>
+                        <td><span class="muted"><?= app_datetime($c['created_at'], 'd M Y') ?></span></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>
@@ -373,7 +373,7 @@ $effectiveStatus = member_effective_status($member);
                         <td><strong><?= currency((float)$w['amount']) ?></strong></td>
                         <td><?= currency(wd_net_display($w)) ?></td>
                         <td><?= status_badge((string) $w['status']) ?></td>
-                        <td><span class="muted"><?= date('d M Y', strtotime($w['requested_at'])) ?></span></td>
+                        <td><span class="muted"><?= app_datetime($w['requested_at'], 'd M Y') ?></span></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>

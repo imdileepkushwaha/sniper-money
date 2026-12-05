@@ -21,7 +21,7 @@ function report_parse_dates(): array
 
 function report_period_label(string $from, string $to): string
 {
-    return date('d M Y', strtotime($from)) . ' → ' . date('d M Y', strtotime($to));
+    return app_datetime($from, 'd M Y') . ' → ' . app_datetime($to, 'd M Y');
 }
 
 /**

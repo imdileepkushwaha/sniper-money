@@ -146,7 +146,7 @@ $quickTone = ['income' => 'green', 'topup' => 'blue', 'shopping' => 'purple'];
                 $isCredit = ($r['direction'] ?? '') === 'credit';
                 ?>
                 <tr>
-                    <td><?= e(date('d M Y, h:i A', strtotime($r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                     <td><?= e(wallet_ref_label((string) $r['ref_type'])) ?></td>
                     <td><?= e($r['note'] ?: '—') ?></td>
                     <td class="is-in"><?= $isCredit ? currency((float) $r['amount']) : '—' ?></td>

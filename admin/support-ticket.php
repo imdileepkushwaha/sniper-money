@@ -63,7 +63,7 @@ $cannedReplies = [
 
 $status = (string) $ticket['status'];
 $priority = (string) $ticket['priority'];
-$fmt = static fn ($d) => $d ? date('d M Y, h:i A', strtotime((string) $d)) : '—';
+$fmt = static fn ($d) => $d ? app_datetime($d, 'd M Y, h:i A') : '—';
 $publicCount = count(array_filter($replies, static fn ($r) => empty($r['is_internal'])));
 
 require_once __DIR__ . '/../includes/header.php';
@@ -206,7 +206,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="stv-card-body">
                 <?php foreach ($history as $h): ?>
                     <a class="stv-hist" href="support-ticket.php?id=<?= (int) $h['id'] ?>">
-                        <span><strong><?= e(support_ticket_label($h['ticket_no'])) ?></strong> · <?= e(date('d M Y', strtotime((string) $h['created_at']))) ?></span>
+                        <span><strong><?= e(support_ticket_label($h['ticket_no'])) ?></strong> · <?= e(app_datetime($h['created_at'], 'd M Y')) ?></span>
                         <span class="stv-hist-sub"><?= e(mb_strimwidth((string) $h['subject'], 0, 34, '…')) ?></span>
                         <span class="stv-pill stv-s-<?= e((string) $h['status']) ?>"><?= e(support_label(support_statuses(), $h['status'])) ?></span>
                     </a>

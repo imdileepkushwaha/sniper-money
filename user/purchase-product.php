@@ -20,7 +20,8 @@ product_shop_activation_require_funds($pdo, $user);
 $uid = (int) $user['id'];
 $q = trim($_GET['q'] ?? $_POST['q'] ?? '');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add') {
+$postAction = (string) ($_POST['action'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($postAction, ['add', 'buy'], true)) {
     $pid = (int) ($_POST['product_id'] ?? 0);
     $qty = max(1, (int) ($_POST['qty'] ?? 1));
     $found = null;
@@ -42,15 +43,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add')
     }
     $max = (int) $found['stock_qty'];
     $cart = product_orders_cart_get();
-    $newQty = min($max, ($cart[$pid] ?? 0) + $qty);
-    product_orders_cart_update($pid, $newQty);
+    if ($postAction === 'buy') {
+        // Buy Now: set this product qty (replace prior qty for same product) then checkout
+        $newQty = min($max, $qty);
+        product_orders_cart_update($pid, $newQty);
+    } else {
+        $newQty = min($max, ($cart[$pid] ?? 0) + $qty);
+        product_orders_cart_update($pid, $newQty);
+    }
     // Drop deleted/inactive leftovers so cart page is not blanked by a ghost id.
     product_orders_build_lines($pdo, product_orders_cart_get());
-    flash('success', $found['name'] . ' added to cart.');
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
-    header('Location: purchase-cart.php');
+    if ($postAction === 'buy') {
+        flash('success', $found['name'] . ' ready for checkout.');
+        header('Location: purchase-checkout.php');
+        exit;
+    }
+    flash('success', $found['name'] . ' added to cart.');
+    header('Location: purchase-product.php' . ($q !== '' ? '?q=' . rawurlencode($q) : ''));
     exit;
 }
 
@@ -216,18 +228,28 @@ $flash = get_flash();
                             <?php endif; ?>
                             <span class="shop-bv">PV <?= number_format((float) ($p['bv'] ?? 0), 0) ?></span>
                         </div>
-                        <form method="post" class="shop-add-form">
-                            <input type="hidden" name="action" value="add">
+                        <form method="post" class="shop-add-form" data-shop-add>
                             <input type="hidden" name="product_id" value="<?= $pid ?>">
                             <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
-                            <input type="number" name="qty" min="1" max="<?= max(1, $stock) ?>" value="1" <?= $oos ? 'disabled' : '' ?> aria-label="Quantity">
-                            <button type="submit" class="up-btn up-btn-primary" <?= $oos ? 'disabled' : '' ?>>
-                                <?= $inCart > 0 ? 'Add more' : 'Add to cart' ?>
-                            </button>
+
+                            <div class="shop-qty-row">
+                                <button type="button" class="shop-qty-btn" data-qty-dec aria-label="Decrease quantity" <?= $oos ? 'disabled' : '' ?>>−</button>
+                                <input type="number" name="qty" min="1" max="<?= max(1, $stock) ?>" value="1" <?= $oos ? 'disabled' : '' ?> aria-label="Quantity">
+                                <button type="button" class="shop-qty-btn" data-qty-inc aria-label="Increase quantity" <?= $oos ? 'disabled' : '' ?>>+</button>
+                                <?php if ($inCart > 0): ?>
+                                    <span class="shop-qty-incart"><?= (int) $inCart ?> in cart</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="shop-buy-row">
+                                <button type="submit" name="action" value="buy" class="up-btn up-btn-primary shop-buy-btn" <?= $oos ? 'disabled' : '' ?>>
+                                    Buy Now
+                                </button>
+                                <button type="submit" name="action" value="add" class="shop-cart-ico-btn" title="<?= $inCart > 0 ? 'Add more to cart' : 'Add to cart' ?>" aria-label="<?= $inCart > 0 ? 'Add more to cart' : 'Add to cart' ?>" <?= $oos ? 'disabled' : '' ?>>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.8a2 2 0 001.95-1.55L21 8H7"/></svg>
+                                </button>
+                            </div>
                         </form>
-                        <?php if ($inCart > 0): ?>
-                            <p class="shop-in-cart"><a href="purchase-cart.php">View cart</a></p>
-                        <?php endif; ?>
                     </div>
                 </article>
                 <?php endforeach; ?>
@@ -235,4 +257,30 @@ $flash = get_flash();
         <?php endif; ?>
     </section>
 </div>
+<script>
+(function () {
+    document.querySelectorAll('[data-shop-add]').forEach(function (form) {
+        var input = form.querySelector('input[name="qty"]');
+        if (!input) return;
+        var min = parseInt(input.min || '1', 10) || 1;
+        var max = parseInt(input.max || '99', 10) || 99;
+        function clamp() {
+            var v = parseInt(input.value || String(min), 10);
+            if (isNaN(v) || v < min) v = min;
+            if (v > max) v = max;
+            input.value = String(v);
+        }
+        var dec = form.querySelector('[data-qty-dec]');
+        var inc = form.querySelector('[data-qty-inc]');
+        if (dec) dec.addEventListener('click', function () {
+            input.value = String(Math.max(min, (parseInt(input.value, 10) || min) - 1));
+        });
+        if (inc) inc.addEventListener('click', function () {
+            input.value = String(Math.min(max, (parseInt(input.value, 10) || min) + 1));
+        });
+        input.addEventListener('change', clamp);
+        input.addEventListener('blur', clamp);
+    });
+})();
+</script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

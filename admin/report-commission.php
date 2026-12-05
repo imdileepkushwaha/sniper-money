@@ -107,7 +107,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tr><td colspan="7" style="text-align:center;padding:1.2rem;color:#64748b">No commissions found.</td></tr>
             <?php else: foreach ($rows as $r): ?>
                 <tr>
-                    <td><?= e(date('d M Y H:i', strtotime((string) $r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y H:i')) ?></td>
                     <td>
                         <strong><?= e($r['full_name']) ?></strong>
                         <span class="tpin-meta"><?= e($r['member_id']) ?></span>

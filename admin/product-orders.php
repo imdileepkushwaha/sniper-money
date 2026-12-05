@@ -333,7 +333,7 @@ if ($slipOrder):
             <div class="po-slip-foot">
                 <div>
                     Stick this slip on the package · Handle with care<br>
-                    Order date: <strong><?= !empty($slipOrder['created_at']) ? e(date('d M Y', strtotime((string) $slipOrder['created_at']))) : '—' ?></strong>
+                    Order date: <strong><?= !empty($slipOrder['created_at']) ? e(app_datetime($slipOrder['created_at'], 'd M Y')) : '—' ?></strong>
                 </div>
                 <div class="po-slip-sign">
                     <?php if ($signatureUrl): ?>
@@ -416,7 +416,7 @@ if ($viewId > 0):
             <p class="po-od-kicker">Invoice</p>
             <h1><?= e((string) $viewOrder['invoice_no']) ?></h1>
             <p class="po-od-meta">
-                Placed <?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['created_at']))) ?>
+                Placed <?= e(app_datetime($viewOrder['created_at'], 'd M Y, h:i A')) ?>
                 · <?= (int) $qtyTotal ?> <?= $qtyTotal === 1 ? 'item' : 'items' ?>
                 · <?= currency((float) $viewOrder['total_amount']) ?>
             </p>
@@ -578,10 +578,10 @@ if ($viewId > 0):
                 <?php if (!empty($viewOrder['shipped_at']) || !empty($viewOrder['delivered_at'])): ?>
                 <dl class="po-od-kv po-od-kv-tight">
                     <?php if (!empty($viewOrder['shipped_at'])): ?>
-                    <div><dt>Shipped</dt><dd><?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['shipped_at']))) ?></dd></div>
+                    <div><dt>Shipped</dt><dd><?= e(app_datetime($viewOrder['shipped_at'], 'd M Y, h:i A')) ?></dd></div>
                     <?php endif; ?>
                     <?php if (!empty($viewOrder['delivered_at'])): ?>
-                    <div><dt>Delivered</dt><dd><?= e(date('d M Y, h:i A', strtotime((string) $viewOrder['delivered_at']))) ?></dd></div>
+                    <div><dt>Delivered</dt><dd><?= e(app_datetime($viewOrder['delivered_at'], 'd M Y, h:i A')) ?></dd></div>
                     <?php endif; ?>
                 </dl>
                 <?php endif; ?>
@@ -696,7 +696,7 @@ $stats = product_orders_admin_stats($pdo);
                     </td>
                     <td><span class="badge"><?= e(ucfirst((string) $r['status'])) ?></span></td>
                     <td><span class="badge"><?= e(product_delivery_label($ds)) ?></span></td>
-                    <td><?= e(date('d M Y H:i', strtotime((string) $r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y H:i')) ?></td>
                     <td style="white-space:nowrap">
                         <a class="btn btn-outline btn-sm" href="product-orders.php?id=<?= (int) $r['id'] ?>">Manage</a>
                         <a class="btn btn-primary btn-sm" href="product-orders.php?slip=<?= (int) $r['id'] ?>&autoprint=1" target="_blank" title="Print shipping address slip">Address Slip</a>

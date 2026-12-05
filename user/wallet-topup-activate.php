@@ -242,7 +242,7 @@ $flash = get_flash();
                     <td><strong><?= e($d['member_id']) ?></strong><br><small><?= e($d['username']) ?></small></td>
                     <td><?= e($d['full_name']) ?></td>
                     <td><?= e($d['phone'] ?: '—') ?></td>
-                    <td><?= !empty($d['join_date']) ? e(date('d M Y', strtotime((string) $d['join_date']))) : '—' ?></td>
+                    <td><?= !empty($d['join_date']) ? e(app_datetime($d['join_date'], 'd M Y')) : '—' ?></td>
                     <td>
                         <button type="button" class="up-btn up-btn-outline up-btn-sm" data-wta-pick="<?= e($d['member_id']) ?>">Select</button>
                     </td>

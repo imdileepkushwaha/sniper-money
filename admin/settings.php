@@ -675,7 +675,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= e($inq['subject'] ?: '—') ?></td>
                             <td><div class="inq-msg"><?= e($inq['message']) ?></div></td>
                             <td><?= status_badge($inq['status']) ?></td>
-                            <td><span class="muted"><?= date('d M Y H:i', strtotime($inq['created_at'])) ?></span></td>
+                            <td><span class="muted"><?= app_datetime($inq['created_at'], 'd M Y H:i') ?></span></td>
                             <td>
                                 <div class="action-icons" style="flex-wrap:wrap;gap:0.35rem">
                                     <?php if ($inq['status'] === 'new'): ?>
@@ -769,7 +769,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><span class="pkg-chip"><?= e($l['action']) ?></span></td>
                             <td><?= e($l['details'] ?? '') ?></td>
                             <td><span class="muted"><?= e($l['ip_address'] ?? '') ?></span></td>
-                            <td><span class="muted"><?= date('d M Y H:i', strtotime($l['created_at'])) ?></span></td>
+                            <td><span class="muted"><?= app_datetime($l['created_at'], 'd M Y H:i') ?></span></td>
                         </tr>
                     <?php endforeach; endif; ?>
                     </tbody>

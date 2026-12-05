@@ -180,7 +180,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </td>
                     <td><?= status_badge((string) $m['status']) ?></td>
-                    <td><span class="muted"><?= !empty($m['join_date']) ? date('d M Y', strtotime((string) $m['join_date'])) : '—' ?></span></td>
+                    <td><span class="muted"><?= !empty($m['join_date']) ? app_datetime($m['join_date'], 'd M Y') : '—' ?></span></td>
                     <td>
                         <div class="action-icons" style="justify-content:flex-end">
                             <a href="member-view.php?id=<?= (int) $m['id'] ?>" class="btn-icon btn-icon-view" title="View details"><?= icon_svg('view') ?></a>

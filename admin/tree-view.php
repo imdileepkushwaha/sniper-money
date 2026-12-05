@@ -30,7 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
     $password = $_POST['password'] ?? '';
-    $packageId = (int) ($_POST['package_id'] ?? 0) ?: null;
+    $showPackageSelect = feature_admin_member_add_shows_package();
+    $packageId = $showPackageSelect ? ((int) ($_POST['package_id'] ?? 0) ?: null) : null;
     $parentId = (int) ($_POST['parent_id'] ?? 0);
     $position = $_POST['position'] ?? '';
     $sponsorId = (int) ($_POST['sponsor_id'] ?? 0) ?: $parentId;
@@ -175,7 +176,7 @@ function tv_renderMemberNode(array $member, int $level, bool $isViewRoot = false
         'right' => (int) $member['right_count'],
         'wallet' => number_format((float) $member['wallet_balance'], 2),
         'sponsor' => $member['sponsor_mid'] ? ($member['sponsor_mid'] . ' — ' . $member['sponsor_name']) : '—',
-        'joined' => $member['join_date'] ? date('d M Y', strtotime($member['join_date'])) : '—',
+        'joined' => $member['join_date'] ? app_datetime($member['join_date'], 'd M Y') : '—',
         'profile' => 'member-view.php?id=' . (int) $member['id'],
         'tree' => 'tree-view.php?root=' . (int) $member['id'],
         'alert' => $isRed ? ($isInactive && $noPlan ? 'Inactive + no plan' : ($isInactive ? 'Inactive' : 'No plan')) : '',
@@ -280,7 +281,10 @@ function tv_renderBinary(
 }
 
 $root = $rootId ? tv_getMember($pdo, $rootId) : null;
-$packages = $pdo->query("SELECT id, name, amount FROM packages WHERE status = 'active' ORDER BY amount")->fetchAll();
+$showPackageSelect = feature_admin_member_add_shows_package();
+$packages = $showPackageSelect
+    ? $pdo->query("SELECT id, name, amount FROM packages WHERE status = 'active' ORDER BY amount")->fetchAll()
+    : [];
 
 $uplineParent = null;
 if ($root && !empty($root['id'])) {
@@ -403,6 +407,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </button>
                     </div>
                 </div>
+                <?php if ($showPackageSelect): ?>
                 <div class="form-group">
                     <label>Package</label>
                     <select name="package_id">
@@ -412,6 +417,13 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php else: ?>
+                <div class="form-group">
+                    <label>Package</label>
+                    <input type="text" value="Via product purchase" readonly tabindex="-1">
+                    <small class="field-hint">Product activation is ON — no package on register.</small>
+                </div>
+                <?php endif; ?>
             </div>
             <div class="tv-modal-foot">
                 <button type="button" class="btn btn-outline" data-tv-close>Cancel</button>

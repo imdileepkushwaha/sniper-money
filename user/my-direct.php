@@ -108,7 +108,7 @@ $rightSum = array_sum(array_map(fn ($m) => (int) $m['right_count'], $rows));
                         <span class="team-chip soft"><?= e($m['package_name'] ?? 'No package') ?></span>
                         <span class="team-chip soft">L/R <?= (int) $m['left_count'] ?>/<?= (int) $m['right_count'] ?></span>
                         <?= team_status_pill($m) ?>
-                        <time><?= e(date('d M Y', strtotime($m['join_date']))) ?></time>
+                        <time><?= e(app_datetime($m['join_date'], 'd M Y')) ?></time>
                     </div>
                 </article>
             <?php endforeach; ?>

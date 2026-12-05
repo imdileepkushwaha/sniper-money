@@ -55,7 +55,7 @@ if ($initials === '') {
     $initials = 'M';
 }
 $firstName = $parts[0] ?? $name;
-$joinDate = !empty($member['join_date']) ? date('d M Y', strtotime($member['join_date'])) : '—';
+$joinDate = !empty($member['join_date']) ? app_datetime($member['join_date'], 'd M Y') : '—';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -236,7 +236,7 @@ $joinDate = !empty($member['join_date']) ? date('d M Y', strtotime($member['join
                             <div class="mp-news-top">
                                 <strong><?= e($n['title']) ?></strong>
                                 <?php if (!empty($n['published_at'])): ?>
-                                    <time><?= e(date('d M Y', strtotime($n['published_at']))) ?></time>
+                                    <time><?= e(app_datetime($n['published_at'], 'd M Y')) ?></time>
                                 <?php endif; ?>
                             </div>
                             <p><?= nl2br(e($n['content'])) ?></p>

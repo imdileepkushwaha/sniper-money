@@ -151,13 +151,15 @@ if (isset($_GET['edit'])) {
     $edit = $stmt->fetch();
 }
 
-$packages = $pdo->query('
+// Hide internal Product Only auto-rows from the starter-plan catalog UI.
+$packages = $pdo->query("
     SELECT p.*,
            (SELECT COUNT(*) FROM members m WHERE m.package_id = p.id) AS member_count,
            (SELECT COUNT(*) FROM package_products pp WHERE pp.package_id = p.id) AS product_count
     FROM packages p
+    WHERE COALESCE(p.description, '') NOT LIKE '%Auto-created for Product Only activation%'
     ORDER BY p.amount
-')->fetchAll();
+")->fetchAll();
 $listTotal = count($packages);
 [$packages, $listPage, $listPages] = list_slice($packages);
 

@@ -131,7 +131,8 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 INSERT INTO admins (username, email, password, full_name) VALUES
 ('admin', 'admin@binarymlm.com', '$2y$10$HV.v4CvAhCF8iW4CkhlaB.NCNXIvGP1agMwXKubzBKDusDlSNLHbi', 'Super Admin');
 
--- Packages are not seeded. Client Admin adds plans after login (Admin → Packages).
+-- Packages, franchisee types, products, banks, deductions, plans are not seeded.
+-- Client Admin adds them after login (empty masters until then).
 
 -- Default settings
 INSERT INTO settings (setting_key, setting_value) VALUES

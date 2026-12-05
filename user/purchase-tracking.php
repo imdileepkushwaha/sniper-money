@@ -150,7 +150,7 @@ $timelineSteps = product_delivery_timeline_steps();
                     <div>
                         <code class="shop-inv"><?= e((string) $r['invoice_no']) ?></code>
                         <p class="trk-meta">
-                            Ordered <?= !empty($r['created_at']) ? e(date('d M Y, h:i A', strtotime((string) $r['created_at']))) : '—' ?>
+                            Ordered <?= !empty($r['created_at']) ? e(app_datetime($r['created_at'], 'd M Y, h:i A')) : '—' ?>
                             · <?= currency((float) $r['total_amount']) ?><?php if ((float) ($r['gst_total'] ?? 0) > 0): ?> · GST <?= currency((float) $r['gst_total']) ?> incl.<?php endif; ?>
                         </p>
                     </div>
@@ -193,10 +193,10 @@ $timelineSteps = product_delivery_timeline_steps();
                 <div class="trk-card-actions">
                     <a href="purchase-invoice.php?id=<?= $oid ?>" class="up-btn up-btn-primary up-btn-sm">View invoice &amp; track</a>
                     <?php if (!empty($r['shipped_at'])): ?>
-                        <small>Shipped <?= e(date('d M Y', strtotime((string) $r['shipped_at']))) ?></small>
+                        <small>Shipped <?= e(app_datetime($r['shipped_at'], 'd M Y')) ?></small>
                     <?php endif; ?>
                     <?php if (!empty($r['delivered_at'])): ?>
-                        <small>Delivered <?= e(date('d M Y', strtotime((string) $r['delivered_at']))) ?></small>
+                        <small>Delivered <?= e(app_datetime($r['delivered_at'], 'd M Y')) ?></small>
                     <?php endif; ?>
                 </div>
             </article>

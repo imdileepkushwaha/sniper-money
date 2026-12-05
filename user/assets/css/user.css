@@ -12570,6 +12570,7 @@ body.is-maintenance .ulog {
     height: fit-content;
     max-height: calc(100vh - 2rem);
     overflow: visible;
+    z-index: 1200; /* above sticky .up-topbar (30) if not in top-layer */
 }
 .wal-dialog[open] {
     display: block;
@@ -13348,22 +13349,98 @@ body.is-maintenance .ulog {
 }
 .shop-add-form {
     display: flex;
-    gap: 0.45rem;
+    flex-direction: column;
+    gap: 0.5rem;
     margin-top: auto;
 }
-.shop-add-form input[type="number"] {
-    width: 68px;
-    height: 40px;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 0 0.45rem;
-    font: inherit;
-    background: #f8fafc;
+.shop-qty-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: nowrap;
 }
-.shop-add-form .up-btn {
-    flex: 1;
+.shop-qty-btn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+.shop-qty-btn:hover:not(:disabled) {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+}
+.shop-qty-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.shop-add-form input[type="number"] {
+    width: 56px;
+    height: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0 0.3rem;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    background: #fff;
+    flex: 0 0 auto;
+    -moz-appearance: textfield;
+}
+.shop-add-form input[type="number"]::-webkit-outer-spin-button,
+.shop-add-form input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.shop-qty-incart {
+    margin-left: auto;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #059669;
+    white-space:nowrap;
+}
+.shop-buy-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+}
+.shop-buy-btn {
+    flex: 1 1 auto;
+    min-width: 0;
     border-radius: 12px;
     height: 40px;
+}
+.shop-cart-ico-btn {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 12px;
+    border: 1px solid #ddd6fe;
+    background: #f5f3ff;
+    color: #6d28d9;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+}
+.shop-cart-ico-btn svg {
+    width: 18px;
+    height: 18px;
+}
+.shop-cart-ico-btn:hover:not(:disabled) {
+    background: #ede9fe;
+    border-color: #c4b5fd;
+}
+.shop-cart-ico-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 .shop-in-cart {
     margin: 0;

@@ -142,7 +142,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php else: foreach ($rows as $r): $isReversed = ($r['status'] ?? 'success') === 'reversed'; ?>
                 <tr>
                     <td><?= (int) $r['id'] ?></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $r['created_at']))) ?></td>
+                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
                     <td>
                         <div class="member-cell">
                             <strong><a href="member-view.php?id=<?= (int) $r['from_member_id'] ?>"><?= e((string) $r['from_name']) ?></a></strong>
@@ -164,7 +164,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td>
                         <?php if ($isReversed): ?>
                             <span class="badge badge-cancelled">Reversed</span>
-                            <?php if (!empty($r['reversed_at'])): ?><br><small><?= e(date('d M Y, h:i A', strtotime((string) $r['reversed_at']))) ?></small><?php endif; ?>
+                            <?php if (!empty($r['reversed_at'])): ?><br><small><?= e(app_datetime($r['reversed_at'], 'd M Y, h:i A')) ?></small><?php endif; ?>
                             <?php if (!empty($r['reverse_note'])): ?><br><small><?= e((string) $r['reverse_note']) ?></small><?php endif; ?>
                         <?php else: ?>
                             <span class="badge badge-success">Success</span>

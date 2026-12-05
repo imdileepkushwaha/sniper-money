@@ -87,7 +87,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tr><td colspan="6" style="text-align:center;padding:1.2rem;color:#64748b">No joins found.</td></tr>
             <?php else: foreach ($rows as $r): ?>
                 <tr>
-                    <td><?= e(date('d M Y H:i', strtotime((string) $r['join_date']))) ?></td>
+                    <td><?= e(app_datetime($r['join_date'], 'd M Y H:i')) ?></td>
                     <td>
                         <a href="member-view.php?id=<?= (int) $r['id'] ?>"><strong><?= e($r['full_name']) ?></strong></a>
                         <span class="tpin-meta"><?= e($r['member_id']) ?></span>

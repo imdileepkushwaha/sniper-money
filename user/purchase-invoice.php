@@ -96,7 +96,7 @@ if ($justActivated) {
                         ?>
                             <tr>
                                 <td><code class="shop-inv"><?= e($r['invoice_no']) ?></code></td>
-                                <td><?= !empty($r['created_at']) ? e(date('d M Y', strtotime((string) $r['created_at']))) : '—' ?></td>
+                                <td><?= !empty($r['created_at']) ? e(app_datetime($r['created_at'], 'd M Y')) : '—' ?></td>
                                 <td><?= currency((float) $r['total_amount']) ?></td>
                                 <td><span class="shop-pill is-<?= e($r['status']) ?>"><?= e(ucfirst((string) $r['status'])) ?></span></td>
                                 <td><span class="shop-pill is-del-<?= e($ds) ?>"><?= e(product_delivery_label($ds)) ?></span></td>
@@ -161,11 +161,11 @@ if ($justActivated) {
                     <span class="shop-track-dot" aria-hidden="true"></span>
                     <strong><?= e($deliveryStatuses[$key]) ?></strong>
                     <?php if ($key === 'pending' && !empty($order['created_at'])): ?>
-                        <small><?= e(date('d M Y H:i', strtotime((string) $order['created_at']))) ?></small>
+                        <small><?= e(app_datetime($order['created_at'], 'd M Y H:i')) ?></small>
                     <?php elseif ($key === 'shipped' && !empty($order['shipped_at']) && $stepIdx >= $i): ?>
-                        <small><?= e(date('d M Y H:i', strtotime((string) $order['shipped_at']))) ?></small>
+                        <small><?= e(app_datetime($order['shipped_at'], 'd M Y H:i')) ?></small>
                     <?php elseif ($key === 'delivered' && !empty($order['delivered_at']) && $stepIdx >= $i): ?>
-                        <small><?= e(date('d M Y H:i', strtotime((string) $order['delivered_at']))) ?></small>
+                        <small><?= e(app_datetime($order['delivered_at'], 'd M Y H:i')) ?></small>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>
@@ -213,7 +213,7 @@ if ($justActivated) {
             <div class="shop-inv-info-strip">
                 <div>
                     <span>Invoice date</span>
-                    <strong><?= !empty($order['created_at']) ? e(date('d M Y, h:i A', strtotime((string) $order['created_at']))) : '—' ?></strong>
+                    <strong><?= !empty($order['created_at']) ? e(app_datetime($order['created_at'], 'd M Y, h:i A')) : '—' ?></strong>
                 </div>
                 <div>
                     <span>Payment mode</span>

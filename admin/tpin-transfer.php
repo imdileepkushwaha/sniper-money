@@ -266,7 +266,7 @@ $flash = get_flash();
             <tbody>
             <?php foreach ($recent as $t): ?>
                 <tr>
-                    <td><?= e(date('d M Y H:i', strtotime((string) $t['created_at']))) ?></td>
+                    <td><?= e(app_datetime($t['created_at'], 'd M Y H:i')) ?></td>
                     <td><code class="tpin-batch-code"><?= e(tpin_format_code((string) $t['pin_code'])) ?></code></td>
                     <td>
                         <strong class="tpin-pkg-name"><?= e($t['package_name']) ?></strong>

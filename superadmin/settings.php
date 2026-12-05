@@ -948,11 +948,11 @@ require __DIR__ . '/includes/header.php';
                 </article>
                 <article>
                     <span>Last download</span>
-                    <strong><?= $dbLastDownload !== '' ? e(date('d M Y H:i', strtotime($dbLastDownload))) : 'Never' ?></strong>
+                    <strong><?= $dbLastDownload !== '' ? e(app_datetime($dbLastDownload, 'd M Y H:i')) : 'Never' ?></strong>
                 </article>
                 <article>
                     <span>Last restore</span>
-                    <strong><?= $dbLastRestore !== '' ? e(date('d M Y H:i', strtotime($dbLastRestore))) : 'Never' ?></strong>
+                    <strong><?= $dbLastRestore !== '' ? e(app_datetime($dbLastRestore, 'd M Y H:i')) : 'Never' ?></strong>
                 </article>
             </div>
 
@@ -1202,7 +1202,7 @@ require __DIR__ . '/includes/header.php';
                             <td><span class="pkg-chip"><?= e($act) ?></span></td>
                             <td><?= e((string) ($l['details'] ?? '')) ?></td>
                             <td><span class="muted"><?= e((string) ($l['ip_address'] ?? '')) ?></span></td>
-                            <td><span class="muted"><?= !empty($l['created_at']) ? e(date('d M Y H:i', strtotime((string) $l['created_at']))) : '—' ?></span></td>
+                            <td><span class="muted"><?= !empty($l['created_at']) ? e(app_datetime($l['created_at'], 'd M Y H:i')) : '—' ?></span></td>
                         </tr>
                     <?php endforeach; endif; ?>
                     </tbody>

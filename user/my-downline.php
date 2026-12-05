@@ -168,7 +168,7 @@ if ($q !== '') {
                         <span class="team-chip soft"><?= e($m['sponsor_mid'] ?? '—') ?></span>
                         <span class="team-chip soft"><?= e($m['package_name'] ?? '—') ?></span>
                         <?= team_status_pill($m) ?>
-                        <time><?= e(date('d M Y', strtotime($m['join_date']))) ?></time>
+                        <time><?= e(app_datetime($m['join_date'], 'd M Y')) ?></time>
                     </div>
                 </article>
             <?php endforeach; ?>

@@ -196,7 +196,7 @@ $flash = get_flash();
                     </div>
                     <code class="tpin-pin-code" data-copy="<?= e($code) ?>"><?= e($code) ?></code>
                     <div class="tpin-pin-foot">
-                        <small><?= !empty($p['created_at']) ? e(date('d M Y', strtotime((string) $p['created_at']))) : '—' ?></small>
+                        <small><?= !empty($p['created_at']) ? e(app_datetime($p['created_at'], 'd M Y')) : '—' ?></small>
                         <button type="button" class="tpin-copy-btn" data-copy="<?= e($code) ?>">Copy</button>
                     </div>
                 </article>
@@ -232,7 +232,7 @@ $flash = get_flash();
                     <tr>
                         <td><code class="tpin-code-sm"><?= e(tpin_format_code((string) $p['pin_code'])) ?></code></td>
                         <td><?= e($p['package_name']) ?></td>
-                        <td><?= !empty($p['used_at']) ? e(date('d M Y H:i', strtotime((string) $p['used_at']))) : '—' ?></td>
+                        <td><?= !empty($p['used_at']) ? e(app_datetime($p['used_at'], 'd M Y H:i')) : '—' ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>
@@ -276,7 +276,7 @@ $flash = get_flash();
                             <strong><?= e($t['to_code']) ?></strong>
                             <div class="tpin-sub"><?= e($t['package_name']) ?></div>
                         </td>
-                        <td><?= !empty($t['created_at']) ? e(date('d M Y H:i', strtotime((string) $t['created_at']))) : '—' ?></td>
+                        <td><?= !empty($t['created_at']) ? e(app_datetime($t['created_at'], 'd M Y H:i')) : '—' ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>

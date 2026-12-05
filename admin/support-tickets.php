@@ -173,7 +173,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <span class="badge <?= e(support_admin_badge((string) $r['status'])) ?>"><?= e(support_label(support_statuses(), $r['status'])) ?></span>
                         <?php if (!empty($r['rating'])): ?><br><small><?= str_repeat('★', (int) $r['rating']) ?></small><?php endif; ?>
                     </td>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $r['updated_at']))) ?></td>
+                    <td><?= e(app_datetime($r['updated_at'], 'd M Y, h:i A')) ?></td>
                     <td><a href="support-ticket.php?id=<?= (int) $r['id'] ?>" class="btn btn-outline btn-sm"><?= $r['status'] === 'closed' ? 'View' : 'Reply' ?></a></td>
                 </tr>
             <?php endforeach; endif; ?>

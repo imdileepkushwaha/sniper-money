@@ -211,9 +211,9 @@ function wtr_render_row(array $r, bool $isHistory = false): void
         <td><?= currency((float) ($r['topup_wallet_balance'] ?? 0)) ?></td>
         <td><?= status_badge($st) ?></td>
         <td>
-            <?= !empty($r['created_at']) ? date('d M Y H:i', strtotime((string) $r['created_at'])) : '—' ?>
+            <?= !empty($r['created_at']) ? app_datetime($r['created_at'], 'd M Y H:i') : '—' ?>
             <?php if ($isHistory && !empty($r['processed_at'])): ?>
-                <br><small>Processed: <?= date('d M Y H:i', strtotime((string) $r['processed_at'])) ?></small>
+                <br><small>Processed: <?= app_datetime($r['processed_at'], 'd M Y H:i') ?></small>
             <?php endif; ?>
         </td>
         <td>

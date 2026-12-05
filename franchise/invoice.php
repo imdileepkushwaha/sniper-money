@@ -78,7 +78,7 @@ function number_to_words_inr(float $num): string
         <div style="text-align:right">
             <h1 style="font-size:1.4rem;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.04em">Retail Invoice</h1>
             <p style="font-size:0.95rem;font-weight:700;color:#0284c7;margin-top:0.25rem"><?= e($sale['bill_no']) ?></p>
-            <p style="font-size:0.85rem;color:#64748b">Date: <?= date('d M Y', strtotime($sale['sale_date'])) ?></p>
+            <p style="font-size:0.85rem;color:#64748b">Date: <?= app_datetime($sale['sale_date'], 'd M Y') ?></p>
         </div>
     </div>
 

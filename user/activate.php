@@ -240,7 +240,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
             <div><small><?= $pendingIsUpgrade ? 'Difference payable' : 'Amount' ?></small><strong><?= currency((float) $pending['amount']) ?></strong></div>
             <div><small>Method</small><strong><?= e($pending['payment_method'] ?? '—') ?></strong></div>
             <div><small>UTR / Ref</small><strong><?= e($pending['utr_reference'] ?? '—') ?></strong></div>
-            <div><small>Submitted</small><strong><?= !empty($pending['created_at']) ? e(date('d M Y H:i', strtotime((string) $pending['created_at']))) : '—' ?></strong></div>
+            <div><small>Submitted</small><strong><?= !empty($pending['created_at']) ? e(app_datetime($pending['created_at'], 'd M Y H:i')) : '—' ?></strong></div>
             <?php
             $slipUrl = activation_slip_url($pending['payment_slip'] ?? null);
             if ($slipUrl):
@@ -295,10 +295,12 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <span>Package</span>
                 <strong><?= e($currentPkg['name'] ?? ($user['package_name'] ?? 'Not assigned')) ?></strong>
             </div>
+            <?php if (in_array('tpin', $allowedPayModes, true)): ?>
             <div class="actx-user-stat">
                 <span>T-Pins</span>
                 <strong><?= count($myPins) ?> unused</strong>
             </div>
+            <?php endif; ?>
         </div>
     </aside>
 </section>
@@ -317,7 +319,9 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
     <div class="actx-section-head">
         <h3><?= $isUpgrade ? 'Upgrade packages' : 'Available packages' ?></h3>
         <p><?= $isUpgrade
-            ? 'Only higher plans are listed. T-Pin must match the selected package.'
+            ? (in_array('tpin', $allowedPayModes, true)
+                ? 'Only higher plans are listed. T-Pin must match the selected package.'
+                : 'Only higher plans are listed. Pay the upgrade difference below.')
             : 'Select a package, then choose payment below.' ?></p>
     </div>
 
@@ -368,7 +372,11 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <span class="actx-name"><?= e($pkg['name']) ?></span>
                 <span class="actx-price"><?= currency($payAmt) ?></span>
                 <?php if ($isUpgrade): ?>
-                    <span class="actx-desc" style="margin-top:-0.35rem">Full price <?= currency((float) $pkg['amount']) ?> · UTR pays difference · T-Pin = full package pin</span>
+                    <span class="actx-desc" style="margin-top:-0.35rem">
+                        Full price <?= currency((float) $pkg['amount']) ?>
+                        <?php if (in_array('utr', $allowedPayModes, true)): ?> · UTR pays difference<?php endif; ?>
+                        <?php if (in_array('tpin', $allowedPayModes, true)): ?> · T-Pin = full package pin<?php endif; ?>
+                    </span>
                 <?php endif; ?>
                 <span class="actx-stats">
                     <span><small><?= $isUpgrade ? '+BV' : 'BV' ?></small><strong><?= number_format($bvShow, 0) ?></strong></span>

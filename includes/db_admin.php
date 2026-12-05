@@ -124,14 +124,19 @@ function app_apply_timezone(?PDO $pdo = null, ?string $tz = null, bool $refreshC
 
 /**
  * Format a DB datetime/date string (or unix ts) in the app timezone.
- * DB values are treated as already stored in the app timezone wall-clock.
+ * DB values are treated as already stored in the app timezone wall-clock
+ * (MySQL session time_zone is locked to the same offset on connect).
  */
-function app_datetime(?string $value, string $format = 'd M Y, h:i A'): string
+function app_datetime(null|string|int|float $value, string $format = 'd M Y, h:i A'): string
 {
-    if ($value === null) {
+    if ($value === null || $value === '') {
         return '';
     }
-    $value = trim($value);
+    if (is_int($value) || is_float($value)) {
+        $value = (string) (int) $value;
+    } else {
+        $value = trim((string) $value);
+    }
     if ($value === '' || $value === '0000-00-00' || $value === '0000-00-00 00:00:00') {
         return '';
     }

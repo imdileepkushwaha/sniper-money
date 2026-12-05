@@ -6,7 +6,10 @@ require_once __DIR__ . '/../includes/registration.php';
 require_once __DIR__ . '/../includes/activation.php';
 $pageTitle = 'Add Member';
 
-$packages = $pdo->query("SELECT id, name, amount FROM packages WHERE status = 'active' ORDER BY amount")->fetchAll();
+$showPackageSelect = feature_admin_member_add_shows_package();
+$packages = $showPackageSelect
+    ? $pdo->query("SELECT id, name, amount FROM packages WHERE status = 'active' ORDER BY amount")->fetchAll()
+    : [];
 $parents = $pdo->query("SELECT id, member_id, full_name FROM members WHERE status = 'active' ORDER BY id")->fetchAll();
 $errors = [];
 $useBinaryPlacement = feature_registration_uses_binary_placement();
@@ -22,7 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sponsorId = (int) ($_POST['sponsor_id'] ?? 0) ?: null;
     $parentId = (int) ($_POST['parent_id'] ?? 0) ?: null;
     $position = $_POST['position'] ?? '';
-    $packageId = (int) ($_POST['package_id'] ?? 0) ?: null;
+    // Product activation mode: never assign package on admin register
+    $packageId = $showPackageSelect ? ((int) ($_POST['package_id'] ?? 0) ?: null) : null;
     $autoPlace = isset($_POST['auto_place']);
 
     if ($fullName === '') $errors[] = 'Full name is required.';
@@ -218,6 +222,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <label>Password *</label>
                     <input type="password" name="password" required minlength="6">
                 </div>
+                <?php if ($showPackageSelect): ?>
                 <div class="form-group">
                     <label>Package</label>
                     <select name="package_id">
@@ -229,6 +234,13 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php else: ?>
+                <div class="form-group">
+                    <label>Package</label>
+                    <input type="text" value="Via product purchase (Super Admin)" readonly class="tpin-readonly" tabindex="-1">
+                    <small class="field-hint">Product activation is ON — member activates after buying a product.</small>
+                </div>
+                <?php endif; ?>
             </div>
 
             <h3 class="form-section-title">Sponsor &amp; Parent Placement</h3>

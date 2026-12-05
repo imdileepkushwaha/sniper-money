@@ -157,7 +157,7 @@ $purchases = franchise_purchases($pdo, array_merge($filters, ['franchisee_id' =>
             <?php else: foreach ($purchases as $p): ?>
                 <tr>
                     <td><strong><?= e($p['invoice_no'] ?: ('INV-' . $p['id'])) ?></strong></td>
-                    <td><?= date('d M Y', strtotime($p['purchase_date'])) ?></td>
+                    <td><?= app_datetime($p['purchase_date'], 'd M Y') ?></td>
                     <td><strong style="color:var(--brand)">₹<?= number_format((float) $p['total_amount'], 2) ?></strong></td>
                     <td><?= e($p['note'] ?? '—') ?></td>
                     <td><span class="badge badge-success"><?= e($p['status']) ?></span></td>

@@ -4,8 +4,8 @@ $bodyClass = 'up-page-welcome';
 require_once __DIR__ . '/includes/header.php';
 
 $status = member_effective_status($user);
-$joinDate = !empty($user['join_date']) ? date('d F Y', strtotime((string) $user['join_date'])) : date('d F Y');
-$letterDate = date('d F Y');
+$joinDate = !empty($user['join_date']) ? app_datetime($user['join_date'], 'd F Y') : app_datetime(app_now_sql(), 'd F Y');
+$letterDate = app_datetime(app_now_sql(), 'd F Y');
 $package = (string) ($user['package_name'] ?? 'Starter');
 $sponsorName = '—';
 $sponsorCode = '—';

@@ -492,7 +492,7 @@ require __DIR__ . '/includes/header.php';
                     <tr>
                         <td><code><?= e($bf['name']) ?></code></td>
                         <td><?= number_format($bf['bytes'] / 1024, 1) ?> KB</td>
-                        <td><?= e(date('Y-m-d H:i', $bf['mtime'])) ?></td>
+                        <td><?= e(app_datetime((string) $bf['mtime'], 'Y-m-d H:i')) ?></td>
                         <td style="white-space:nowrap">
                             <form method="post" style="display:inline">
                                 <input type="hidden" name="action" value="download_backup">

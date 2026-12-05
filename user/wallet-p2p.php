@@ -254,7 +254,7 @@ $flash = get_flash();
                     $sent = (int) $t['from_member_id'] === $uid;
                 ?>
                     <tr>
-                        <td><?= e(date('d M Y, h:i A', strtotime($t['created_at']))) ?></td>
+                        <td><?= e(app_datetime($t['created_at'], 'd M Y, h:i A')) ?></td>
                         <td>
                             <?= $sent ? 'Sent' : 'Received' ?>
                             <?php if (($t['status'] ?? 'success') === 'reversed'): ?><br><small class="is-out">Reversed by admin</small><?php endif; ?>

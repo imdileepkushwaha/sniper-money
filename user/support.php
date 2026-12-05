@@ -197,7 +197,7 @@ $showUpgradeTile = $canUpgrade || $upgradePending;
                     <td><?= e(support_label(support_types(), $t['type'])) ?><br><small><?= e(support_label(support_categories(), $t['category'])) ?></small></td>
                     <td><span class="tk-badge tk-p-<?= e((string) $t['priority']) ?>"><?= e(support_label(support_priorities(), $t['priority'])) ?></span></td>
                     <td><span class="tk-badge tk-s-<?= e((string) $t['status']) ?>"><?= e(support_label(support_statuses(), $t['status'])) ?></span></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $t['updated_at']))) ?></td>
+                    <td><?= e(app_datetime($t['updated_at'], 'd M Y, h:i A')) ?></td>
                     <td class="tk-col-action">
                         <a class="tk-view-btn" href="support-ticket.php?id=<?= (int) $t['id'] ?>" title="View ticket">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>

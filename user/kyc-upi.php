@@ -254,7 +254,7 @@ require_once __DIR__ . '/includes/header.php';
                                         <td><strong><?= e($item['upi_name'] ?: 'UPI') ?></strong></td>
                                         <td><span class="upi-id"><?= e($item['upi_id']) ?></span></td>
                                         <td>
-                                            <?= !empty($item['submitted_at']) ? e(date('d M Y, h:i A', strtotime($item['submitted_at']))) : '—' ?>
+                                            <?= !empty($item['submitted_at']) ? e(app_datetime($item['submitted_at'], 'd M Y, h:i A')) : '—' ?>
                                             <?php if ($itemStatus === 'rejected' && !empty($item['admin_note'])): ?>
                                                 <div class="upi-note"><?= e($item['admin_note']) ?></div>
                                             <?php endif; ?>

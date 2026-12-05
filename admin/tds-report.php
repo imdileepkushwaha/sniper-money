@@ -179,7 +179,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= currency((float) $r['other_deduction']) ?></td>
                     <td><strong><?= currency(wd_net_display($r)) ?></strong></td>
                     <td><?= status_badge((string) $r['status']) ?></td>
-                    <td><?= e(date('d M Y', strtotime((string) ($r['processed_at'] ?? $r['requested_at'])))) ?></td>
+                    <td><?= e(app_datetime($r['processed_at'] ?? $r['requested_at'] ?? null, 'd M Y') ?: '—') ?></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>

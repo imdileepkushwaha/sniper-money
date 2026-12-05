@@ -29,6 +29,11 @@ $icoLogout = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 $userHierarchy = (int) ($currentFranchise['hierarchy_level'] ?? 4);
 $canCreateSubFranchise = ($userHierarchy < 4);
 $pageLabel = $pageTitle ?? 'Dashboard';
+$frWalletBal = (float) ($currentFranchise['wallet_balance'] ?? 0);
+$frNeedsWalletTopup = function_exists('franchise_wallet_needs_topup')
+    ? franchise_wallet_needs_topup($currentFranchise)
+    : ($frWalletBal < 0.01);
+$frShowWalletPopup = $frNeedsWalletTopup && !in_array($currentPage, ['wallet', 'logout', 'profile'], true);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -119,6 +124,13 @@ $pageLabel = $pageTitle ?? 'Dashboard';
                     <span class="nav-section-label">Financials & Earnings</span>
                     <span class="nav-section-line"></span>
                 </div>
+
+                <a href="wallet.php" class="nav-link <?= $currentPage === 'wallet' ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= fr_nav_ico($icoIncome) ?>
+                        <span class="nav-label">Add Wallet Balance</span>
+                    </span>
+                </a>
 
                 <a href="commissions.php" class="nav-link <?= $currentPage === 'commissions' ? 'active' : '' ?>">
                     <span class="nav-link-left">
@@ -236,6 +248,10 @@ $pageLabel = $pageTitle ?? 'Dashboard';
                                 <small><?= e($currentFranchise['franchisee_code']) ?></small>
                             </div>
                         </div>
+                        <a href="wallet.php" class="dropdown-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                            Add Wallet Balance
+                        </a>
                         <a href="profile.php" class="dropdown-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/></svg>
                             Profile &amp; Password

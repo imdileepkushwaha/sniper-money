@@ -139,7 +139,7 @@ $queryBase = http_build_query(array_filter([
                     </td>
                     <td><div class="txn-desc"><?= e($r['description'] ?: '—') ?></div></td>
                     <td><?= txn_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(date('d M Y, h:i A', strtotime((string) $r['txn_at']))) ?></td>
+                    <td><?= e(app_datetime($r['txn_at'], 'd M Y, h:i A')) ?></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>

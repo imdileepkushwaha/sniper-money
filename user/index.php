@@ -504,7 +504,7 @@ try {
                         <strong>Joined</strong>
                         <small>Registration date</small>
                     </div>
-                    <span class="badge is-date"><?= $user['join_date'] ? date('d M Y', strtotime($user['join_date'])) : '—' ?></span>
+                    <span class="badge is-date"><?= $user['join_date'] ? app_datetime($user['join_date'], 'd M Y') : '—' ?></span>
                 </div>
             </div>
             <?php if ($showActivateCta): ?>
@@ -553,7 +553,7 @@ try {
                             <span class="up-news-dot" aria-hidden="true"></span>
                             <strong><?= e($n['title']) ?></strong>
                             <?php if (!empty($n['published_at'])): ?>
-                                <time datetime="<?= e($n['published_at']) ?>"><?= e(date('d M Y', strtotime((string) $n['published_at']))) ?></time>
+                                <time datetime="<?= e($n['published_at']) ?>"><?= e(app_datetime($n['published_at'], 'd M Y')) ?></time>
                             <?php endif; ?>
                         </div>
                         <p><?= nl2br(e($n['content'])) ?></p>

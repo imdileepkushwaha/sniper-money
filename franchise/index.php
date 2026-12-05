@@ -58,8 +58,8 @@ $iconSales = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0
     <div class="stat-card g-green">
         <div class="bg-icon"><?= $iconMoney ?></div>
         <div class="value">₹<?= number_format($stats['wallet_balance'], 2) ?></div>
-        <div class="label">Commission Wallet Balance</div>
-        <a class="more" href="commissions.php">Available balance →</a>
+        <div class="label">Wallet Balance</div>
+        <a class="more" href="wallet.php">Add Wallet Balance →</a>
     </div>
 
     <?php if (!empty($canCreateSubFranchise)): ?>
@@ -119,7 +119,7 @@ $iconSales = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0
                     <tr>
                         <td><strong><?= e($s['bill_no']) ?></strong></td>
                         <td><?= e($s['member_code']) ?><br><small style="color:#64748b"><?= e($s['member_name']) ?></small></td>
-                        <td><?= date('d M Y', strtotime($s['sale_date'])) ?></td>
+                        <td><?= app_datetime($s['sale_date'], 'd M Y') ?></td>
                         <td><strong style="color:var(--brand)">₹<?= number_format((float) $s['total_amount'], 2) ?></strong></td>
                         <td>
                             <a href="invoice.php?id=<?= (int) $s['id'] ?>" class="btn btn-outline btn-sm">Invoice</a>
@@ -154,7 +154,7 @@ $iconSales = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0
                 <?php else: foreach ($recentPurchases as $p): ?>
                     <tr>
                         <td><strong><?= e($p['invoice_no'] ?: ('INV-' . $p['id'])) ?></strong></td>
-                        <td><?= date('d M Y', strtotime($p['purchase_date'])) ?></td>
+                        <td><?= app_datetime($p['purchase_date'], 'd M Y') ?></td>
                         <td><strong style="color:var(--brand)">₹<?= number_format((float) $p['total_amount'], 2) ?></strong></td>
                         <td><span class="badge badge-success"><?= e($p['status']) ?></span></td>
                         <td>

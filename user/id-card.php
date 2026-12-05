@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/header.php';
 $status = member_effective_status($user);
 $photoUrl = user_photo_url($user['photo'] ?? null);
 $initials = user_initials($user['full_name'] ?? 'User');
-$joinDate = !empty($user['join_date']) ? date('d M Y', strtotime((string) $user['join_date'])) : '—';
+$joinDate = !empty($user['join_date']) ? app_datetime($user['join_date'], 'd M Y') : '—';
 $package = (string) ($user['package_name'] ?? 'Not Activated');
 $phone = trim((string) ($user['phone'] ?? ''));
 $email = trim((string) ($user['email'] ?? ''));

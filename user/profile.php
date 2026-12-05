@@ -639,7 +639,7 @@ $transactions = array_slice($transactions, 0, 8);
                             <span class="pp-dot-wrap purple"><span class="pp-dot"></span></span>
                             <div class="pp-timeline-card">
                                 <strong>Registered on <?= e($company) ?></strong>
-                                <small>Joined: <?= $user['join_date'] ? date('d M Y', strtotime($user['join_date'])) : '—' ?></small>
+                                <small>Joined: <?= $user['join_date'] ? app_datetime($user['join_date'], 'd M Y') : '—' ?></small>
                             </div>
                         </li>
                         <li>
@@ -737,7 +737,7 @@ $transactions = array_slice($transactions, 0, 8);
                                 <span class="pp-txn-type <?= e($badgeClass) ?>"><?= e($isOut ? 'Payout' : $typeLabel) ?></span>
                             </div>
                             <small>
-                                <?= !empty($txn['txn_at']) ? date('d M Y · h:i A', strtotime($txn['txn_at'])) : '—' ?>
+                                <?= !empty($txn['txn_at']) ? app_datetime($txn['txn_at'], 'd M Y · h:i A') : '—' ?>
                                 <?= $desc !== '' ? ' · ' . e(function_exists('mb_strimwidth') ? mb_strimwidth($desc, 0, 42, '…') : (strlen($desc) > 42 ? substr($desc, 0, 39) . '…' : $desc)) : '' ?>
                             </small>
                         </div>
