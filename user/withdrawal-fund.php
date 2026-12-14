@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($kycBlocked) {
         $errors[] = $kycGate['message'];
     } else {
-        $amount = (float) ($_POST['amount'] ?? 0);
+        $amount = function_exists('app_parse_money') ? app_parse_money($_POST['amount'] ?? 0) : (float) ($_POST['amount'] ?? 0);
         $method = trim($_POST['payment_method'] ?? '');
         $details = trim($_POST['account_details'] ?? '');
 

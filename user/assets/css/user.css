@@ -12645,6 +12645,25 @@ body.is-maintenance .ulog {
 }
 .wal-dialog-x:hover { background: rgba(255,255,255,0.32); }
 .wal-dialog-body { padding: 1.15rem 1.25rem 0.4rem; }
+.wal-dialog-alert {
+    margin: 0 0 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+}
+.wal-dialog-alert p {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 650;
+    line-height: 1.4;
+}
+.wal-dialog-alert p + p { margin-top: 0.35rem; }
+.wal-dialog-body .up-field.has-error input {
+    border-color: #f87171;
+    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
+}
 .wal-dialog-actions {
     display: flex;
     justify-content: flex-end;

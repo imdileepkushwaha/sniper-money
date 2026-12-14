@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/procedures.php';
 require_once __DIR__ . '/closing.php';
+require_once __DIR__ . '/payment.php';
 
 function activation_packages(PDO $pdo): array
 {
@@ -29,7 +30,7 @@ function income_lapse_ensure_table(PDO $pdo): void
                 member_id INT NOT NULL,
                 from_member_id INT NULL,
                 type VARCHAR(20) NOT NULL,
-                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
                 reason VARCHAR(30) NOT NULL,
                 description VARCHAR(255) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -182,7 +183,7 @@ function activation_ensure_requests_table(PDO $pdo): void
             package_id INT NOT NULL,
             from_package_id INT NULL,
             request_type VARCHAR(20) NOT NULL DEFAULT 'activation',
-            amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            amount DECIMAL(18,2) NOT NULL DEFAULT 0,
             payment_method VARCHAR(50) NOT NULL DEFAULT 'Bank Transfer',
             utr_reference VARCHAR(100) NOT NULL,
             payment_slip VARCHAR(255) NULL,
@@ -408,6 +409,12 @@ function activation_submit_request(
     if (!$pay['ok']) {
         return ['ok' => false, 'error' => $pay['error'], 'request_id' => null];
     }
+    if (($pay['payment_method'] ?? '') !== 'Cash') {
+        $uniq = payment_utr_assert_unique($pdo, (string) $pay['utr']);
+        if (!$uniq['ok']) {
+            return ['ok' => false, 'error' => $uniq['error'], 'request_id' => null];
+        }
+    }
 
     $pdo->prepare('
         INSERT INTO activation_requests
@@ -486,6 +493,12 @@ function activation_submit_upgrade_request(
     $pay = activation_validate_payment($paymentMethod, $utr, $slipPath);
     if (!$pay['ok']) {
         return ['ok' => false, 'error' => $pay['error'], 'request_id' => null];
+    }
+    if (($pay['payment_method'] ?? '') !== 'Cash') {
+        $uniq = payment_utr_assert_unique($pdo, (string) $pay['utr']);
+        if (!$uniq['ok']) {
+            return ['ok' => false, 'error' => $uniq['error'], 'request_id' => null];
+        }
     }
 
     $pdo->prepare('
@@ -591,6 +604,18 @@ function activation_approve_request(PDO $pdo, int $requestId, ?int $adminId = nu
     $member = $mStmt->fetch();
     if (!$member) {
         return ['ok' => false, 'message' => 'Member not found.'];
+    }
+
+    $payMethod = (string) ($req['payment_method'] ?? '');
+    $utr = trim((string) ($req['utr_reference'] ?? ''));
+    if ($payMethod !== 'Cash' && $utr !== '' && strtoupper($utr) !== 'CASH') {
+        $uniq = payment_utr_assert_unique($pdo, $utr, [
+            'exclude_source' => 'activation',
+            'exclude_id' => $requestId,
+        ]);
+        if (!$uniq['ok']) {
+            return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
+        }
     }
 
     $type = (string) ($req['request_type'] ?? 'activation');

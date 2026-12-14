@@ -160,6 +160,124 @@ function app_now_sql(): string
     return (new DateTimeImmutable('now', new DateTimeZone(app_timezone())))->format('Y-m-d H:i:s');
 }
 
+/**
+ * Money column SQL type. DECIMAL(12,2) max ≈ ₹999 crore — too small for
+ * large demo/topup requests. DECIMAL(18,2) holds ≥ 20,000 crore easily.
+ */
+function app_money_sql_type(): string
+{
+    return 'DECIMAL(18,2)';
+}
+
+/** Soft ceiling for a single money input (₹). 0 = no app-side max. */
+function app_money_request_max(): float
+{
+    // 1 lakh crore headroom; DB type still allows more.
+    return 10000000000000.0;
+}
+
+/**
+ * Parse a posted money string (commas / spaces ok) into a float rupees value.
+ */
+function app_parse_money(null|string|int|float $raw): float
+{
+    if ($raw === null || $raw === '') {
+        return 0.0;
+    }
+    if (is_int($raw) || is_float($raw)) {
+        return round((float) $raw, 2);
+    }
+    $s = trim((string) $raw);
+    $s = str_replace([',', ' ', '₹', 'Rs.', 'Rs', 'INR'], '', $s);
+    if ($s === '' || !is_numeric($s)) {
+        return 0.0;
+    }
+    return round((float) $s, 2);
+}
+
+/**
+ * Widen existing money columns so large member requests (2000–20000 crore) do not fail.
+ * Safe to call repeatedly.
+ */
+function app_ensure_wide_money_columns(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+
+    $type = app_money_sql_type();
+    $targets = [
+        'members' => [
+            'wallet_balance', 'topup_wallet_balance', 'shopping_wallet_balance',
+            'total_earnings', 'left_bv', 'right_bv',
+        ],
+        'wallet_topup_requests' => ['amount'],
+        'withdrawals' => ['amount', 'tds_amount', 'fee_amount', 'other_deduction', 'net_amount'],
+        'wallet_ledger' => ['amount', 'balance_after'],
+        'wallet_transfers' => ['amount'],
+        'wallet_p2p' => ['amount', 'charge'],
+        'member_wallet_balances' => ['balance'],
+        'commissions' => ['amount'],
+        'activation_requests' => ['amount'],
+        'packages' => ['amount', 'bv', 'capping'],
+        'franchisees' => ['wallet_balance', 'wallet_locked', 'commission_balance'],
+        'franchisee_wallet_topups' => ['amount'],
+        'franchisee_types' => ['joining_amount'],
+        'franchise_sales' => ['bill_amount', 'commission_amount'],
+        'franchise_purchases' => ['amount'],
+        'product_orders' => ['total_amount', 'taxable_amount', 'gst_amount'],
+        'product_order_items' => ['rate', 'amount'],
+        'withdrawal_payout_log' => ['gross_amount', 'net_amount', 'tds_amount', 'fee_amount', 'other_deduction'],
+    ];
+
+    foreach ($targets as $table => $cols) {
+        try {
+            $exists = $pdo->query('SHOW TABLES LIKE ' . $pdo->quote($table))->fetch();
+            if (!$exists) {
+                continue;
+            }
+        } catch (Throwable $e) {
+            continue;
+        }
+
+        foreach ($cols as $col) {
+            try {
+                $row = $pdo->query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '` LIKE ' . $pdo->quote($col))->fetch();
+                if (!$row) {
+                    continue;
+                }
+                $cur = strtolower((string) ($row['Type'] ?? ''));
+                if (preg_match('/^decimal\((\d+),(\d+)\)$/', $cur, $m)) {
+                    if ((int) $m[1] >= 18 && (int) $m[2] >= 2) {
+                        continue;
+                    }
+                } elseif (!str_starts_with($cur, 'decimal') && !str_starts_with($cur, 'float') && !str_starts_with($cur, 'double')) {
+                    continue;
+                }
+
+                $nullSql = strtoupper((string) ($row['Null'] ?? 'YES')) === 'NO' ? 'NOT NULL' : 'NULL';
+                $default = $row['Default'] ?? null;
+                if ($default === null) {
+                    $defaultSql = ($nullSql === 'NULL') ? 'DEFAULT NULL' : '';
+                } else {
+                    $defaultSql = 'DEFAULT ' . $pdo->quote((string) $default);
+                }
+
+                $pdo->exec(
+                    'ALTER TABLE `' . str_replace('`', '``', $table) . '` MODIFY COLUMN `'
+                    . str_replace('`', '``', $col) . '` ' . $type . ' ' . $nullSql
+                    . ($defaultSql !== '' ? ' ' . $defaultSql : '')
+                );
+            } catch (Throwable $e) {
+                // keep going — missing optional tables/cols are fine
+            }
+        }
+    }
+
+    $done = true;
+}
+
 function db_admin_credentials_path(): string
 {
     return dirname(__DIR__) . '/config/db-credentials.php';

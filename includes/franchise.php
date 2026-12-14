@@ -33,9 +33,9 @@ function franchise_ensure_tables(PDO $pdo): void
     // Extra columns for wizard registration (safe on older installs)
     $cols = [
         'sponsor_id' => 'INT NULL AFTER type_id',
-        'wallet_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER status',
-        'wallet_locked' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER wallet_balance',
-        'commission_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER wallet_locked',
+        'wallet_balance' => 'DECIMAL(18,2) NOT NULL DEFAULT 0.00 AFTER status',
+        'wallet_locked' => 'DECIMAL(18,2) NOT NULL DEFAULT 0.00 AFTER wallet_balance',
+        'commission_balance' => 'DECIMAL(18,2) NOT NULL DEFAULT 0.00 AFTER wallet_locked',
         'joining_paid' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER commission_balance',
         'gender' => "VARCHAR(20) NULL AFTER contact_person",
         'dob' => 'DATE NULL AFTER gender',
@@ -61,7 +61,7 @@ function franchise_ensure_tables(PDO $pdo): void
     // Extra columns for franchisee_types (hierarchy & commissions)
     $typeCols = [
         'commission_percent' => 'DECIMAL(5,2) NOT NULL DEFAULT 0.00 AFTER description',
-        'joining_amount' => 'DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER commission_percent',
+        'joining_amount' => 'DECIMAL(18,2) NOT NULL DEFAULT 0.00 AFTER commission_percent',
         'hierarchy_level' => 'INT NOT NULL DEFAULT 1 AFTER joining_amount',
         'can_create_types' => 'VARCHAR(255) NULL AFTER hierarchy_level',
     ];
@@ -85,9 +85,9 @@ function franchise_ensure_tables(PDO $pdo): void
                 source_franchisee_id INT NOT NULL,
                 sale_id INT NOT NULL,
                 bill_no VARCHAR(60) NOT NULL,
-                bill_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                bill_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00,
                 commission_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
-                commission_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                commission_amount DECIMAL(18,2) NOT NULL DEFAULT 0.00,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 KEY idx_fc_franchisee (franchisee_id),
                 KEY idx_fc_source (source_franchisee_id),
@@ -103,7 +103,7 @@ function franchise_ensure_tables(PDO $pdo): void
             CREATE TABLE IF NOT EXISTS franchisee_wallet_topups (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 franchisee_id INT NOT NULL,
-                amount DECIMAL(12,2) NOT NULL,
+                amount DECIMAL(18,2) NOT NULL,
                 payment_mode VARCHAR(40) NOT NULL DEFAULT 'upi',
                 utr_reference VARCHAR(80) DEFAULT NULL,
                 proof_path VARCHAR(255) DEFAULT NULL,
@@ -1056,17 +1056,12 @@ function franchise_wallet_submit(PDO $pdo, int $franchiseeId, float $amount, str
             return ['ok' => false, 'error' => 'A wallet request is already pending. Wait for admin approval.'];
         }
 
-        if ($utr !== '') {
-            $dup = $pdo->prepare("
-                SELECT id FROM franchisee_wallet_topups
-                WHERE utr_reference = ? AND status IN ('pending','approved')
-                LIMIT 1
-            ");
-            $dup->execute([$utr]);
-            $dupId = (int) $dup->fetchColumn();
-            if ($dupId > 0) {
+        if (!$cashMode && $utr !== '') {
+            require_once __DIR__ . '/payment.php';
+            $uniq = payment_utr_assert_unique($pdo, $utr);
+            if (!$uniq['ok']) {
                 $pdo->rollBack();
-                return ['ok' => false, 'error' => 'This UTR / reference is already used on request #' . $dupId . '.'];
+                return ['ok' => false, 'error' => $uniq['error']];
             }
         }
 
@@ -1116,17 +1111,16 @@ function franchise_wallet_approve(PDO $pdo, int $id, int $adminId, ?string $note
         $franchiseeId = (int) $row['franchisee_id'];
         $amount = round((float) $row['amount'], 2);
         $utr = trim((string) ($row['utr_reference'] ?? ''));
-        if ($utr !== '') {
-            $dup = $pdo->prepare("
-                SELECT id FROM franchisee_wallet_topups
-                WHERE utr_reference = ? AND status = 'approved' AND id <> ?
-                LIMIT 1
-            ");
-            $dup->execute([$utr, $id]);
-            $dupId = (int) $dup->fetchColumn();
-            if ($dupId > 0) {
+        $mode = strtolower((string) ($row['payment_mode'] ?? ''));
+        if ($mode !== 'cash' && $utr !== '') {
+            require_once __DIR__ . '/payment.php';
+            $uniq = payment_utr_assert_unique($pdo, $utr, [
+                'exclude_source' => 'franchise_wallet',
+                'exclude_id' => $id,
+            ]);
+            if (!$uniq['ok']) {
                 $pdo->rollBack();
-                return ['ok' => false, 'message' => 'Duplicate of approved request #' . $dupId . ' (same UTR). Reject this request.'];
+                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
             }
         }
 

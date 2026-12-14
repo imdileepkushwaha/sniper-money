@@ -29,6 +29,7 @@ $icoBrand = $saIco('<path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"
 $icoLicense = $saIco('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/><circle cx="12" cy="16" r="1"/>');
 $icoSettings = $saIco('<circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>');
 $icoOps = $saIco('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>');
+$icoDate = $saIco('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>');
 $icoWallet = $saIco('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>');
 $icoAdmin = $saIco('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>');
 $icoUser = $saIco('<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>');
@@ -97,6 +98,9 @@ $favUrl = company_favicon_url();
                 </a>
                 <a href="ops.php" class="nav-link <?= $currentPage === 'ops' ? 'active' : '' ?>">
                     <span class="nav-link-left"><?= $icoOps ?><span class="nav-label">Ops Center</span></span>
+                </a>
+                <a href="datetime.php" class="nav-link <?= $currentPage === 'datetime' ? 'active' : '' ?>">
+                    <span class="nav-link-left"><?= $icoDate ?><span class="nav-label">Date &amp; Time</span></span>
                 </a>
                 <a href="settings.php" class="nav-link <?= $currentPage === 'settings' || $currentPage === 'password' ? 'active' : '' ?>">
                     <span class="nav-link-left"><?= $icoSettings ?><span class="nav-label">Settings</span></span>

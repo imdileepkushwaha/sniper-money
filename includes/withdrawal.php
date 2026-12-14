@@ -14,11 +14,15 @@ function wd_ensure_columns(PDO $pdo): void
     if ($done) {
         return;
     }
+    if (function_exists('app_ensure_wide_money_columns')) {
+        app_ensure_wide_money_columns($pdo);
+    }
+    $money = function_exists('app_money_sql_type') ? app_money_sql_type() : 'DECIMAL(18,2)';
     $cols = [
-        'tds_amount' => "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount",
-        'fee_amount' => "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER tds_amount",
-        'other_deduction' => "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER fee_amount",
-        'net_amount' => "DECIMAL(12,2) NULL AFTER other_deduction",
+        'tds_amount' => "{$money} NOT NULL DEFAULT 0 AFTER amount",
+        'fee_amount' => "{$money} NOT NULL DEFAULT 0 AFTER tds_amount",
+        'other_deduction' => "{$money} NOT NULL DEFAULT 0 AFTER fee_amount",
+        'net_amount' => "{$money} NULL AFTER other_deduction",
     ];
     foreach ($cols as $name => $def) {
         try {

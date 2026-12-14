@@ -220,6 +220,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/user.css') ?>">
     <link rel="stylesheet" href="assets/css/theme-dark.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/theme-dark.css') ?>">
+    <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/process-loader.css') ?>">
 </head>
 <body class="up-body<?= !empty($bodyClass) ? ' ' . e($bodyClass) : '' ?>">
 <div class="up-app">

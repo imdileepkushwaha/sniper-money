@@ -85,6 +85,7 @@ $favUrl = function_exists('company_favicon_url') ? company_favicon_url() : null;
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
 <body class="auth-page">
 <div class="auth-shell">
@@ -123,7 +124,7 @@ $favUrl = function_exists('company_favicon_url') ? company_favicon_url() : null;
             </div>
             <?php endif; ?>
 
-            <form method="post" autocomplete="off" class="auth-form">
+            <form method="post" autocomplete="off" class="auth-form" data-loader-text="Signing you in…">
                 <div class="auth-field">
                     <label for="username">Username</label>
                     <div class="auth-input">
@@ -171,5 +172,6 @@ document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
     });
 });
 </script>
+<script src="../assets/js/process-loader.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/process-loader.js') ?>"></script>
 </body>
 </html>

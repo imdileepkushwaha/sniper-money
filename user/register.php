@@ -258,6 +258,7 @@ $months = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/user.css') ?>">
+    <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
 <body class="ureg-body">
 <div class="ureg">
@@ -293,7 +294,7 @@ $months = [
             <div class="up-alert up-alert-err ureg-alert"><?= e(implode(' ', $errors)) ?></div>
         <?php endif; ?>
 
-        <form method="post" class="ureg-form" id="uregForm" autocomplete="off" novalidate>
+        <form method="post" class="ureg-form" id="uregForm" autocomplete="off" novalidate data-loader-text="Creating your account…">
             <!-- 1. Sponsor -->
             <section class="ureg-card" id="uregSection1" data-ureg-section="1">
                 <div class="ureg-card-head">
@@ -548,6 +549,7 @@ $months = [
 </dialog>
 
 <script src="assets/js/user.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/user.js') ?>"></script>
+<script src="../assets/js/process-loader.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/process-loader.js') ?>"></script>
 <script>
 (function () {
     const sponsorId = document.getElementById('sponsor_id');

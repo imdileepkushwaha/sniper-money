@@ -48,7 +48,7 @@ franchise_header();
                     <td><?= e($r['sku'] ?? '—') ?></td>
                     <td><strong><?= (int) $r['qty'] ?></strong></td>
                     <td><?= currency((float) ($r['price'] ?? 0)) ?></td>
-                    <td><?= e($r['updated_at'] ?? '—') ?></td>
+                    <td><?= !empty($r['updated_at']) ? e(app_datetime((string) $r['updated_at'], 'd M Y, H:i')) : '—' ?></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>

@@ -382,6 +382,9 @@ function ops_health_snapshot(PDO $pdo): array
     } catch (Throwable $e) {
     }
     $clockOk = $mysqlNow !== '' && abs(strtotime($phpNow) - strtotime($mysqlNow)) <= 2;
+    $iniTz = (string) (ini_get('date.timezone') ?: '');
+    $display12 = function_exists('app_datetime') ? app_datetime($phpNow, 'd M Y, h:i A') : $phpNow;
+    $display24 = function_exists('app_datetime') ? app_datetime($phpNow, 'd M Y, H:i') : $phpNow;
 
     return [
         'counts' => $counts,
@@ -404,7 +407,312 @@ function ops_health_snapshot(PDO $pdo): array
         'php_now' => $phpNow,
         'mysql_now' => $mysqlNow,
         'mysql_session_tz' => $mysqlSessionTz,
+        'mysql_global_tz' => '',
+        'mysql_system_tz' => '',
+        'php_ini_timezone' => $iniTz !== '' ? $iniTz : '(empty — falls back to system)',
+        'utc_now' => gmdate('Y-m-d H:i:s'),
+        'display_12h' => $display12,
+        'display_24h' => $display24,
         'clock_ok' => $clockOk,
+        'clock_skew_seconds' => ($mysqlNow !== '' ? (int) (strtotime($phpNow) - strtotime($mysqlNow)) : null),
+    ];
+}
+
+/**
+ * Extra MySQL timezone facts for Super Admin date-check panel.
+ * @return array{mysql_global_tz:string,mysql_system_tz:string,sample_join:string,sample_join_display:string}
+ */
+function ops_clock_details(PDO $pdo): array
+{
+    $globalTz = '';
+    $systemTz = '';
+    try {
+        $globalTz = (string) $pdo->query('SELECT @@global.time_zone')->fetchColumn();
+        $systemTz = (string) $pdo->query('SELECT @@system_time_zone')->fetchColumn();
+    } catch (Throwable $e) {
+    }
+
+    $sampleJoin = '';
+    $sampleDisplay = '';
+    try {
+        $sampleJoin = (string) ($pdo->query('SELECT join_date FROM members ORDER BY id DESC LIMIT 1')->fetchColumn() ?: '');
+        if ($sampleJoin !== '' && function_exists('app_datetime')) {
+            $sampleDisplay = app_datetime($sampleJoin, 'd M Y, h:i A');
+        }
+    } catch (Throwable $e) {
+    }
+
+    return [
+        'mysql_global_tz' => $globalTz,
+        'mysql_system_tz' => $systemTz,
+        'sample_join' => $sampleJoin,
+        'sample_join_display' => $sampleDisplay,
+    ];
+}
+
+/**
+ * Allowed clock-shift presets for stored datetime repair.
+ * @return array<string,array{label:string,seconds:int}>
+ */
+function ops_clock_shift_presets(): array
+{
+    return [
+        '-12h' => ['label' => '−12 hours (AM/PM / half-day ahead)', 'seconds' => -12 * 3600],
+        '-5:30' => ['label' => '−5 hours 30 min (IST vs UTC ahead)', 'seconds' => -19800],
+        '+5:30' => ['label' => '+5 hours 30 min (undo −5:30)', 'seconds' => 19800],
+        '+12h' => ['label' => '+12 hours (undo −12h)', 'seconds' => 12 * 3600],
+    ];
+}
+
+/**
+ * Repair scopes → human labels.
+ * @return array<string,string>
+ */
+function ops_clock_shift_scopes(): array
+{
+    return [
+        'joins' => 'Joins only (members.join_date)',
+        'wallet' => 'Wallet / topup / ledger / P2P',
+        'withdrawals' => 'Withdrawals + payout log',
+        'all' => 'All listed money + member date columns',
+    ];
+}
+
+/**
+ * Table → datetime columns for a repair scope.
+ * @return array<string,list<string>>
+ */
+function ops_clock_shift_targets(string $scope): array
+{
+    $joins = [
+        'members' => ['join_date'],
+    ];
+    $wallet = [
+        'wallet_topup_requests' => ['created_at', 'processed_at'],
+        'wallet_ledger' => ['created_at'],
+        'wallet_transfers' => ['created_at'],
+        'wallet_p2p' => ['created_at', 'reversed_at'],
+        'commissions' => ['created_at'],
+        'activation_requests' => ['created_at', 'processed_at'],
+        'franchisee_wallet_topups' => ['created_at', 'reviewed_at'],
+    ];
+    $withdrawals = [
+        'withdrawals' => ['requested_at', 'processed_at'],
+        'withdrawal_payout_log' => ['created_at'],
+    ];
+    $extra = [
+        'support_tickets' => ['created_at', 'updated_at', 'closed_at'],
+        'support_replies' => ['created_at'],
+        'news' => ['published_at'],
+        'product_orders' => ['created_at'],
+        'admins' => ['last_login', 'created_at'],
+        'closing_runs' => ['created_at'],
+        'tpins' => ['created_at'],
+        'tpin_transfers' => ['created_at'],
+    ];
+
+    return match ($scope) {
+        'joins' => $joins,
+        'wallet' => $wallet,
+        'withdrawals' => $withdrawals,
+        'all' => array_merge($joins, $wallet, $withdrawals, $extra),
+        default => [],
+    };
+}
+
+/**
+ * @return array{ok:bool,error:string,preset:string,scope:string,seconds:int,targets:array<string,list<string>>,rows:list<array{table:string,column:string,count:int,sample_before:?string,sample_after:?string}>,total:int}
+ */
+function ops_clock_shift_preview(PDO $pdo, string $preset, string $scope): array
+{
+    $presets = ops_clock_shift_presets();
+    $scopes = ops_clock_shift_scopes();
+    if (!isset($presets[$preset])) {
+        return [
+            'ok' => false, 'error' => 'Invalid shift preset.', 'preset' => $preset, 'scope' => $scope,
+            'seconds' => 0, 'targets' => [], 'rows' => [], 'total' => 0,
+        ];
+    }
+    if (!isset($scopes[$scope])) {
+        return [
+            'ok' => false, 'error' => 'Invalid repair scope.', 'preset' => $preset, 'scope' => $scope,
+            'seconds' => 0, 'targets' => [], 'rows' => [], 'total' => 0,
+        ];
+    }
+
+    $seconds = (int) $presets[$preset]['seconds'];
+    $targets = ops_clock_shift_targets($scope);
+    $rows = [];
+    $total = 0;
+
+    foreach ($targets as $table => $cols) {
+        try {
+            $exists = $pdo->query('SHOW TABLES LIKE ' . $pdo->quote($table))->fetch();
+            if (!$exists) {
+                continue;
+            }
+        } catch (Throwable $e) {
+            continue;
+        }
+
+        foreach ($cols as $col) {
+            try {
+                $meta = $pdo->query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '` LIKE ' . $pdo->quote($col))->fetch();
+                if (!$meta) {
+                    continue;
+                }
+                $sqlTable = '`' . str_replace('`', '``', $table) . '`';
+                $sqlCol = '`' . str_replace('`', '``', $col) . '`';
+                $count = (int) $pdo->query(
+                    "SELECT COUNT(*) FROM {$sqlTable} WHERE {$sqlCol} IS NOT NULL AND {$sqlCol} > '1970-01-01 00:00:00'"
+                )->fetchColumn();
+                $sampleBefore = null;
+                $sampleAfter = null;
+                if ($count > 0) {
+                    $sampleBefore = (string) $pdo->query(
+                        "SELECT {$sqlCol} FROM {$sqlTable} WHERE {$sqlCol} IS NOT NULL AND {$sqlCol} > '1970-01-01 00:00:00' ORDER BY {$sqlCol} DESC LIMIT 1"
+                    )->fetchColumn();
+                    if ($sampleBefore !== '') {
+                        try {
+                            $dt = new DateTimeImmutable($sampleBefore);
+                            $sampleAfter = $dt->modify(($seconds >= 0 ? '+' : '') . $seconds . ' seconds')->format('Y-m-d H:i:s');
+                        } catch (Throwable $e) {
+                            $sampleAfter = null;
+                        }
+                    }
+                }
+                $rows[] = [
+                    'table' => $table,
+                    'column' => $col,
+                    'count' => $count,
+                    'sample_before' => $sampleBefore,
+                    'sample_after' => $sampleAfter,
+                ];
+                $total += $count;
+            } catch (Throwable $e) {
+                // skip missing/odd columns
+            }
+        }
+    }
+
+    return [
+        'ok' => true,
+        'error' => '',
+        'preset' => $preset,
+        'scope' => $scope,
+        'seconds' => $seconds,
+        'targets' => $targets,
+        'rows' => $rows,
+        'total' => $total,
+    ];
+}
+
+/**
+ * Apply (or dry-run) a stored datetime shift.
+ * @return array{ok:bool,error:string,dry_run:bool,updated:int,details:list<array{table:string,column:string,updated:int}>,preview:array}
+ */
+function ops_clock_shift_apply(PDO $pdo, string $preset, string $scope, bool $dryRun = true): array
+{
+    $preview = ops_clock_shift_preview($pdo, $preset, $scope);
+    if (!$preview['ok']) {
+        return [
+            'ok' => false,
+            'error' => $preview['error'],
+            'dry_run' => $dryRun,
+            'updated' => 0,
+            'details' => [],
+            'preview' => $preview,
+        ];
+    }
+
+    if ($dryRun) {
+        return [
+            'ok' => true,
+            'error' => '',
+            'dry_run' => true,
+            'updated' => (int) $preview['total'],
+            'details' => array_map(static fn ($r) => [
+                'table' => $r['table'],
+                'column' => $r['column'],
+                'updated' => (int) $r['count'],
+            ], $preview['rows']),
+            'preview' => $preview,
+        ];
+    }
+
+    $seconds = (int) $preview['seconds'];
+    if ($seconds === 0) {
+        return [
+            'ok' => false,
+            'error' => 'Shift is zero — nothing to do.',
+            'dry_run' => false,
+            'updated' => 0,
+            'details' => [],
+            'preview' => $preview,
+        ];
+    }
+
+    $details = [];
+    $updated = 0;
+    $abs = abs($seconds);
+    $expr = $seconds >= 0
+        ? "DATE_ADD({col}, INTERVAL {$abs} SECOND)"
+        : "DATE_SUB({col}, INTERVAL {$abs} SECOND)";
+
+    try {
+        $pdo->beginTransaction();
+        foreach ($preview['rows'] as $r) {
+            if ((int) $r['count'] <= 0) {
+                continue;
+            }
+            $sqlTable = '`' . str_replace('`', '``', $r['table']) . '`';
+            $sqlCol = '`' . str_replace('`', '``', $r['column']) . '`';
+            $setExpr = str_replace('{col}', $sqlCol, $expr);
+            $stmt = $pdo->prepare(
+                "UPDATE {$sqlTable}
+                 SET {$sqlCol} = {$setExpr}
+                 WHERE {$sqlCol} IS NOT NULL AND {$sqlCol} > '1970-01-01 00:00:00'"
+            );
+            $stmt->execute();
+            $n = (int) $stmt->rowCount();
+            $details[] = [
+                'table' => $r['table'],
+                'column' => $r['column'],
+                'updated' => $n,
+            ];
+            $updated += $n;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return [
+            'ok' => false,
+            'error' => 'Repair failed: ' . $e->getMessage(),
+            'dry_run' => false,
+            'updated' => 0,
+            'details' => [],
+            'preview' => $preview,
+        ];
+    }
+
+    try {
+        feature_save($pdo, 'ops_clock_repair_last_at', app_now_sql());
+        feature_save($pdo, 'ops_clock_repair_last_preset', $preset);
+        feature_save($pdo, 'ops_clock_repair_last_scope', $scope);
+        feature_save($pdo, 'ops_clock_repair_last_updated', (string) $updated);
+    } catch (Throwable $e) {
+        // ignore settings write
+    }
+
+    return [
+        'ok' => true,
+        'error' => '',
+        'dry_run' => false,
+        'updated' => $updated,
+        'details' => $details,
+        'preview' => $preview,
     ];
 }
 

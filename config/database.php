@@ -432,7 +432,7 @@ try {
     app_apply_timezone($pdo, app_timezone_default());
 }
 
-const APP_SCHEMA_VERSION = '2026.10.12a';
+const APP_SCHEMA_VERSION = '2026.12.14-money18';
 
 /**
  * Create every table/column used inside money transactions once, outside any
@@ -455,6 +455,7 @@ function app_schema_bootstrap(PDO $pdo, bool $force = false): void
         'package_products_ensure_table', 'franchise_ensure_tables', 'wallet_topup_ensure_requests_table',
         'ensure_member_registration_columns', 'ensure_password_resets_table', 'ensure_kyc_documents_table',
         'login_throttle_ensure', 'support_ensure_tables', 'admin_roles_ensure_schema', 'website_ensure_tables',
+        'app_ensure_wide_money_columns',
     ] as $fn) {
         try {
             $fn($pdo);

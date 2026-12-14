@@ -181,3 +181,119 @@ function payment_gateway_active_label(?array $cfg = null): string
     }
     return $name . ' · ' . $mode;
 }
+
+/**
+ * Normalize UTR for comparison (trim, collapse spaces, uppercase).
+ */
+function payment_utr_normalize(?string $utr): string
+{
+    $utr = strtoupper(trim((string) $utr));
+    $utr = preg_replace('/\s+/', '', $utr) ?? $utr;
+    return $utr;
+}
+
+/**
+ * Cash / placeholder refs are not treated as unique bank UTRs.
+ */
+function payment_utr_is_trackable(string $normalized): bool
+{
+    if ($normalized === '' || strlen($normalized) < 4) {
+        return false;
+    }
+    if ($normalized === 'CASH') {
+        return false;
+    }
+    if (str_starts_with($normalized, 'CASH-')) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Find an existing pending/approved use of this UTR across payment rails.
+ *
+ * @param array{exclude_source?:string,exclude_id?:int} $opts
+ *   exclude_source: wallet_topup|activation|franchise_wallet
+ * @return array{found:bool,source:?string,id:?int,label:?string}
+ */
+function payment_utr_find_duplicate(PDO $pdo, string $utr, array $opts = []): array
+{
+    $norm = payment_utr_normalize($utr);
+    if (!payment_utr_is_trackable($norm)) {
+        return ['found' => false, 'source' => null, 'id' => null, 'label' => null];
+    }
+
+    $excludeSource = (string) ($opts['exclude_source'] ?? '');
+    $excludeId = (int) ($opts['exclude_id'] ?? 0);
+
+    $checks = [
+        [
+            'source' => 'wallet_topup',
+            'label' => 'Add Money / wallet top-up',
+            'sql' => "SELECT id FROM wallet_topup_requests
+                      WHERE status IN ('pending','approved')
+                        AND UPPER(REPLACE(TRIM(utr_reference), ' ', '')) = ?
+                      LIMIT 1",
+        ],
+        [
+            'source' => 'activation',
+            'label' => 'activation / upgrade',
+            'sql' => "SELECT id FROM activation_requests
+                      WHERE status IN ('pending','approved')
+                        AND UPPER(REPLACE(TRIM(utr_reference), ' ', '')) = ?
+                      LIMIT 1",
+        ],
+        [
+            'source' => 'franchise_wallet',
+            'label' => 'franchise wallet top-up',
+            'sql' => "SELECT id FROM franchisee_wallet_topups
+                      WHERE status IN ('pending','approved')
+                        AND UPPER(REPLACE(TRIM(utr_reference), ' ', '')) = ?
+                      LIMIT 1",
+        ],
+    ];
+
+    foreach ($checks as $c) {
+        try {
+            $stmt = $pdo->prepare($c['sql']);
+            $stmt->execute([$norm]);
+            $id = (int) ($stmt->fetchColumn() ?: 0);
+            if ($id < 1) {
+                continue;
+            }
+            if ($excludeSource === $c['source'] && $excludeId > 0 && $id === $excludeId) {
+                continue;
+            }
+            return [
+                'found' => true,
+                'source' => $c['source'],
+                'id' => $id,
+                'label' => $c['label'],
+            ];
+        } catch (Throwable $e) {
+            // Table may not exist yet on partial installs
+        }
+    }
+
+    return ['found' => false, 'source' => null, 'id' => null, 'label' => null];
+}
+
+/**
+ * Block submit/approve when UTR was already used on any rail.
+ *
+ * @param array{exclude_source?:string,exclude_id?:int} $opts
+ * @return array{ok:bool,error:?string}
+ */
+function payment_utr_assert_unique(PDO $pdo, string $utr, array $opts = []): array
+{
+    $dup = payment_utr_find_duplicate($pdo, $utr, $opts);
+    if (!$dup['found']) {
+        return ['ok' => true, 'error' => null];
+    }
+    $where = $dup['label'] ?: 'another payment request';
+    $id = (int) ($dup['id'] ?? 0);
+    $msg = 'This UTR / reference is already used on ' . $where
+        . ($id > 0 ? ' (#' . $id . ')' : '')
+        . '. Use a unique transaction ID.';
+    return ['ok' => false, 'error' => $msg];
+}

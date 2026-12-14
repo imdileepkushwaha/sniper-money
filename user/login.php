@@ -107,6 +107,7 @@ if ($flash && $flash['type'] === 'error' && (
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/user.css') ?>">
+    <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
 <body class="ulog-body<?= $portalLocked ? ' is-maintenance' : '' ?>">
 <div class="ulog"<?= $portalLocked ? ' aria-hidden="true"' : '' ?>>
@@ -154,7 +155,7 @@ if ($flash && $flash['type'] === 'error' && (
             <div class="up-alert up-alert-err"><?= e($error) ?></div>
         <?php endif; ?>
 
-        <form method="post" class="ulog-form" autocomplete="off"<?= $portalLocked ? ' inert' : '' ?>>
+        <form method="post" class="ulog-form" autocomplete="off" data-loader-text="Signing you in…"<?= $portalLocked ? ' inert' : '' ?>>
             <div class="ulog-field">
                 <label for="login">Member ID</label>
                 <input type="text" id="login" name="login" value="<?= e($_POST['login'] ?? '') ?>" placeholder="Your Member ID" required<?= $portalLocked ? ' disabled' : ' autofocus' ?>>
@@ -260,5 +261,6 @@ if ($flash && $flash['type'] === 'error' && (
 <?php endif; ?>
 
 <script src="assets/js/user.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/user.js') ?>"></script>
+<script src="../assets/js/process-loader.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/process-loader.js') ?>"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/wallet.php';
+require_once __DIR__ . '/payment.php';
 
 function wallet_topup_payment_modes(): array
 {
@@ -22,13 +23,16 @@ function wallet_topup_ensure_requests_table(PDO $pdo): void
     }
 
     wallet_ensure_schema($pdo);
+    if (function_exists('app_ensure_wide_money_columns')) {
+        app_ensure_wide_money_columns($pdo);
+    }
 
     try {
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS wallet_topup_requests (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 member_id INT NOT NULL,
-                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
                 payment_mode VARCHAR(30) NOT NULL DEFAULT 'UPI',
                 utr_reference VARCHAR(100) NOT NULL DEFAULT '',
                 payment_proof VARCHAR(255) NULL,
@@ -122,13 +126,17 @@ function wallet_topup_submit_request(
     }
     wallet_topup_ensure_requests_table($pdo);
 
-    $amount = round($amount, 2);
+    $amount = function_exists('app_parse_money') ? app_parse_money($amount) : round((float) $amount, 2);
     $modes = wallet_topup_payment_modes();
     if ($amount <= 0) {
         return ['ok' => false, 'error' => 'Enter a valid amount.', 'id' => null];
     }
     if ($amount < 1) {
         return ['ok' => false, 'error' => 'Minimum topup amount is 1.', 'id' => null];
+    }
+    $hardMax = function_exists('app_money_request_max') ? app_money_request_max() : 0.0;
+    if ($hardMax > 0 && $amount > $hardMax + 0.00001) {
+        return ['ok' => false, 'error' => 'Amount is too large.', 'id' => null];
     }
     if (!isset($modes[$paymentMode])) {
         return ['ok' => false, 'error' => 'Select a valid payment mode.', 'id' => null];
@@ -149,19 +157,12 @@ function wallet_topup_submit_request(
         return ['ok' => false, 'error' => 'Upload payment proof image.', 'id' => null];
     }
 
-    // Prevent duplicate open UTR from same member
-    try {
-        $dup = $pdo->prepare("
-            SELECT id FROM wallet_topup_requests
-            WHERE member_id = ? AND utr_reference = ? AND status = 'pending'
-            LIMIT 1
-        ");
-        $dup->execute([$memberId, $utr]);
-        if ($dup->fetch()) {
-            return ['ok' => false, 'error' => 'A pending request with this UTR already exists.', 'id' => null];
+    // Global duplicate: same UTR cannot be reused on Add Money / activation / franchise rails.
+    if (!$isCash) {
+        $uniq = payment_utr_assert_unique($pdo, $utr);
+        if (!$uniq['ok']) {
+            return ['ok' => false, 'error' => $uniq['error'], 'id' => null];
         }
-    } catch (Throwable $e) {
-        // ignore
     }
 
     try {
@@ -235,6 +236,18 @@ function wallet_topup_approve_request(PDO $pdo, int $requestId, int $adminId, ?s
 
         $amount = (float) $req['amount'];
         $memberId = (int) $req['member_id'];
+        $utr = trim((string) ($req['utr_reference'] ?? ''));
+        $mode = (string) ($req['payment_mode'] ?? '');
+        if ($mode !== 'Cash' && $utr !== '') {
+            $uniq = payment_utr_assert_unique($pdo, $utr, [
+                'exclude_source' => 'wallet_topup',
+                'exclude_id' => $requestId,
+            ]);
+            if (!$uniq['ok']) {
+                $pdo->rollBack();
+                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
+            }
+        }
         $credit = wallet_credit(
             $pdo,
             $memberId,

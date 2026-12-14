@@ -294,9 +294,10 @@ function wallet_ensure_schema(PDO $pdo): void
         return;
     }
 
+    $money = function_exists('app_money_sql_type') ? app_money_sql_type() : 'DECIMAL(18,2)';
     foreach ([
-        'topup_wallet_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER wallet_balance',
-        'shopping_wallet_balance' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER topup_wallet_balance',
+        'topup_wallet_balance' => "{$money} NOT NULL DEFAULT 0 AFTER wallet_balance",
+        'shopping_wallet_balance' => "{$money} NOT NULL DEFAULT 0 AFTER topup_wallet_balance",
     ] as $col => $def) {
         try {
             $chk = $pdo->query('SHOW COLUMNS FROM members LIKE ' . $pdo->quote($col));
@@ -315,8 +316,8 @@ function wallet_ensure_schema(PDO $pdo): void
                 member_id INT NOT NULL,
                 wallet_type VARCHAR(40) NOT NULL,
                 direction ENUM('credit','debit') NOT NULL,
-                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
-                balance_after DECIMAL(12,2) NOT NULL DEFAULT 0,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                balance_after DECIMAL(18,2) NOT NULL DEFAULT 0,
                 ref_type VARCHAR(50) NULL,
                 ref_id INT NULL,
                 note VARCHAR(255) NULL,
@@ -339,7 +340,7 @@ function wallet_ensure_schema(PDO $pdo): void
                 member_id INT NOT NULL,
                 from_wallet VARCHAR(40) NOT NULL,
                 to_wallet VARCHAR(40) NOT NULL,
-                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
                 note VARCHAR(255) NULL,
                 status ENUM('success','failed') NOT NULL DEFAULT 'success',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -358,7 +359,7 @@ function wallet_ensure_schema(PDO $pdo): void
                 from_member_id INT NOT NULL,
                 to_member_id INT NOT NULL,
                 wallet_type VARCHAR(40) NOT NULL DEFAULT 'topup',
-                amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
                 note VARCHAR(255) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 KEY idx_p2p_from (from_member_id),
@@ -375,7 +376,7 @@ function wallet_ensure_schema(PDO $pdo): void
             CREATE TABLE IF NOT EXISTS member_wallet_balances (
                 member_id INT NOT NULL,
                 wallet_key VARCHAR(40) NOT NULL,
-                balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+                balance DECIMAL(18,2) NOT NULL DEFAULT 0,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 PRIMARY KEY (member_id, wallet_key),
                 KEY idx_mwb_wallet (wallet_key)
@@ -391,7 +392,7 @@ function wallet_ensure_schema(PDO $pdo): void
     wallet_schema_widen_varchar($pdo, 'wallet_p2p', 'wallet_type', 'topup');
 
     foreach ([
-        'charge' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount',
+        'charge' => (function_exists('app_money_sql_type') ? app_money_sql_type() : 'DECIMAL(18,2)') . ' NOT NULL DEFAULT 0 AFTER amount',
         'status' => "ENUM('success','reversed') NOT NULL DEFAULT 'success' AFTER note",
         'reversed_at' => 'DATETIME NULL AFTER status',
         'reversed_by' => 'INT NULL AFTER reversed_at',
@@ -405,6 +406,10 @@ function wallet_ensure_schema(PDO $pdo): void
         } catch (Throwable $e) {
             // ignore
         }
+    }
+
+    if (function_exists('app_ensure_wide_money_columns')) {
+        app_ensure_wide_money_columns($pdo);
     }
 
     $done = true;

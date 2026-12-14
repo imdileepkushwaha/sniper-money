@@ -32,7 +32,7 @@ if (!isset($modes[$form['payment_mode']])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_money') {
     $openModal = true;
-    $amount = (float) ($_POST['amount'] ?? 0);
+    $amount = function_exists('app_parse_money') ? app_parse_money($_POST['amount'] ?? 0) : (float) ($_POST['amount'] ?? 0);
     $mode = (string) ($_POST['payment_mode'] ?? 'UPI');
     $utr = trim((string) ($_POST['utr_reference'] ?? ''));
     $note = trim((string) ($_POST['note'] ?? ''));
@@ -150,9 +150,6 @@ $flash = get_flash();
 <?php if ($flash): ?>
     <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
 <?php endif; ?>
-<?php foreach ($errors as $err): ?>
-    <div class="up-alert up-alert-err"><?= e($err) ?></div>
-<?php endforeach; ?>
 <?php if ($next === 'shop' || $next === 'checkout'): ?>
 <div class="up-alert up-alert-ok">
     Shopping flow: request topup here → after approval,
@@ -334,6 +331,13 @@ $flash = get_flash();
         </div>
 
         <div class="wal-dialog-body">
+            <?php if ($errors): ?>
+            <div class="wal-dialog-alert" role="alert" id="walAddMoneyError">
+                <?php foreach ($errors as $err): ?>
+                    <p><?= e($err) ?></p>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
             <div class="up-form-grid">
                 <div class="up-field full">
                     <label>Payment mode</label>
@@ -460,9 +464,18 @@ $flash = get_flash();
                             <label for="amount">Amount</label>
                             <input type="number" name="amount" id="amount" min="1" step="0.01" required value="<?= e((string) $form['amount']) ?>" placeholder="Enter amount">
                         </div>
-                        <div class="up-field full" data-wal-utr-wrap>
+                        <?php
+                        $utrErr = false;
+                        foreach ($errors as $err) {
+                            if (stripos($err, 'UTR') !== false || stripos($err, 'reference') !== false) {
+                                $utrErr = true;
+                                break;
+                            }
+                        }
+                        ?>
+                        <div class="up-field full<?= $utrErr ? ' has-error' : '' ?>" data-wal-utr-wrap>
                             <label for="utr_reference">UTR / Transaction No.</label>
-                            <input type="text" name="utr_reference" id="utr_reference" maxlength="100" value="<?= e($form['utr_reference']) ?>" placeholder="Enter UTR number">
+                            <input type="text" name="utr_reference" id="utr_reference" maxlength="100" value="<?= e($form['utr_reference']) ?>" placeholder="Enter UTR number"<?= $utrErr ? ' aria-invalid="true"' : '' ?>>
                         </div>
                         <div class="up-field full" data-wal-proof-wrap>
                             <label>Payment proof</label>
@@ -552,6 +565,18 @@ $flash = get_flash();
             dlg.setAttribute('open', '');
         }
         syncMode();
+        var errBox = document.getElementById('walAddMoneyError');
+        if (errBox) {
+            try { errBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+            if (utrInput && !cashModeActive()) {
+                setTimeout(function () { try { utrInput.focus(); utrInput.select(); } catch (e2) {} }, 80);
+            }
+        }
+    }
+
+    function cashModeActive() {
+        var checked = dlg.querySelector('[data-wal-mode]:checked');
+        return checked && checked.value === 'Cash';
     }
 
     function closeDlg() {

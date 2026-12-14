@@ -283,6 +283,28 @@ require __DIR__ . '/includes/header.php';
     </div>
 </section>
 
+<section class="sa-panel" id="datecheck">
+    <div class="sa-panel-head">
+        <div>
+            <h2>Date &amp; Time</h2>
+            <p>Clock check, timezone, and stored-datetime repair ab dedicated page pe hain.</p>
+        </div>
+    </div>
+    <div class="sa-panel-body">
+        <div class="sa-dt-link-card">
+            <div>
+                <strong>Open Date &amp; Time tools</strong>
+                <span>
+                    PHP <?= e((string) ($health['php_now'] ?? '—')) ?>
+                    · MySQL <?= e((string) ($health['mysql_now'] ?? '—')) ?>
+                    · <?= !empty($health['clock_ok']) ? 'synced' : 'mismatch' ?>
+                </span>
+            </div>
+            <a href="datetime.php" class="btn btn-primary">Open page</a>
+        </div>
+    </div>
+</section>
+
 <form method="post" class="sa-panel" id="timezone">
     <input type="hidden" name="action" value="save_timezone">
     <div class="sa-panel-head">
