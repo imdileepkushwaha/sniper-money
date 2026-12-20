@@ -36,7 +36,7 @@ $lpHome = $lpPage === 'index.php' ? '' : 'index.php';
                     <img src="<?= e($lpLogo) ?>" alt="<?= e($lpCompany) ?>" class="lp-foot-logo">
                     <?php endif; ?>
                     <strong class="lp-foot-brand"><?= e($lpCompany) ?></strong>
-                    <p>Network marketing for members and leaders who want clarity, structure, and steady growth.</p>
+                    <p>Trading-style member desk for daily margin, team income, and clear payouts.</p>
                     <?php if ($lpSocial): ?>
                     <div class="lp-foot-social" aria-label="Social media">
                         <?php foreach ($lpSocial as $item): ?>
@@ -46,7 +46,7 @@ $lpHome = $lpPage === 'index.php' ? '' : 'index.php';
                     <?php endif; ?>
                 </div>
                 <a href="user/register.php" class="lp-foot-join">
-                    <span>Join the network</span>
+                    <span>Open trading ID</span>
                     <span class="lp-foot-join-arrow" aria-hidden="true">→</span>
                 </a>
             </div>
@@ -132,23 +132,86 @@ $lpHome = $lpPage === 'index.php' ? '' : 'index.php';
             });
         }
 
+        var carousel = document.getElementById('lpStoriesCarousel');
         var track = document.getElementById('lpStoriesTrack');
         var prev = document.getElementById('lpStoriesPrev');
         var next = document.getElementById('lpStoriesNext');
-        if (track && prev && next) {
-            function storyStep() {
-                var card = track.querySelector('.lp-story');
-                if (!card) return 320;
+        var dotsWrap = document.getElementById('lpStoriesDots');
+        if (carousel && track && prev && next && dotsWrap) {
+            var index = 0;
+            var timer = 0;
+            var startX = 0;
+            var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            function cards() {
+                return Array.prototype.slice.call(track.querySelectorAll('.lp-story'));
+            }
+
+            function visibleCount() {
+                var value = parseInt(window.getComputedStyle(track).getPropertyValue('--lp-story-visible'), 10);
+                return value > 0 ? value : 1;
+            }
+
+            function maxIndex() {
+                return Math.max(0, cards().length - visibleCount());
+            }
+
+            function stepSize() {
+                var card = cards()[0];
+                if (!card) return 0;
                 var styles = window.getComputedStyle(track);
-                var gap = parseFloat(styles.columnGap || styles.gap) || 18;
+                var gap = parseFloat(styles.columnGap || styles.gap) || 0;
                 return card.getBoundingClientRect().width + gap;
             }
-            prev.addEventListener('click', function () {
-                track.scrollBy({ left: -storyStep(), behavior: 'smooth' });
+
+            function renderDots() {
+                var total = maxIndex() + 1;
+                dotsWrap.innerHTML = '';
+                for (var i = 0; i < total; i++) {
+                    var dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = 'lp-stories-dot' + (i === index ? ' is-active' : '');
+                    dot.setAttribute('aria-label', 'Show stories ' + (i + 1));
+                    dot.setAttribute('aria-selected', i === index ? 'true' : 'false');
+                    dot.addEventListener('click', function (page) {
+                        return function () { goTo(page); restart(); };
+                    }(i));
+                    dotsWrap.appendChild(dot);
+                }
+            }
+
+            function goTo(nextIndex) {
+                var max = maxIndex();
+                if (nextIndex > max) index = 0;
+                else if (nextIndex < 0) index = max;
+                else index = nextIndex;
+                track.style.transform = 'translate3d(' + (-index * stepSize()) + 'px, 0, 0)';
+                renderDots();
+            }
+
+            function restart() {
+                if (reduceMotion) return;
+                window.clearInterval(timer);
+                timer = window.setInterval(function () { goTo(index + 1); }, 5000);
+            }
+
+            prev.addEventListener('click', function () { goTo(index - 1); restart(); });
+            next.addEventListener('click', function () { goTo(index + 1); restart(); });
+            carousel.addEventListener('mouseenter', function () { window.clearInterval(timer); });
+            carousel.addEventListener('mouseleave', restart);
+            carousel.addEventListener('focusin', function () { window.clearInterval(timer); });
+            carousel.addEventListener('focusout', restart);
+            track.addEventListener('pointerdown', function (e) { startX = e.clientX; });
+            track.addEventListener('pointerup', function (e) {
+                var delta = e.clientX - startX;
+                if (Math.abs(delta) < 40) return;
+                goTo(delta < 0 ? index + 1 : index - 1);
+                restart();
             });
-            next.addEventListener('click', function () {
-                track.scrollBy({ left: storyStep(), behavior: 'smooth' });
-            });
+            window.addEventListener('resize', function () { goTo(Math.min(index, maxIndex())); });
+
+            goTo(0);
+            restart();
         }
     })();
     </script>

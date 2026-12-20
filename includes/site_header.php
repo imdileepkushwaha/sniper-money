@@ -20,7 +20,7 @@ $lpOnContact = $lpPage === 'contact.php';
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/landing.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/landing.css') ?>">
     <?php if (!empty($lpExtraCss)): ?>
     <link rel="stylesheet" href="<?= e($lpExtraCss) ?>?v=<?= (int) @filemtime(__DIR__ . '/../' . ltrim($lpExtraCss, '/')) ?>">
@@ -47,7 +47,7 @@ $lpOnContact = $lpPage === 'contact.php';
                     <a href="<?= e($lpHome) ?>#stories">Stories</a>
                     <a href="contact.php"<?= $lpOnContact ? ' aria-current="page"' : '' ?>>Contact</a>
                     <a href="user/login.php" class="lp-nav-ghost">Member login</a>
-                    <a href="user/register.php" class="lp-nav-cta">Join now</a>
+                    <a href="user/register.php" class="lp-nav-cta">Open ID</a>
                 </nav>
                 <button type="button" class="lp-nav-toggle" id="lpNavToggle" aria-label="Open menu" aria-expanded="false">
                     <span></span><span></span>
@@ -60,7 +60,23 @@ $lpOnContact = $lpPage === 'contact.php';
                 <a href="<?= e($lpHome) ?>#stories">Stories</a>
                 <a href="contact.php"<?= $lpOnContact ? ' aria-current="page"' : '' ?>>Contact</a>
                 <a href="user/login.php">Member login</a>
-                <a href="user/register.php" class="lp-nav-cta">Join now</a>
+                <a href="user/register.php" class="lp-nav-cta">Open ID</a>
+            </div>
+        </div>
+        <div class="lp-ticker" aria-hidden="true">
+            <div class="lp-ticker-track">
+                <span class="lp-ticker-item"><b>SNP/USDT</b> 1.248 <span class="lp-up">+2.48%</span></span>
+                <span class="lp-ticker-item"><b>MARGIN</b> 0.50% daily</span>
+                <span class="lp-ticker-item"><b>CAP</b> 2X</span>
+                <span class="lp-ticker-item"><b>BOOST</b> 1.00% <span class="lp-up">LIVE</span></span>
+                <span class="lp-ticker-item"><b>BTC</b> desk ref <span class="lp-down">-0.32%</span></span>
+                <span class="lp-ticker-item"><b>PAYOUT</b> SAT–SUN</span>
+                <span class="lp-ticker-item"><b>SNP/USDT</b> 1.248 <span class="lp-up">+2.48%</span></span>
+                <span class="lp-ticker-item"><b>MARGIN</b> 0.50% daily</span>
+                <span class="lp-ticker-item"><b>CAP</b> 2X</span>
+                <span class="lp-ticker-item"><b>BOOST</b> 1.00% <span class="lp-up">LIVE</span></span>
+                <span class="lp-ticker-item"><b>BTC</b> desk ref <span class="lp-down">-0.32%</span></span>
+                <span class="lp-ticker-item"><b>PAYOUT</b> SAT–SUN</span>
             </div>
         </div>
     </header>

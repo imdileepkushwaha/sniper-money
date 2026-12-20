@@ -933,16 +933,28 @@ function branding_asset_url(?string $path): ?string
     if (!is_file($full)) {
         return null;
     }
-    // Admin/user/superadmin live one folder deep → "../uploads/..."
-    // Root pages (index/contact) need "uploads/..."
-    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
-    $baseName = str_replace('\\', '/', BASE_PATH);
-    $inSubdir = (bool) preg_match('#/(admin|user|superadmin|member)(/|$)#i', $script);
-    if (!$inSubdir && isset($_SERVER['SCRIPT_FILENAME'])) {
-        $dir = str_replace('\\', '/', dirname((string) $_SERVER['SCRIPT_FILENAME']));
-        $inSubdir = (rtrim($dir, '/') !== rtrim($baseName, '/'));
+    // Root pages (index/contact) need "uploads/...".
+    // Panel pages one folder deep need "../uploads/...".
+    // Compare real paths so a junction/alias (htdocs → project folder) is not treated as a subfolder.
+    $prefix = '';
+    $scriptFile = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+    $scriptReal = $scriptFile !== '' ? realpath($scriptFile) : false;
+    $baseReal = realpath(BASE_PATH);
+    if ($scriptReal && $baseReal) {
+        $scriptDir = strtolower(str_replace('\\', '/', dirname($scriptReal)));
+        $baseDir = strtolower(rtrim(str_replace('\\', '/', $baseReal), '/'));
+        if ($scriptDir !== $baseDir && str_starts_with($scriptDir, $baseDir . '/')) {
+            $relDir = trim(substr($scriptDir, strlen($baseDir)), '/');
+            $depth = $relDir === '' ? 0 : substr_count($relDir, '/') + 1;
+            $prefix = str_repeat('../', $depth);
+        }
+    } else {
+        $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+        if (preg_match('#/(admin|user|superadmin|member|franchise)(/|$)#i', $script)) {
+            $prefix = '../';
+        }
     }
-    return ($inSubdir ? '../' : '') . $rel;
+    return $prefix . $rel;
 }
 
 function company_logo_url(): ?string

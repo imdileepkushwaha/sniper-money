@@ -28,6 +28,8 @@ if (!empty($_SESSION['user_id'])) {
 ensure_member_registration_columns($pdo);
 
 $company = setting('company_name', 'Binary MLM');
+$logoUrl = company_logo_url();
+$favUrl = company_favicon_url();
 $errors = [];
 $success = false;
 $createdCode = '';
@@ -253,24 +255,33 @@ $months = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create Account | <?= e($company) ?></title>
+    <title>Open trading ID | <?= e($company) ?></title>
+    <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/user.css') ?>">
+    <link rel="stylesheet" href="assets/css/register-trading.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/register-trading.css') ?>">
     <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
 <body class="ureg-body">
 <div class="ureg">
     <header class="ureg-top">
-        <a href="login.php" class="ureg-brand"><?= e($company) ?></a>
-        <a href="login.php" class="ureg-top-link">Already have an account? <strong>Sign In</strong></a>
+        <a href="../index.php" class="ureg-brand">
+            <?php if ($logoUrl): ?>
+            <img src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">
+            <?php else: ?>
+            <?= e($company) ?>
+            <?php endif; ?>
+        </a>
+        <a href="login.php" class="ureg-top-link">Already have an ID? <strong>Sign In</strong></a>
     </header>
 
     <main class="ureg-main">
         <div class="ureg-intro">
-            <h1>Create Your Account</h1>
-            <p>Join <?= e($company) ?> and start building your network.</p>
+            <p class="ureg-kicker">Open trading ID</p>
+            <h1>Create your desk account</h1>
+            <p>Join <?= e($company) ?> and start tracking margin, team, and payouts.</p>
         </div>
 
         <nav class="ureg-steps" aria-label="Registration steps">
@@ -509,8 +520,8 @@ $months = [
             </section>
 
             <div class="ureg-actions">
-                <button type="submit" class="ureg-submit">Create Account</button>
-                <p class="ureg-foot">Already have an account? <a href="login.php">Sign In</a></p>
+                <button type="submit" class="ureg-submit">Open trading ID</button>
+                <p class="ureg-foot">Already have an ID? <a href="login.php">Sign In</a></p>
             </div>
         </form>
     </main>

@@ -69,8 +69,8 @@ if (!headers_sent()) {
 }
 
 if (session_status() === PHP_SESSION_NONE) {
-    // Keep PHP session cookie alive long enough; idle logout is enforced in-app (15 min).
-    ini_set('session.gc_maxlifetime', (string) max(1800, (int) ini_get('session.gc_maxlifetime')));
+    // Keep PHP session files alive long enough for admin/superadmin 2-hour idle logout.
+    ini_set('session.gc_maxlifetime', (string) max(7200, (int) ini_get('session.gc_maxlifetime')));
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     session_set_cookie_params([
@@ -83,8 +83,31 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-/** Idle timeout in seconds (15 minutes). */
+/** Default idle timeout in seconds (15 minutes) for member/user/franchise. */
 define('SESSION_IDLE_TIMEOUT', 15 * 60);
+
+/** Admin and Super Admin idle timeout in seconds (2 hours). */
+define('SESSION_IDLE_TIMEOUT_ADMIN', 2 * 60 * 60);
+
+/** Idle timeout for a session scope. */
+function session_idle_timeout(string $scope): int
+{
+    if ($scope === 'admin' || $scope === 'superadmin') {
+        return SESSION_IDLE_TIMEOUT_ADMIN;
+    }
+    return SESSION_IDLE_TIMEOUT;
+}
+
+/** Human label for an idle timeout, used in expiry messages. */
+function session_idle_timeout_label(int $seconds): string
+{
+    if ($seconds >= 3600 && $seconds % 3600 === 0) {
+        $hours = (int) ($seconds / 3600);
+        return $hours === 1 ? '1 hour' : $hours . ' hours';
+    }
+    $minutes = max(1, (int) round($seconds / 60));
+    return $minutes === 1 ? '1 minute' : $minutes . ' minutes';
+}
 
 /**
  * Record last activity for a session scope (user|admin|member).
@@ -129,9 +152,10 @@ function session_enforce_idle(string $scope, string $loginUrl): void
     $now = time();
     $last = (int) ($_SESSION[$activityKey] ?? 0);
 
-    if ($last > 0 && ($now - $last) > SESSION_IDLE_TIMEOUT) {
+    $timeout = session_idle_timeout($scope);
+    if ($last > 0 && ($now - $last) > $timeout) {
         session_clear_scope($scope);
-        flash('error', 'Your session expired after 15 minutes of inactivity. Please sign in again.');
+        flash('error', 'Your session expired after ' . session_idle_timeout_label($timeout) . ' of inactivity. Please sign in again.');
         header('Location: ' . $loginUrl);
         exit;
     }

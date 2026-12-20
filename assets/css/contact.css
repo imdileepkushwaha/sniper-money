@@ -1,34 +1,33 @@
-/* Contact page — extends landing theme */
+/* Contact page — trading terminal theme */
 
 .lp-contact .lp-header {
-    background: rgba(7, 16, 24, 0.88);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(7, 11, 16, 0.94);
 }
 
 .lp-contact-hero {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    padding: clamp(7rem, 12vw, 9rem) 0 clamp(3rem, 6vw, 4.25rem);
-    color: #f4f7fa;
+    padding: clamp(8.2rem, 13vw, 10rem) 0 clamp(2.6rem, 5vw, 3.6rem);
+    color: #e8eef4;
 }
 
 .lp-contact-hero-stage {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: linear-gradient(145deg, #050a10 0%, #0b1722 42%, #123041 78%, #0d2a28 100%);
+    background:
+        radial-gradient(50% 40% at 80% 20%, rgba(224, 184, 74, 0.14), transparent 60%),
+        linear-gradient(180deg, #070b10 0%, #0b1218 100%);
 }
 
 .lp-contact-hero-wash {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(70% 60% at 82% 30%, rgba(18, 129, 122, 0.36), transparent 58%),
-        radial-gradient(50% 45% at 12% 85%, rgba(225, 29, 72, 0.2), transparent 55%),
-        radial-gradient(40% 35% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%);
+    background-image:
+        linear-gradient(rgba(232, 238, 244, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232, 238, 244, 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
 }
 
 .lp-contact-hero-inner {
@@ -37,15 +36,13 @@
     max-width: 40rem;
 }
 
-.lp-contact-kicker {
-    color: #5eead4;
-}
+.lp-contact-kicker { color: #e0b84a; }
 
 .lp-contact-hero h1 {
     margin: 0 0 0.85rem;
     font-family: var(--lp-display);
     font-size: clamp(2.2rem, 5vw, 3.4rem);
-    font-weight: 750;
+    font-weight: 700;
     letter-spacing: -0.045em;
     line-height: 1.05;
     color: #fff;
@@ -53,18 +50,16 @@
 
 .lp-contact-lead {
     margin: 0;
-    font-family: var(--lp-serif);
-    font-size: clamp(1.08rem, 2vw, 1.3rem);
+    font-size: clamp(1.05rem, 2vw, 1.22rem);
     line-height: 1.45;
-    color: rgba(244, 247, 250, 0.7);
+    color: #8b9aab;
     max-width: 34rem;
 }
 
 .lp-contact-body {
-    background:
-        linear-gradient(180deg, #edf2f5 0%, var(--lp-paper) 40%, #fff 100%);
-    padding-top: clamp(2.5rem, 5vw, 3.75rem);
-    padding-bottom: clamp(3.5rem, 7vw, 5rem);
+    background: #0c1219;
+    padding-top: clamp(2.2rem, 5vw, 3.4rem);
+    padding-bottom: clamp(3.2rem, 7vw, 4.6rem);
 }
 
 .lp-contact-layout {
@@ -79,30 +74,27 @@
     margin: 0 0 0.55rem;
     font-family: var(--lp-display);
     font-size: clamp(1.55rem, 2.8vw, 2rem);
-    font-weight: 750;
+    font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.1;
-    color: var(--lp-ink);
+    color: #fff;
 }
 
 .lp-contact-reach-sub {
     margin: 0 0 1.75rem;
-    color: var(--lp-muted);
+    color: #8b9aab;
     font-size: 1.02rem;
     line-height: 1.5;
     max-width: 28rem;
 }
 
-.lp-contact-rows {
-    display: grid;
-    gap: 0;
-}
+.lp-contact-rows { display: grid; gap: 0; }
 
 .lp-contact-row {
     display: grid;
     gap: 0.2rem;
     padding: 1rem 0;
-    border-top: 1px solid var(--lp-line);
+    border-top: 1px solid rgba(232, 238, 244, 0.1);
     color: inherit;
 }
 
@@ -112,12 +104,12 @@
 }
 
 .lp-contact-row-label {
-    font-family: var(--lp-display);
+    font-family: var(--lp-mono);
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--lp-muted);
+    color: #8b9aab;
 }
 
 .lp-contact-row-value {
@@ -125,25 +117,21 @@
     font-size: 1.05rem;
     font-weight: 650;
     letter-spacing: -0.02em;
-    color: var(--lp-ink);
+    color: #fff;
     word-break: break-word;
 }
 
-a.lp-contact-row:hover .lp-contact-row-value {
-    color: var(--lp-teal);
-}
+a.lp-contact-row:hover .lp-contact-row-value { color: #e0b84a; }
 
 .lp-contact-map {
     margin-top: 0.35rem;
     width: fit-content;
     font-size: 0.88rem;
     font-weight: 700;
-    color: var(--lp-teal);
+    color: #2dd4bf;
 }
 
-.lp-contact-map:hover {
-    color: var(--lp-ink);
-}
+.lp-contact-map:hover { color: #e0b84a; }
 
 .lp-contact-social {
     display: flex;
@@ -151,45 +139,33 @@ a.lp-contact-row:hover .lp-contact-row-value {
     gap: 0.65rem 1.15rem;
     margin-top: 1.5rem;
     padding-top: 1.25rem;
-    border-top: 1px solid var(--lp-line);
+    border-top: 1px solid rgba(232, 238, 244, 0.1);
 }
 
 .lp-contact-social a {
     font-family: var(--lp-display);
     font-size: 0.9rem;
     font-weight: 650;
-    letter-spacing: -0.01em;
-    color: var(--lp-muted);
+    color: #8b9aab;
     border-bottom: 1px solid transparent;
-    transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .lp-contact-social a:hover {
-    color: var(--lp-ink);
-    border-bottom-color: var(--lp-teal);
+    color: #fff;
+    border-bottom-color: #e0b84a;
 }
 
-/* Form panel — interaction surface */
 .lp-contact-form-panel {
     padding: clamp(1.5rem, 3vw, 2.15rem);
-    border-radius: 24px;
-    border: 1px solid var(--lp-line);
-    background: #fff;
-    box-shadow: 0 20px 50px rgba(8, 16, 24, 0.06);
+    border-radius: 16px;
+    border: 1px solid rgba(232, 238, 244, 0.1);
+    background: #101820;
 }
 
-.lp-contact-form-panel > .lp-kicker {
-    margin-bottom: 0.55rem;
-}
+.lp-contact-form-panel > .lp-kicker { margin-bottom: 0.55rem; }
+.lp-contact-form-panel > h2 { margin-bottom: 1.35rem; }
 
-.lp-contact-form-panel > h2 {
-    margin-bottom: 1.35rem;
-}
-
-.lp-contact-form {
-    display: grid;
-    gap: 1rem;
-}
+.lp-contact-form { display: grid; gap: 1rem; }
 
 .lp-contact-form-grid {
     display: grid;
@@ -197,30 +173,26 @@ a.lp-contact-row:hover .lp-contact-row-value {
     gap: 1rem;
 }
 
-.lp-field {
-    display: grid;
-    gap: 0.4rem;
-}
+.lp-field { display: grid; gap: 0.4rem; }
 
 .lp-field span {
-    font-family: var(--lp-display);
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-family: var(--lp-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--lp-muted);
+    color: #8b9aab;
 }
 
 .lp-field input,
 .lp-field textarea {
     width: 100%;
     padding: 0.85rem 1rem;
-    border: 1px solid var(--lp-line);
-    border-radius: 14px;
+    border: 1px solid rgba(232, 238, 244, 0.12);
+    border-radius: 10px;
     font: inherit;
-    color: var(--lp-ink);
-    background: var(--lp-fog);
-    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    color: #e8eef4;
+    background: #0c1219;
 }
 
 .lp-field textarea {
@@ -232,9 +204,8 @@ a.lp-contact-row:hover .lp-contact-row-value {
 .lp-field input:focus,
 .lp-field textarea:focus {
     outline: none;
-    background: #fff;
-    border-color: rgba(18, 129, 122, 0.45);
-    box-shadow: 0 0 0 3px rgba(18, 129, 122, 0.12);
+    border-color: rgba(224, 184, 74, 0.55);
+    box-shadow: 0 0 0 3px rgba(224, 184, 74, 0.12);
 }
 
 .lp-contact-form .lp-btn {
@@ -248,41 +219,36 @@ a.lp-contact-row:hover .lp-contact-row-value {
 .lp-alert {
     margin: 0 0 1.15rem;
     padding: 0.9rem 1rem;
-    border-radius: 14px;
+    border-radius: 10px;
     font-size: 0.95rem;
     line-height: 1.45;
     border: 1px solid transparent;
 }
 
 .lp-alert-ok {
-    background: rgba(18, 129, 122, 0.1);
-    border-color: rgba(18, 129, 122, 0.22);
-    color: #0f5c57;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.28);
+    color: #86efac;
 }
 
 .lp-alert-err {
-    background: rgba(225, 29, 72, 0.08);
-    border-color: rgba(225, 29, 72, 0.2);
-    color: #9f1239;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.28);
+    color: #fca5a5;
 }
 
 .lp-alert-info {
-    background: rgba(8, 16, 24, 0.04);
-    border-color: var(--lp-line);
-    color: var(--lp-ink-2);
+    background: rgba(232, 238, 244, 0.05);
+    border-color: rgba(232, 238, 244, 0.1);
+    color: #e8eef4;
 }
 
 @media (max-width: 900px) {
-    .lp-contact-layout {
-        grid-template-columns: 1fr;
-    }
+    .lp-contact-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-    .lp-contact-form-grid {
-        grid-template-columns: 1fr;
-    }
-
+    .lp-contact-form-grid { grid-template-columns: 1fr; }
     .lp-contact-form .lp-btn {
         width: 100%;
         justify-self: stretch;

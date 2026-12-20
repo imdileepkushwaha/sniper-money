@@ -105,44 +105,90 @@ if ($flash && $flash['type'] === 'error' && (
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/user.css') ?>">
+    <link rel="stylesheet" href="assets/css/login-trading.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/login-trading.css') ?>">
     <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
 <body class="ulog-body<?= $portalLocked ? ' is-maintenance' : '' ?>">
 <div class="ulog"<?= $portalLocked ? ' aria-hidden="true"' : '' ?>>
     <div class="ulog-stage" aria-hidden="true">
-        <span class="ulog-blade ulog-blade-a"></span>
-        <span class="ulog-blade ulog-blade-b"></span>
-        <span class="ulog-blade ulog-blade-c"></span>
-        <span class="ulog-dots"></span>
+        <span class="ulog-grid"></span>
     </div>
 
-    <aside class="ulog-rail" aria-hidden="true">
-        <svg class="ulog-tree" viewBox="0 0 280 520" fill="none">
-            <path class="ulog-tree-line" d="M140 40 V160 M140 160 L60 260 M140 160 L220 260 M60 260 V340 M220 260 V340 M60 340 L30 420 M60 340 L90 420 M220 340 L190 420 M220 340 L250 420"/>
-            <circle class="ulog-tree-dot is-core" cx="140" cy="40" r="10"/>
-            <circle class="ulog-tree-dot" cx="140" cy="160" r="8"/>
-            <circle class="ulog-tree-dot" cx="60" cy="260" r="7"/>
-            <circle class="ulog-tree-dot" cx="220" cy="260" r="7"/>
-            <circle class="ulog-tree-dot" cx="60" cy="340" r="6"/>
-            <circle class="ulog-tree-dot" cx="220" cy="340" r="6"/>
-            <circle class="ulog-tree-dot" cx="30" cy="420" r="5"/>
-            <circle class="ulog-tree-dot" cx="90" cy="420" r="5"/>
-            <circle class="ulog-tree-dot" cx="190" cy="420" r="5"/>
-            <circle class="ulog-tree-dot" cx="250" cy="420" r="5"/>
-        </svg>
-        <p class="ulog-rail-copy">Build left.<br>Grow right.<br>Earn both.</p>
+    <aside class="ulog-rail">
+        <div class="ulog-rail-top">
+            <div>
+                <strong>SNP / USDT</strong>
+                <div>Member desk</div>
+            </div>
+            <span>+2.48%</span>
+        </div>
+        <div class="ulog-chart" aria-hidden="true">
+            <svg viewBox="0 0 420 210">
+                <g stroke="rgba(232,238,244,0.08)" stroke-width="1">
+                    <path d="M0 35H420M0 80H420M0 125H420M0 170H420"/>
+                </g>
+                <path d="M8 150 C 50 142, 80 118, 120 126 S 180 96, 220 104 S 280 72, 330 82 S 390 54, 412 48" fill="none" stroke="#22c55e" stroke-width="2.2"/>
+                <g>
+                    <line x1="42" y1="118" x2="42" y2="168" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="36" y="128" width="12" height="26" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="82" y1="108" x2="82" y2="160" stroke="#ef4444" stroke-width="2"/>
+                    <rect x="76" y="120" width="12" height="24" fill="#ef4444"/>
+                </g>
+                <g>
+                    <line x1="122" y1="96" x2="122" y2="148" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="116" y="106" width="12" height="28" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="162" y1="102" x2="162" y2="154" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="156" y="112" width="12" height="24" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="202" y1="86" x2="202" y2="140" stroke="#ef4444" stroke-width="2"/>
+                    <rect x="196" y="98" width="12" height="26" fill="#ef4444"/>
+                </g>
+                <g>
+                    <line x1="242" y1="74" x2="242" y2="128" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="236" y="84" width="12" height="28" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="282" y1="68" x2="282" y2="122" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="276" y="78" width="12" height="26" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="322" y1="78" x2="322" y2="130" stroke="#ef4444" stroke-width="2"/>
+                    <rect x="316" y="88" width="12" height="24" fill="#ef4444"/>
+                </g>
+                <g>
+                    <line x1="362" y1="58" x2="362" y2="112" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="356" y="68" width="12" height="28" fill="#22c55e"/>
+                </g>
+                <g>
+                    <line x1="398" y1="46" x2="398" y2="98" stroke="#22c55e" stroke-width="2"/>
+                    <rect x="392" y="56" width="12" height="26" fill="#22c55e"/>
+                </g>
+            </svg>
+        </div>
+        <p class="ulog-rail-copy">Snipe the move.<br><em>Open your desk.</em></p>
+        <div class="ulog-rail-stats">
+            <div><small>Margin</small><strong>0.50%</strong></div>
+            <div><small>Cap</small><strong>2X</strong></div>
+            <div><small>Desk</small><strong>USDT</strong></div>
+        </div>
     </aside>
 
     <main class="ulog-main">
         <a href="../index.php" class="ulog-home">← Back to home</a>
-        <p class="ulog-kicker">Member access</p>
+        <p class="ulog-kicker">Member desk access</p>
         <?php if ($logoUrl): ?>
         <img class="ulog-logo" src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">
-        <?php endif; ?>
+        <?php else: ?>
         <p class="ulog-brand"><?= e($company) ?></p>
-        <h1 class="ulog-title">Sign in to your network desk</h1>
+        <?php endif; ?>
+        <h1 class="ulog-title">Sign in to your trading desk</h1>
         <p class="ulog-lead">Use your Member ID to continue.</p>
 
         <?php if ($flash):
@@ -176,13 +222,13 @@ if ($flash && $flash['type'] === 'error' && (
             </div>
 
             <button type="submit" class="ulog-submit"<?= $portalLocked ? ' disabled' : '' ?>>
-                <span>Continue to dashboard</span>
+                <span>Enter trading desk</span>
                 <span class="ulog-submit-arrow" aria-hidden="true">→</span>
             </button>
         </form>
 
         <footer class="ulog-foot">
-            <p><?php if (ops_registration_open()): ?>New here? <a href="register.php">Create an account</a> &bull; <?php endif; ?><a href="../franchise/login.php">Franchise Login</a></p>
+            <p><?php if (ops_registration_open()): ?>New here? <a href="register.php">Open an ID</a> &bull; <?php endif; ?><a href="../franchise/login.php">Franchise Login</a></p>
             <p class="ulog-copy">&copy; <?= date('Y') ?> <?= e($company) ?></p>
         </footer>
     </main>
