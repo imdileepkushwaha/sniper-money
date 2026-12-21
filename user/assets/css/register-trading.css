@@ -1,13 +1,21 @@
-/* Member registration — Sniper Money trading terminal */
+/* Member registration — mobile app shell (welcome / login style) */
+html {
+    background: #04070a;
+}
+
 .ureg-body {
     margin: 0;
+    width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     font-family: "IBM Plex Sans", system-ui, sans-serif;
     color: #e8eef4;
     background:
-        radial-gradient(50% 40% at 12% 0%, rgba(224, 184, 74, 0.12), transparent 55%),
-        radial-gradient(40% 30% at 100% 10%, rgba(34, 197, 94, 0.08), transparent 50%),
-        #070b10;
+        radial-gradient(40% 30% at 50% 0%, rgba(224, 184, 74, 0.08), transparent 60%),
+        #04070a;
+    overflow-x: hidden;
+    display: grid;
+    place-items: center;
 }
 
 .ureg-body::before {
@@ -15,6 +23,7 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
+    z-index: 0;
     background-image:
         linear-gradient(rgba(232, 238, 244, 0.04) 1px, transparent 1px),
         linear-gradient(90deg, rgba(232, 238, 244, 0.04) 1px, transparent 1px);
@@ -23,11 +32,24 @@
 }
 
 .ureg {
+    --ureg-shell: 430px;
     position: relative;
     z-index: 1;
-    max-width: 920px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--ureg-shell);
+    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 auto;
-    padding: 1.25rem 1.15rem 2.6rem;
+    padding: 0.9rem 0.95rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background:
+        radial-gradient(50% 40% at 12% 0%, rgba(224, 184, 74, 0.12), transparent 55%),
+        radial-gradient(40% 30% at 100% 10%, rgba(34, 197, 94, 0.08), transparent 50%),
+        #070b10;
+    box-shadow: 0 0 0 1px rgba(232, 238, 244, 0.06);
 }
 
 .ureg-top {
@@ -54,8 +76,8 @@
 }
 
 .ureg-brand img {
-    max-width: 150px;
-    max-height: 56px;
+    max-width: 118px;
+    max-height: 46px;
     object-fit: contain;
 }
 
@@ -222,8 +244,8 @@
 
 .ureg-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.95rem 1rem;
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
 }
 
 .ureg-field { display: grid; gap: 0.4rem; }
@@ -257,6 +279,7 @@
 .ureg-input-ico input,
 .ureg-input-ico select,
 .ureg-name-split > select {
+    font-size: 16px; /* prevent iOS zoom */
     width: 100%;
     padding: 0.75rem 0.9rem 0.75rem 2.55rem;
     border: 1px solid rgba(232, 238, 244, 0.12);
@@ -616,7 +639,8 @@
 
 .ureg-submit {
     width: 100%;
-    max-width: 360px;
+    max-width: 100%;
+    min-height: 48px;
     padding: 0.95rem 1.25rem;
     border: 0;
     border-radius: 10px;
@@ -645,15 +669,38 @@
 
 .ureg-foot a:hover { text-decoration: underline; }
 
-@media (max-width: 720px) {
-    .ureg-grid,
-    .ureg-pos-grid,
-    .ureg-dob-grid { grid-template-columns: 1fr; }
-    .ureg-step-label { display: none; }
-    .ureg-top-link { font-size: 0.8rem; }
+.ureg-pos-grid,
+.ureg-dob-grid {
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 520px) {
+    .ureg-body {
+        padding: 1.25rem 0;
+    }
+
+    .ureg {
+        min-height: min(860px, calc(100vh - 2.5rem));
+        border-radius: 24px;
+    }
+
+    .ureg-pos-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ureg-dob-grid {
+        grid-template-columns: 1fr 1fr 1fr;
+    }
 }
 
 @media (max-width: 520px) {
+    .ureg-step-label { display: none; }
+    .ureg-top-link { font-size: 0.78rem; }
+    .ureg-top {
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.75rem;
+    }
     .ureg-dialog-foot { flex-direction: column-reverse; }
     .ureg-dialog-btn { width: 100%; }
 }

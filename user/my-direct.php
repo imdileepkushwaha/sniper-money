@@ -5,7 +5,8 @@ require_once __DIR__ . '/includes/header.php';
 
 $uid = (int) $user['id'];
 $q = trim($_GET['q'] ?? '');
-$rows = team_get_directs($pdo, $uid);
+$allRows = team_get_directs($pdo, $uid);
+$rows = $allRows;
 
 if ($q !== '') {
     $ql = mb_strtolower($q);
@@ -15,104 +16,157 @@ if ($q !== '') {
     }));
 }
 
-$total = count($rows);
-$active = count(array_filter($rows, static fn ($m) => member_is_active($m)));
-$leftSum = array_sum(array_map(fn ($m) => (int) $m['left_count'], $rows));
-$rightSum = array_sum(array_map(fn ($m) => (int) $m['right_count'], $rows));
+$total = count($allRows);
+$active = count(array_filter($allRows, static fn ($m) => member_is_active($m)));
+$inactive = max(0, $total - $active);
+$leftSum = array_sum(array_map(fn ($m) => (int) $m['left_count'], $allRows));
+$rightSum = array_sum(array_map(fn ($m) => (int) $m['right_count'], $allRows));
+$useBinary = plan_uses_binary();
 ?>
-<div class="up-page-head">
-    <div>
+<div class="tm">
+    <div class="tm-top">
+        <a href="my-network.php" class="tm-back" aria-label="Back to My Network">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>My Direct</h1>
-        <p>Members you personally sponsored (referral tree).</p>
+        <span class="tm-top-spacer" aria-hidden="true"></span>
     </div>
-    <a href="my-downline.php" class="up-btn up-btn-outline">View Downline</a>
-</div>
 
-<div class="team-stats">
-    <article class="team-stat g-purple">
-        <span class="team-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></span>
-        <div>
-            <span class="team-stat-label">Total Direct</span>
-            <strong><?= $total ?></strong>
+    <section class="tm-hero">
+        <span class="tm-hero-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        </span>
+        <div class="tm-hero-copy">
+            <strong><?= e($user['full_name']) ?></strong>
+            <small><?= e($user['member_id']) ?> · Level 1 referrals</small>
+            <p>Members you personally sponsored.</p>
         </div>
-    </article>
-    <article class="team-stat g-green">
-        <span class="team-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
-        <div>
-            <span class="team-stat-label">Active</span>
-            <strong><?= $active ?></strong>
-        </div>
-    </article>
-    <article class="team-stat g-orange">
-        <span class="team-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg></span>
-        <div>
-            <span class="team-stat-label">Left Team Sum</span>
-            <strong><?= $leftSum ?></strong>
-        </div>
-    </article>
-    <article class="team-stat g-blue">
-        <span class="team-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg></span>
-        <div>
-            <span class="team-stat-label">Right Team Sum</span>
-            <strong><?= $rightSum ?></strong>
-        </div>
-    </article>
-</div>
+    </section>
 
-<section class="team-card">
-    <div class="team-banner is-gold">
-        <div class="team-banner-main">
-            <span class="team-banner-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-            </span>
-            <div>
-                <span class="team-banner-kicker">Referral network</span>
-                <h2>Direct Members</h2>
+    <div class="tm-stats">
+        <article class="tm-stat is-paid">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+                <span class="tm-stat-label">Total direct</span>
             </div>
-        </div>
-        <form method="get" class="team-search on-dark">
-            <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, ID, phone…">
-            <button type="submit" class="up-btn up-btn-primary">Search</button>
-            <?php if ($q !== ''): ?><a href="my-direct.php" class="up-btn team-btn-ghost">Reset</a><?php endif; ?>
-        </form>
+            <strong><?= (int) $total ?></strong>
+            <small>Sponsored members</small>
+        </article>
+        <article class="tm-stat is-total">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+                <span class="tm-stat-label">Active</span>
+            </div>
+            <strong><?= (int) $active ?></strong>
+            <small><?= (int) $inactive ?> inactive</small>
+        </article>
+        <?php if ($useBinary): ?>
+        <article class="tm-stat is-pending">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+                <span class="tm-stat-label">Left team</span>
+            </div>
+            <strong><?= (int) $leftSum ?></strong>
+            <small>Direct left sum</small>
+        </article>
+        <article class="tm-stat is-wallet">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+                <span class="tm-stat-label">Right team</span>
+            </div>
+            <strong><?= (int) $rightSum ?></strong>
+            <small>Direct right sum</small>
+        </article>
+        <?php else: ?>
+        <article class="tm-stat is-pending">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V8"/></svg>
+                </span>
+                <span class="tm-stat-label">Showing</span>
+            </div>
+            <strong><?= count($rows) ?></strong>
+            <small><?= $q !== '' ? 'Search results' : 'All directs' ?></small>
+        </article>
+        <article class="tm-stat is-wallet">
+            <div class="tm-stat-head">
+                <span class="tm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+                </span>
+                <span class="tm-stat-label">Inactive</span>
+            </div>
+            <strong><?= (int) $inactive ?></strong>
+            <small>Not active yet</small>
+        </article>
+        <?php endif; ?>
     </div>
 
-    <?php if (!$rows): ?>
-        <div class="team-empty-state">
-            <span class="team-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></span>
-            <strong>No direct members yet</strong>
-            <p>Share your Left / Right referral links from the dashboard to grow your team.</p>
-        </div>
-    <?php else: ?>
-        <div class="team-list">
-            <?php foreach ($rows as $i => $m):
-                $ini = user_initials((string) $m['full_name']);
-                $photo = user_photo_url($m['photo'] ?? null);
-                ?>
-                <article class="team-row">
-                    <div class="team-row-left">
-                        <span class="team-idx"><?= $i + 1 ?></span>
-                        <?php if ($photo): ?>
-                            <div class="team-ava has-photo"><img src="<?= e($photo) ?>" alt=""></div>
-                        <?php else: ?>
-                            <div class="team-ava"><?= e($ini) ?></div>
-                        <?php endif; ?>
-                        <div class="team-row-copy">
-                            <strong><?= e($m['full_name']) ?></strong>
-                            <span><?= e($m['member_id']) ?> · @<?= e($m['username']) ?></span>
-                            <?php if (!empty($m['phone'])): ?><span class="team-phone"><?= e($m['phone']) ?></span><?php endif; ?>
+    <nav class="tm-switch" aria-label="Team pages">
+        <a href="my-network.php">Network</a>
+        <a href="my-direct.php" class="is-on">Direct</a>
+        <a href="my-downline.php">Downline</a>
+        <?php if (!empty($featLevel)): ?>
+        <a href="level-tree.php">Level</a>
+        <?php endif; ?>
+    </nav>
+
+    <section class="tm-card up-match-card">
+        <?php user_panel_head('blue', 'Level 1', 'Direct members', 'users', '<a href="my-downline.php" class="tm-mini">Downline</a>'); ?>
+        <div class="up-panel-body">
+        <form method="get" class="tm-search">
+            <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, ID, phone…">
+            <button type="submit">Search</button>
+        </form>
+        <?php if ($q !== ''): ?>
+            <a href="my-direct.php" class="tm-reset">Clear search</a>
+        <?php endif; ?>
+
+        <?php if (!$rows): ?>
+            <div class="tm-empty">
+                <strong><?= $q !== '' ? 'No matching directs' : 'No direct members yet' ?></strong>
+                <p><?= $q !== '' ? 'Try another name, ID or phone.' : 'Share your invite link to grow your team.' ?></p>
+            </div>
+        <?php else: ?>
+            <div class="tm-list">
+                <?php foreach ($rows as $m):
+                    $ini = user_initials((string) $m['full_name']);
+                    $photo = user_photo_url($m['photo'] ?? null);
+                    ?>
+                    <article class="tm-member">
+                        <div class="tm-member-top">
+                            <?php if ($photo): ?>
+                                <div class="tm-ava has-photo"><img src="<?= e($photo) ?>" alt=""></div>
+                            <?php else: ?>
+                                <div class="tm-ava"><?= e($ini) ?></div>
+                            <?php endif; ?>
+                            <div class="tm-member-copy">
+                                <strong><?= e($m['full_name']) ?></strong>
+                                <span><?= e($m['member_id']) ?> · @<?= e($m['username']) ?></span>
+                                <?php if (!empty($m['phone'])): ?><span><?= e($m['phone']) ?></span><?php endif; ?>
+                            </div>
+                            <?= team_status_pill($m) ?>
                         </div>
-                    </div>
-                    <div class="team-row-meta">
-                        <span class="team-chip"><?= e(ucfirst((string) ($m['position'] ?: '—'))) ?></span>
-                        <span class="team-chip soft"><?= e($m['package_name'] ?? 'No package') ?></span>
-                        <span class="team-chip soft">L/R <?= (int) $m['left_count'] ?>/<?= (int) $m['right_count'] ?></span>
-                        <?= team_status_pill($m) ?>
-                        <time><?= e(app_datetime($m['join_date'], 'd M Y')) ?></time>
-                    </div>
-                </article>
-            <?php endforeach; ?>
+                        <div class="tm-meta">
+                            <?php if ($useBinary): ?>
+                            <span><?= e(ucfirst((string) ($m['position'] ?: '—'))) ?></span>
+                            <span>L/R <?= (int) $m['left_count'] ?>/<?= (int) $m['right_count'] ?></span>
+                            <?php endif; ?>
+                            <span><?= e($m['package_name'] ?? 'No package') ?></span>
+                            <span><?= e(app_datetime($m['join_date'], 'd M Y')) ?></span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
         </div>
-    <?php endif; ?>
-</section>
+    </section>
+</div>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

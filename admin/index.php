@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/closing.php';
+require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Dashboard';
 require_once __DIR__ . '/../includes/header.php';
 
@@ -12,6 +14,15 @@ $totalCommissions = (float) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM com
 $totalPaidOut = (float) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM withdrawals WHERE status IN ('approved','paid')")->fetchColumn();
 $todayJoins = (int) $pdo->query("SELECT COUNT(*) FROM members WHERE DATE(join_date) = CURDATE()")->fetchColumn();
 $walletTotal = (float) $pdo->query("SELECT COALESCE(SUM(wallet_balance),0) FROM members")->fetchColumn();
+if (sniper_plan_enabled()) {
+    $walletTotal = 0.0;
+    if (wallet_enabled(sniper_plan_working_wallet())) {
+        $walletTotal += wallet_sum_all($pdo, sniper_plan_working_wallet());
+    }
+    if (wallet_enabled(sniper_plan_trade_wallet())) {
+        $walletTotal += wallet_sum_all($pdo, sniper_plan_trade_wallet());
+    }
+}
 $newsCount = (int) $pdo->query("SELECT COUNT(*) FROM news WHERE status = 'active'")->fetchColumn();
 $pendingComm = (int) $pdo->query("SELECT COUNT(*) FROM commissions WHERE status = 'pending'")->fetchColumn();
 

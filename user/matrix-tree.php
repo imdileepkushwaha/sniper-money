@@ -51,9 +51,12 @@ $render = static function (array $branch) use (&$render, $width): void {
         <p>Your <?= (int) $width ?>× matrix downline (spillover placement)</p>
     </div>
 </div>
-<div class="up-card">
+<div class="up-card up-panel-card up-match-card">
+    <?php user_panel_head('blue', 'Team', 'Matrix Tree', 'users'); ?>
+    <div class="up-panel-body">
     <div class="mtx-tree">
         <?php $render($tree); ?>
+    </div>
     </div>
 </div>
 <style>

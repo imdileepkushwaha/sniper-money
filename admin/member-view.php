@@ -3,6 +3,8 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/activation.php';
 require_once __DIR__ . '/../includes/closing.php';
 require_once __DIR__ . '/../includes/withdrawal.php';
+require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Member Details';
 
 $showBinary = plan_uses_binary();
@@ -112,6 +114,17 @@ $ct = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM commissions WHERE membe
 $ct->execute([$id]);
 $commTotal = (float) $ct->fetchColumn();
 
+$sniperOn = sniper_plan_enabled();
+$sniperPlan = null;
+$workingBal = (float) ($member['wallet_balance'] ?? 0);
+$tradeBal = 0.0;
+if ($sniperOn) {
+    sniper_plan_ensure_schema($pdo);
+    $sniperPlan = sniper_plan_load($pdo, $id);
+    $workingBal = wallet_balance($pdo, $id, sniper_plan_working_wallet());
+    $tradeBal = wallet_balance($pdo, $id, sniper_plan_trade_wallet());
+}
+
 require_once __DIR__ . '/../includes/header.php';
 
 $effectiveStatus = member_effective_status($member);
@@ -214,9 +227,15 @@ $effectiveStatus = member_effective_status($member);
     </div>
     <?php endif; ?>
     <div class="mv-kpi g-red">
-        <span class="mv-kpi-label">Wallet</span>
-        <strong><?= currency((float)$member['wallet_balance']) ?></strong>
+        <span class="mv-kpi-label"><?= $sniperOn ? 'Working Wallet' : 'Wallet' ?></span>
+        <strong><?= currency($sniperOn ? $workingBal : (float)$member['wallet_balance']) ?></strong>
     </div>
+    <?php if ($sniperOn): ?>
+    <div class="mv-kpi g-orange">
+        <span class="mv-kpi-label">Trade Margin</span>
+        <strong><?= currency($tradeBal) ?></strong>
+    </div>
+    <?php endif; ?>
     <div class="mv-kpi g-mint">
         <span class="mv-kpi-label">Total Earnings</span>
         <strong><?= currency((float)$member['total_earnings']) ?></strong>
@@ -231,7 +250,28 @@ $effectiveStatus = member_effective_status($member);
                 <div class="mv-detail"><span>Username</span><strong><?= e($member['username']) ?></strong></div>
                 <div class="mv-detail"><span>Email</span><strong><?= e($member['email']) ?></strong></div>
                 <div class="mv-detail"><span>Phone</span><strong><?= e($member['phone'] ?: '—') ?></strong></div>
-                <div class="mv-detail"><span>Package</span><strong><?= e($member['package_name'] ?? '—') ?><?= $member['package_amount'] ? ' (' . currency((float)$member['package_amount']) . ')' : '' ?></strong></div>
+                <div class="mv-detail"><span><?= $sniperOn ? 'Principal' : 'Package' ?></span><strong><?php
+                    if ($sniperOn && $sniperPlan) {
+                        echo currency((float) $sniperPlan['principal_amount']);
+                    } else {
+                        echo e($member['package_name'] ?? '—') . ($member['package_amount'] ? ' (' . currency((float)$member['package_amount']) . ')' : '');
+                    }
+                ?></strong></div>
+                <?php if ($sniperOn && $sniperPlan): ?>
+                <div class="mv-detail"><span>Daily rate</span><strong><?= e(rtrim(rtrim(number_format((float) $sniperPlan['margin_rate'], 4, '.', ''), '0'), '.')) ?>%</strong></div>
+                <div class="mv-detail"><span>Levels open</span><strong><?= (int) $sniperPlan['levels_open'] ?></strong></div>
+                <div class="mv-detail"><span>Booster</span><strong><?php
+                    if (!empty($sniperPlan['team_booster_at'])) {
+                        echo 'Team booster';
+                    } elseif (!empty($sniperPlan['booster1_at'])) {
+                        echo 'Booster 1';
+                    } else {
+                        echo 'Base rate';
+                    }
+                ?></strong></div>
+                <div class="mv-detail"><span>Repurchase due</span><strong><?= e((string) ($sniperPlan['repurchase_due_at'] ?: '—')) ?></strong></div>
+                <div class="mv-detail"><span>Income</span><strong><?= (int) $sniperPlan['income_paused'] === 1 ? 'Paused' : 'Active' ?></strong></div>
+                <?php endif; ?>
                 <div class="mv-detail">
                     <span>Sponsor</span>
                     <strong>

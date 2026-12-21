@@ -14,6 +14,48 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
     exit;
 }
 
+if (!function_exists('user_panel_icon')) {
+    function user_panel_icon(string $name): string
+    {
+        $icons = [
+            'grid' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+            'list' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+            'income' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7H14a3.5 3.5 0 010 7H6"/></svg>',
+            'clock' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+            'users' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
+            'wallet' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+            'swap' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>',
+            'user' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+            'lock' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>',
+            'ticket' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9a3 3 0 000 6v3a2 2 0 002 2h14a2 2 0 002-2v-3a3 3 0 010-6V6a2 2 0 00-2-2H5a2 2 0 00-2 2z"/></svg>',
+            'news' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>',
+            'levels' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M7 15V9M12 15V5M17 15v-3"/></svg>',
+        ];
+        return $icons[$name] ?? $icons['grid'];
+    }
+}
+
+if (!function_exists('user_panel_head')) {
+    function user_panel_head(string $tone, string $kicker, string $title, string $icon = 'grid', string $actionHtml = ''): void
+    {
+        if (!in_array($tone, ['blue', 'green', 'coral', 'gold'], true)) {
+            $tone = 'blue';
+        }
+        ?>
+        <div class="up-panel-head is-<?= e($tone) ?>">
+            <div class="up-panel-head-main">
+                <span class="up-panel-head-ico" aria-hidden="true"><?= user_panel_icon($icon) ?></span>
+                <div>
+                    <span class="up-panel-kicker"><?= e($kicker) ?></span>
+                    <h2><?= e($title) ?></h2>
+                </div>
+            </div>
+            <?php if ($actionHtml !== '') { echo $actionHtml; } ?>
+        </div>
+        <?php
+    }
+}
+
 $company = setting('company_name', 'Binary MLM');
 $logoUrl = company_logo_url();
 $favUrl = company_favicon_url();
@@ -41,18 +83,20 @@ $productMinActivate = product_activate_min_amount();
 $needsActivationNav = $featActivations && empty($user['package_id']);
 $needsShopActivationNav = !$featActivations && $productActivatesNav && $featProducts && empty($user['package_id']);
 $canUpgradeNav = $featActivations && !$needsActivationNav && activation_can_upgrade($pdo, $user);
+$sniperInvestNav = $featActivations && function_exists('activation_sniper_amount_mode') && activation_sniper_amount_mode();
 $actPendingNav = $featActivations ? activation_pending_request($pdo, (int) $user['id']) : null;
-$showPlanNav = $featActivations && ($needsActivationNav || $canUpgradeNav || $actPendingNav);
-$planNavIsUpgrade = !$needsActivationNav;
-$planNavLabel = $planNavIsUpgrade ? 'Upgrade' : 'Activate';
+$showPlanNav = $featActivations && ($needsActivationNav || $canUpgradeNav || $actPendingNav || $sniperInvestNav);
+$planNavIsUpgrade = !$needsActivationNav && !$sniperInvestNav;
+$planNavLabel = $sniperInvestNav
+    ? 'Invest Fund'
+    : ($planNavIsUpgrade ? 'Upgrade' : 'Activate');
+$planNavHref = $sniperInvestNav ? 'invest-fund.php' : 'activate.php';
 $planNavPending = (bool) $actPendingNav;
 
 $isDash = ($currentPage === 'index');
-$isActivate = ($currentPage === 'activate');
+$isActivate = ($currentPage === 'activate' || $currentPage === 'invest-fund');
+$isShare = ($currentPage === 'share');
 $isTpin = ($currentPage === 'tpin');
-$isSupport = in_array($currentPage, ['support', 'support-ticket'], true);
-require_once __DIR__ . '/../../includes/support.php';
-$supportUnread = support_member_unread_count($pdo, (int) $user['id']);
 $featP2p = feature_module_allowed('p2p');
 $featTxnPwd = feature_module_allowed('txn_password');
 $profilePages = ['profile', 'edit-profile', 'change-password', 'upload-photo', 'id-card', 'welcome-letter'];
@@ -60,13 +104,12 @@ if ($featTxnPwd) {
     $profilePages[] = 'transaction-password';
 }
 $profileOpen = in_array($currentPage, $profilePages, true);
-$profileBadge = count($profilePages);
 $kycPages = ['kyc-pan', 'kyc-bank', 'kyc-aadhar', 'kyc-upi'];
 $kycOpen = in_array($currentPage, $kycPages, true);
 $kycIncomplete = $featKyc ? kyc_incomplete_count($pdo, (int) $user['id']) : 0;
 $kycBadge = $kycIncomplete > 0 ? $kycIncomplete : count($kycPages);
 $kycBadgeAlert = $kycIncomplete > 0;
-$teamPages = ['my-direct', 'my-downline'];
+$teamPages = ['my-network', 'my-direct', 'my-downline'];
 if ($featBinary) {
     $teamPages[] = 'my-treeview';
 }
@@ -99,7 +142,7 @@ if ($featP2p) {
 }
 $walletOpen = in_array($currentPage, $walletPages, true);
 $walletBadge = count($walletPages);
-$incomePages = ['income-summary', 'income-other'];
+$incomePages = ['income-summary', 'income-salary', 'income-trade'];
 if ($featIncomeBinary) {
     $incomePages[] = 'income-binary';
 }
@@ -122,16 +165,16 @@ $userNotifyItems = [];
 if ($needsActivationNav) {
     if ($actPendingNav) {
         $userNotifyItems[] = [
-            'href' => 'activate.php',
-            'title' => 'Activation pending approval',
+            'href' => $planNavHref,
+            'title' => 'Invest request pending approval',
             'small' => 'UTR submitted — waiting for admin',
             'tone' => 'amber',
         ];
     } else {
         $userNotifyItems[] = [
-            'href' => 'activate.php',
-            'title' => 'Activate your account',
-            'small' => 'Pay package amount and submit UTR',
+            'href' => $planNavHref,
+            'title' => (str_contains($planNavHref, 'invest') ? 'Invest Fund' : 'Activate your account'),
+            'small' => (str_contains($planNavHref, 'invest') ? 'Enter amount and submit payment' : 'Pay package amount and submit UTR'),
             'tone' => 'red',
         ];
     }
@@ -150,16 +193,20 @@ if ($needsActivationNav) {
         'small' => $minHint,
         'tone' => 'red',
     ];
-} elseif ($actPendingNav && (($actPendingNav['request_type'] ?? '') === 'upgrade')) {
+} elseif ($actPendingNav && in_array(($actPendingNav['request_type'] ?? ''), ['upgrade', 'reinvest'], true)) {
     $userNotifyItems[] = [
-        'href' => 'activate.php',
-        'title' => 'Upgrade pending approval',
-        'small' => 'Difference payment under review',
+        'href' => $planNavHref,
+        'title' => (($actPendingNav['request_type'] ?? '') === 'reinvest')
+            ? 'Additional invest pending'
+            : 'Upgrade pending approval',
+        'small' => (($actPendingNav['request_type'] ?? '') === 'reinvest')
+            ? 'Payment under review'
+            : 'Difference payment under review',
         'tone' => 'amber',
     ];
 } elseif ($canUpgradeNav) {
     $userNotifyItems[] = [
-        'href' => 'activate.php',
+        'href' => $planNavHref,
         'title' => 'Upgrade your plan',
         'small' => 'Pay only the package difference',
         'tone' => 'blue',
@@ -195,7 +242,6 @@ try {
 $userNotifyCount = count($userNotifyItems);
 
 $icoDash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
-$icoUser = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
 $icoKyc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>';
 $icoTeam = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>';
 $icoIncome = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>';
@@ -205,21 +251,21 @@ $icoShop = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 $icoReports = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>';
 $icoActivate = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
 $icoTpin = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4M7 13h10M15 9h2"/></svg>';
-$icoSupport = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>';
-$icoLogout = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
 $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070b10">
     <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
     <title><?= e($pageTitle) ?> | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/user.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/user.css') ?>">
     <link rel="stylesheet" href="assets/css/theme-dark.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/theme-dark.css') ?>">
+    <link rel="stylesheet" href="assets/css/user-app-shell.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/user-app-shell.css') ?>">
     <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/process-loader.css') ?>">
 </head>
 <body class="up-body<?= !empty($bodyClass) ? ' ' . e($bodyClass) : '' ?>">
@@ -237,19 +283,28 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
         </div>
 
         <nav class="up-nav">
+            <?php if (false || $featTpin): // Dashboard, Invest Fund, Invite Now sidebar hidden ?>
             <div class="up-nav-section">
                 <div class="up-nav-label">Dashboard</div>
+                <?php if (false): // Dashboard sidebar hidden ?>
                 <a href="index.php" class="up-nav-item<?= $isDash ? ' is-active' : '' ?>">
                     <span class="up-nav-ico"><?= $icoDash ?></span>
                     <span class="up-nav-text">Dashboard</span>
                 </a>
-                <?php if ($showPlanNav): ?>
-                <a href="activate.php" class="up-nav-item<?= $isActivate ? ' is-active' : '' ?>">
+                <?php endif; ?>
+                <?php if (false && $showPlanNav): // Invest Fund sidebar hidden ?>
+                <a href="<?= e($planNavHref) ?>" class="up-nav-item<?= $isActivate ? ' is-active' : '' ?>">
                     <span class="up-nav-ico"><?= $icoActivate ?></span>
                     <span class="up-nav-text"><?= e($planNavLabel) ?></span>
                     <?php if ($planNavPending): ?>
                         <span class="up-nav-badge">1</span>
                     <?php endif; ?>
+                </a>
+                <?php endif; ?>
+                <?php if (false): // Invite Now sidebar hidden ?>
+                <a href="share.php" class="up-nav-item<?= $isShare ? ' is-active' : '' ?>">
+                    <span class="up-nav-ico"><?= $icoTeam ?></span>
+                    <span class="up-nav-text">Invite Now</span>
                 </a>
                 <?php endif; ?>
                 <?php if ($featTpin): ?>
@@ -259,31 +314,11 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                 </a>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
 
+            <?php if ($featKyc): // My Team and My Income sidebar hidden ?>
             <div class="up-nav-section">
-                <div class="up-nav-label">My Profile</div>
-                <div class="up-nav-group<?= $profileOpen ? ' is-open' : '' ?>" data-up-nav-group>
-                    <button type="button" class="up-nav-item up-nav-toggle<?= $profileOpen ? ' is-active' : '' ?>" data-up-nav-toggle aria-expanded="<?= $profileOpen ? 'true' : 'false' ?>">
-                        <span class="up-nav-ico"><?= $icoUser ?></span>
-                        <span class="up-nav-text">My Profile</span>
-                        <span class="up-nav-badge"><?= (int) $profileBadge ?></span>
-                        <?= $chevron ?>
-                    </button>
-                    <div class="up-nav-sub" id="upNavSubProfile">
-                        <div class="up-nav-sub-inner">
-                            <a href="profile.php" class="up-nav-sublink<?= $currentPage === 'profile' ? ' is-active' : '' ?>">View Profile</a>
-                            <a href="edit-profile.php" class="up-nav-sublink<?= $currentPage === 'edit-profile' ? ' is-active' : '' ?>">Edit Profile</a>
-                            <a href="upload-photo.php" class="up-nav-sublink<?= $currentPage === 'upload-photo' ? ' is-active' : '' ?>">Upload Photo</a>
-                            <a href="id-card.php" class="up-nav-sublink<?= $currentPage === 'id-card' ? ' is-active' : '' ?>">ID Card</a>
-                            <a href="welcome-letter.php" class="up-nav-sublink<?= $currentPage === 'welcome-letter' ? ' is-active' : '' ?>">Welcome Letter</a>
-                            <a href="change-password.php" class="up-nav-sublink<?= $currentPage === 'change-password' ? ' is-active' : '' ?>">Change Password</a>
-                            <?php if ($featTxnPwd): ?>
-                            <a href="transaction-password.php" class="up-nav-sublink<?= $currentPage === 'transaction-password' ? ' is-active' : '' ?>">Transaction Password</a>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
+                <div class="up-nav-label">Network</div>
                 <?php if ($featKyc): ?>
                 <div class="up-nav-group<?= $kycOpen ? ' is-open' : '' ?>" data-up-nav-group>
                     <button type="button" class="up-nav-item up-nav-toggle<?= $kycOpen ? ' is-active' : '' ?>" data-up-nav-toggle aria-expanded="<?= $kycOpen ? 'true' : 'false' ?>">
@@ -303,6 +338,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                 </div>
                 <?php endif; ?>
 
+                <?php if (false): // My Team sidebar hidden ?>
                 <div class="up-nav-group<?= $teamOpen ? ' is-open' : '' ?>" data-up-nav-group>
                     <button type="button" class="up-nav-item up-nav-toggle<?= $teamOpen ? ' is-active' : '' ?>" data-up-nav-toggle aria-expanded="<?= $teamOpen ? 'true' : 'false' ?>">
                         <span class="up-nav-ico"><?= $icoTeam ?></span>
@@ -312,6 +348,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     </button>
                     <div class="up-nav-sub" id="upNavSubTeam">
                         <div class="up-nav-sub-inner">
+                            <a href="my-network.php" class="up-nav-sublink<?= $currentPage === 'my-network' ? ' is-active' : '' ?>">My Network</a>
                             <a href="my-direct.php" class="up-nav-sublink<?= $currentPage === 'my-direct' ? ' is-active' : '' ?>">My Direct</a>
                             <a href="my-downline.php" class="up-nav-sublink<?= $currentPage === 'my-downline' ? ' is-active' : '' ?>">My Downline</a>
                             <?php if ($featBinary): ?>
@@ -326,7 +363,9 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (false): // My Income sidebar hidden ?>
                 <div class="up-nav-group<?= $incomeOpen ? ' is-open' : '' ?>" data-up-nav-group>
                     <button type="button" class="up-nav-item up-nav-toggle<?= $incomeOpen ? ' is-active' : '' ?>" data-up-nav-toggle aria-expanded="<?= $incomeOpen ? 'true' : 'false' ?>">
                         <span class="up-nav-ico"><?= $icoIncome ?></span>
@@ -349,13 +388,19 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <?php if ($featIncomeLevel): ?>
                             <a href="income-level.php" class="up-nav-sublink<?= $currentPage === 'income-level' ? ' is-active' : '' ?>">Level Income</a>
                             <?php endif; ?>
-                            <a href="income-other.php" class="up-nav-sublink<?= $currentPage === 'income-other' ? ' is-active' : '' ?>">Other Income</a>
+                            <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                            <a href="income-salary.php" class="up-nav-sublink<?= $currentPage === 'income-salary' ? ' is-active' : '' ?>">Salary Income</a>
+                            <a href="income-trade.php" class="up-nav-sublink<?= $currentPage === 'income-trade' ? ' is-active' : '' ?>">Trade Margin</a>
+                            <?php endif; ?>
                         </div>
                     </div>
-                </div> 
+                </div>
+                <?php endif; ?>
 
             </div>
+            <?php endif; ?>
 
+            <?php if (false): // My Wallets sidebar hidden ?>
             <div class="up-nav-section">
                 <div class="up-nav-label">Wallets</div>
                 <div class="up-nav-group<?= $walletOpen ? ' is-open' : '' ?>" data-up-nav-group>
@@ -386,6 +431,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     </div>
                 </div>
             </div>
+            <?php endif; ?>
 
             <?php if ($featProducts): ?>
             <div class="up-nav-section">
@@ -424,12 +470,16 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                         <div class="up-nav-sub-inner">
                             <a href="withdrawal-fund.php" class="up-nav-sublink<?= $currentPage === 'withdrawal-fund' ? ' is-active' : '' ?>">Withdrawal Fund</a>
                             <a href="withdrawal-report.php" class="up-nav-sublink<?= $currentPage === 'withdrawal-report' ? ' is-active' : '' ?>">Withdrawal Report</a>
+                            <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                            <a href="repurchase.php" class="up-nav-sublink<?= $currentPage === 'repurchase' ? ' is-active' : '' ?>">Plan Repurchase</a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
             </div>
             <?php endif; ?>
 
+            <?php if (false): // Reports sidebar hidden ?>
             <div class="up-nav-section">
                 <div class="up-nav-label">Reports</div>
                 <div class="up-nav-group<?= $reportOpen ? ' is-open' : '' ?>" data-up-nav-group>
@@ -446,38 +496,33 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     </div>
                 </div>
             </div>
-
-            <div class="up-nav-section">
-                <div class="up-nav-label">Account</div>
-                <a href="support.php" class="up-nav-item<?= $isSupport ? ' is-active' : '' ?>">
-                    <span class="up-nav-ico"><?= $icoSupport ?></span>
-                    <span class="up-nav-text">Support</span>
-                    <?php if ($supportUnread > 0): ?>
-                        <span class="up-nav-badge is-alert"><?= $supportUnread > 9 ? '9+' : $supportUnread ?></span>
-                    <?php endif; ?>
-                </a>
-                <a href="logout.php" class="up-nav-item">
-                    <span class="up-nav-ico"><?= $icoLogout ?></span>
-                    <span class="up-nav-text">Logout</span>
-                </a>
-            </div>
+            <?php endif; ?>
         </nav>
     </aside>
 
     <div class="up-main">
         <header class="up-topbar">
+            <?php if (false): // Sidebar stays closed ?>
             <button type="button" class="up-menu-btn" id="upMenuBtn" aria-label="Toggle menu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
+            <?php endif; ?>
+            <a href="index.php" class="up-top-logo" aria-label="<?= e($company) ?>">
+                <?php if ($logoUrl): ?>
+                <img src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">
+                <?php else: ?>
+                <span><?= e($company) ?></span>
+                <?php endif; ?>
+            </a>
             <div class="up-search" data-up-search>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
                 <input type="search" id="upSearchInput" placeholder="Search pages…" autocomplete="off" aria-label="Search pages">
                 <div class="up-search-drop" id="upSearchDrop" hidden>
                     <a href="index.php" data-search="dashboard home">Dashboard</a>
+                    <a href="share.php" data-search="invite share referral code">Invite Now</a>
                     <a href="profile.php" data-search="profile account">My Profile</a>
                     <a href="edit-profile.php" data-search="edit profile">Edit Profile</a>
-                    <a href="id-card.php" data-search="id card identity membership">ID Card</a>
-                    <a href="welcome-letter.php" data-search="welcome letter certificate Associate">Welcome Letter</a>
+                    <a href="my-network.php" data-search="network team level downline">My Network</a>
                     <a href="my-direct.php" data-search="direct team">My Direct</a>
                     <a href="my-downline.php" data-search="downline team">My Downline</a>
                     <?php if ($featBinary): ?>
@@ -502,7 +547,10 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <?php if ($featIncomeLevel): ?>
                     <a href="income-level.php" data-search="level income">Level Income</a>
                     <?php endif; ?>
-                    <a href="income-other.php" data-search="other income">Other Income</a>
+                    <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                    <a href="income-salary.php" data-search="salary income">Salary Income</a>
+                    <a href="income-trade.php" data-search="trade margin income">Trade Margin</a>
+                    <?php endif; ?>
                     <a href="wallet.php" data-search="wallet income">My Wallets</a>
                     <?php foreach ($walletEnabledTypes as $wk => $wmeta): ?>
                     <a href="<?= e((string) $wmeta['page']) ?>" data-search="<?= e(strtolower((string) $wmeta['label'] . ' ' . $wk)) ?>"><?= e((string) $wmeta['label']) ?></a>
@@ -536,17 +584,21 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="withdrawal-fund.php" data-search="withdraw payout">Withdrawal Fund</a>
                     <a href="withdrawal-report.php" data-search="withdraw report">Withdrawal Report</a>
                     <?php endif; ?>
+                    <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                    <a href="repurchase.php" data-search="repurchase plan renew income">Plan Repurchase</a>
+                    <?php endif; ?>
                     <a href="transaction-report.php" data-search="transaction report">Transaction Report</a>
+                    <a href="settings.php" data-search="settings theme kyc support">Settings</a>
                     <a href="support.php" data-search="support help contact">Support</a>
                     <?php if ($needsActivationNav): ?>
-                    <a href="activate.php" data-search="activate package payment">Activate Account</a>
+                    <a href="<?= e($planNavHref) ?>" data-search="activate package payment invest fund"><?= e($planNavLabel) ?></a>
                     <?php if ($featTpin): ?>
                     <a href="tpin.php" data-search="tpin topup pin transfer epin">T-Pin</a>
                     <?php endif; ?>
                     <?php elseif ($needsShopActivationNav): ?>
                     <a href="<?= e(product_shop_activation_cta_href($pdo, $user)) ?>" data-search="activate product shop purchase add money">Activate via Shop</a>
                     <?php elseif ($canUpgradeNav || $planNavPending): ?>
-                    <a href="activate.php" data-search="upgrade package difference">Upgrade Plan</a>
+                    <a href="<?= e($planNavHref) ?>" data-search="upgrade package difference invest"><?= e($planNavLabel) ?></a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -555,9 +607,11 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <svg class="theme-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1110.5 3a7 7 0 0010.5 11.5z"/></svg>
                     <svg class="theme-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
                 </button>
+                <?php if (false): // Fullscreen hidden ?>
                 <button type="button" class="up-icon-btn" id="upFullscreenBtn" title="Fullscreen" aria-label="Fullscreen">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
                 </button>
+                <?php endif; ?>
                 <div class="up-user-dd up-notify-dd" data-up-dropdown>
                     <button type="button" class="up-icon-btn" data-up-dropdown-toggle title="Notifications" aria-label="Notifications" aria-expanded="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -581,6 +635,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                         <a href="index.php" class="up-notify-foot">Open dashboard</a>
                     </div>
                 </div>
+                <?php if (false): // User chip hidden ?>
                 <div class="up-user-dd" data-up-dropdown>
                     <button type="button" class="up-user-chip" data-up-dropdown-toggle aria-expanded="false" aria-haspopup="true">
                         <div class="up-user-meta">
@@ -602,22 +657,6 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                             My Profile
                         </a>
-                        <a href="edit-profile.php" class="up-user-item" role="menuitem">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-                            Edit Profile
-                        </a>
-                        <a href="upload-photo.php" class="up-user-item" role="menuitem">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            Upload Photo
-                        </a>
-                        <a href="id-card.php" class="up-user-item" role="menuitem">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.2"/><path d="M14 10h5M14 14h3"/></svg>
-                            ID Card
-                        </a>
-                        <a href="welcome-letter.php" class="up-user-item" role="menuitem">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-                            Welcome Letter
-                        </a>
                         <a href="change-password.php" class="up-user-item" role="menuitem">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
                             Change Password
@@ -635,6 +674,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                         </a>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
         </header>
 

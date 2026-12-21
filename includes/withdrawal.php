@@ -3,6 +3,8 @@
  * User withdrawal helpers
  */
 
+require_once __DIR__ . '/sniper_plan.php';
+
 function wd_assert_enabled(): bool
 {
     return feature_enabled('feature_withdrawals_enabled');
@@ -23,6 +25,7 @@ function wd_ensure_columns(PDO $pdo): void
         'fee_amount' => "{$money} NOT NULL DEFAULT 0 AFTER tds_amount",
         'other_deduction' => "{$money} NOT NULL DEFAULT 0 AFTER fee_amount",
         'net_amount' => "{$money} NULL AFTER other_deduction",
+        'payout_ref' => "VARCHAR(128) NULL AFTER account_details",
     ];
     foreach ($cols as $name => $def) {
         try {
@@ -43,8 +46,18 @@ function wd_ensure_columns(PDO $pdo): void
     $done = true;
 }
 
-function wd_pending_sum(PDO $pdo, int $memberId): float
+function wd_pending_sum(PDO $pdo, int $memberId, ?string $walletType = null): float
 {
+    wd_ensure_columns($pdo);
+    if ($walletType) {
+        try {
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE member_id = ? AND status = 'pending' AND wallet_type = ?");
+            $stmt->execute([$memberId, $walletType]);
+            return (float) $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            // fall through if column missing mid-migrate
+        }
+    }
     $stmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE member_id = ? AND status = 'pending'");
     $stmt->execute([$memberId]);
     return (float) $stmt->fetchColumn();
@@ -57,16 +70,32 @@ function wd_pending_count(PDO $pdo, int $memberId): int
     return (int) $stmt->fetchColumn();
 }
 
-function wd_available_balance(PDO $pdo, array $user): float
+function wd_available_balance(PDO $pdo, array $user, ?string $walletType = null): float
 {
-    $wallet = (float) ($user['wallet_balance'] ?? 0);
-    $pending = wd_pending_sum($pdo, (int) $user['id']);
+    $uid = (int) ($user['id'] ?? 0);
+    $walletType = $walletType ?: (function_exists('sniper_plan_enabled') && sniper_plan_enabled()
+        ? sniper_plan_working_wallet()
+        : 'income');
+    $wallet = 0.0;
+    if (function_exists('wallet_balance')) {
+        $wallet = (float) wallet_balance($pdo, $uid, $walletType);
+    } else {
+        $wallet = (float) ($user['wallet_balance'] ?? 0);
+    }
+    $pending = wd_pending_sum($pdo, $uid, $walletType);
     return max(0, $wallet - $pending);
 }
 
 function wd_min_amount(): float
 {
-    return max(0, (float) setting('min_withdrawal', '0'));
+    $min = max(0, (float) setting('min_withdrawal', '0'));
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        $mult = sniper_plan_withdraw_multiple();
+        if ($mult > 0 && $min < $mult) {
+            $min = $mult;
+        }
+    }
+    return $min;
 }
 
 function wd_max_amount(): float
@@ -79,8 +108,15 @@ function wd_tds_percent(): float
     return max(0.0, (float) setting('tds_deduction_percent', '0'));
 }
 
-function wd_fee_percent(): float
+function wd_fee_percent(?string $walletType = null): float
 {
+    if (
+        $walletType
+        && function_exists('sniper_plan_enabled')
+        && sniper_plan_enabled()
+    ) {
+        return sniper_plan_withdraw_fee_percent($walletType);
+    }
     return max(0.0, (float) setting('processing_fee_percent', '0'));
 }
 
@@ -93,12 +129,12 @@ function wd_fee_percent(): float
  *   lines:array<int,array{name:string,amount:float}>
  * }
  */
-function wd_calc_breakdown(PDO $pdo, float $gross): array
+function wd_calc_breakdown(PDO $pdo, float $gross, ?string $walletType = null): array
 {
     wd_ensure_columns($pdo);
     $gross = round(max(0, $gross), 2);
     $tdsPct = wd_tds_percent();
-    $feePct = wd_fee_percent();
+    $feePct = wd_fee_percent($walletType);
     $tds = round($gross * $tdsPct / 100, 2);
     $fee = round($gross * $feePct / 100, 2);
     $other = 0.0;
@@ -220,6 +256,102 @@ function wd_kyc_gate_check(PDO $pdo, int $memberId): array
         'status' => $status,
         'message' => 'Complete and get KYC approved before requesting a withdrawal. Current status: ' . $label . '.',
     ];
+}
+
+/** @return array<string,string> */
+function wd_usdt_networks(): array
+{
+    return [
+        'TRC20' => 'USDT TRC20',
+        'BEP20' => 'USDT BEP20',
+        'ERC20' => 'USDT ERC20',
+    ];
+}
+
+function wd_usdt_method_label(string $network): string
+{
+    $networks = wd_usdt_networks();
+    return $networks[$network] ?? ('USDT ' . $network);
+}
+
+function wd_normalize_usdt_network(string $value): string
+{
+    $value = strtoupper(trim($value));
+    $value = preg_replace('/^USDT\s+/', '', $value) ?? $value;
+    return isset(wd_usdt_networks()[$value]) ? $value : '';
+}
+
+function wd_normalize_usdt_address(string $address): string
+{
+    return preg_replace('/\s+/', '', trim($address)) ?? '';
+}
+
+function wd_usdt_address_error(string $network, string $address): string
+{
+    $network = wd_normalize_usdt_network($network);
+    $address = wd_normalize_usdt_address($address);
+    if ($network === '') {
+        return 'Select a USDT network.';
+    }
+    if ($address === '') {
+        return 'Enter your USDT wallet address.';
+    }
+    if ($network === 'TRC20') {
+        if (!preg_match('/^T[1-9A-HJ-NP-Za-km-z]{33}$/', $address)) {
+            return 'Enter a valid TRC20 address. It starts with T and is 34 characters.';
+        }
+        return '';
+    }
+    if (!preg_match('/^0x[a-fA-F0-9]{40}$/', $address)) {
+        return 'Enter a valid ' . $network . ' address. It starts with 0x and is 42 characters.';
+    }
+    return '';
+}
+
+function wd_normalize_tx_hash(string $hash): string
+{
+    return strtolower(preg_replace('/\s+/', '', trim($hash)) ?? '');
+}
+
+function wd_tx_hash_error(string $network, string $hash): string
+{
+    $hash = wd_normalize_tx_hash($hash);
+    $network = wd_normalize_usdt_network($network);
+    if ($hash === '') {
+        return 'Enter the USDT transaction hash.';
+    }
+    if ($network === 'TRC20') {
+        if (!preg_match('/^(0x)?[a-f0-9]{64}$/', $hash)) {
+            return 'Enter a valid TRC20 transaction hash.';
+        }
+        return '';
+    }
+    if (!preg_match('/^0x[a-f0-9]{64}$/', $hash) && !preg_match('/^[a-f0-9]{64}$/', $hash)) {
+        return 'Enter a valid ' . ($network !== '' ? $network . ' ' : '') . 'transaction hash.';
+    }
+    return '';
+}
+
+/** @return array{network:string,address:string}|null */
+function wd_last_usdt_payout(PDO $pdo, int $memberId): ?array
+{
+    wd_ensure_columns($pdo);
+    try {
+        $stmt = $pdo->prepare('SELECT payment_method, account_details FROM withdrawals WHERE member_id = ? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$memberId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $network = wd_normalize_usdt_network((string) ($row['payment_method'] ?? ''));
+        $address = wd_normalize_usdt_address((string) ($row['account_details'] ?? ''));
+        if ($network === '' || wd_usdt_address_error($network, $address) !== '') {
+            return null;
+        }
+        return ['network' => $network, 'address' => $address];
+    } catch (Throwable $e) {
+        return null;
+    }
 }
 
 /** Prefill bank details from approved KYC bank doc if available. */

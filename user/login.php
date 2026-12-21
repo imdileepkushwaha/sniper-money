@@ -100,7 +100,8 @@ if ($flash && $flash['type'] === 'error' && (
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070b10">
     <title>Sign in | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -181,7 +182,7 @@ if ($flash && $flash['type'] === 'error' && (
     </aside>
 
     <main class="ulog-main">
-        <a href="../index.php" class="ulog-home">← Back to home</a>
+        <a href="../index.php" class="ulog-home">← Welcome</a>
         <p class="ulog-kicker">Member desk access</p>
         <?php if ($logoUrl): ?>
         <img class="ulog-logo" src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">
@@ -228,7 +229,17 @@ if ($flash && $flash['type'] === 'error' && (
         </form>
 
         <footer class="ulog-foot">
-            <p><?php if (ops_registration_open()): ?>New here? <a href="register.php">Open an ID</a> &bull; <?php endif; ?><a href="../franchise/login.php">Franchise Login</a></p>
+            <?php
+            $showFranchiseLogin = function_exists('feature_enabled') && feature_enabled('feature_franchise_enabled');
+            $regOpen = ops_registration_open();
+            ?>
+            <?php if ($regOpen || $showFranchiseLogin): ?>
+            <p>
+                <?php if ($regOpen): ?>New here? <a href="register.php">Open an ID</a><?php endif; ?>
+                <?php if ($regOpen && $showFranchiseLogin): ?> &bull; <?php endif; ?>
+                <?php if ($showFranchiseLogin): ?><a href="../franchise/login.php">Franchise Login</a><?php endif; ?>
+            </p>
+            <?php endif; ?>
             <p class="ulog-copy">&copy; <?= date('Y') ?> <?= e($company) ?></p>
         </footer>
     </main>

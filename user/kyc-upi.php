@@ -147,7 +147,7 @@ require_once __DIR__ . '/includes/header.php';
 
     <section class="kyc-main">
         <div class="kyc-form-card">
-            <div class="kyc-form-head">
+            <div class="kyc-form-head up-panel-head is-gold">
                 <div class="up-panel-head-main">
                     <span class="up-panel-head-ico" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>

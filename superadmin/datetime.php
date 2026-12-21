@@ -22,61 +22,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
         flash('success', 'Timezone saved. PHP + MySQL now use ' . $tz . ' (' . app_timezone_mysql_offset($tz) . ').');
-        header('Location: datetime.php#timezone');
+        header('Location: datetime.php#clock');
         exit;
     }
 
     if ($action === 'reapply_timezone') {
         $tz = app_apply_timezone($pdo, null, true);
         flash('success', 'Clock re-synced. PHP + MySQL session now use ' . $tz . ' (' . app_timezone_mysql_offset($tz) . ').');
-        header('Location: datetime.php#check');
+        header('Location: datetime.php#clock');
         exit;
     }
 
-    if ($action === 'clock_shift_preview') {
-        $preset = (string) ($_POST['shift_preset'] ?? '-12h');
-        $scope = (string) ($_POST['shift_scope'] ?? 'joins');
-        $preview = ops_clock_shift_preview($pdo, $preset, $scope);
-        $_SESSION['ops_clock_shift_preview'] = $preview;
-        if (!$preview['ok']) {
-            flash('error', $preview['error'] !== '' ? $preview['error'] : 'Could not build preview.');
-        } else {
-            flash('success', 'Dry-run ready: ' . number_format((int) $preview['total']) . ' value(s) would shift.');
-        }
-        header('Location: datetime.php#repair');
-        exit;
-    }
-
-    if ($action === 'clock_shift_apply') {
-        $preset = (string) ($_POST['shift_preset'] ?? '');
-        $scope = (string) ($_POST['shift_scope'] ?? '');
-        $confirm = trim((string) ($_POST['confirm_text'] ?? ''));
-        if (strtoupper($confirm) !== 'REPAIR') {
-            flash('error', 'Type REPAIR in the confirm box to apply the shift.');
-            header('Location: datetime.php#repair');
-            exit;
-        }
-        $result = ops_clock_shift_apply($pdo, $preset, $scope, false);
+    if ($action === 'fix_wrong_dates') {
+        $result = ops_clock_wrong_dates_apply($pdo);
         unset($_SESSION['ops_clock_shift_preview']);
         if (!$result['ok']) {
-            flash('error', $result['error'] !== '' ? $result['error'] : 'Repair failed.');
-            header('Location: datetime.php#repair');
+            flash('error', $result['error'] !== '' ? $result['error'] : 'Dates could not be fixed.');
+            header('Location: datetime.php');
             exit;
         }
-        if (function_exists('feature_audit_log')) {
-            feature_audit_log($pdo, 'ops_clock_repair', 'Shifted stored datetimes ' . $preset . ' on scope ' . $scope . ' (' . (int) $result['updated'] . ' cells)', $before, [
+        $updated = (int) $result['updated'];
+        if ($updated > 0 && function_exists('feature_audit_log')) {
+            feature_audit_log($pdo, 'ops_clock_repair', 'Corrected ' . $updated . ' wrong datetime value(s)', $before, [
                 'ops_clock_repair_last_at', 'ops_clock_repair_last_preset', 'ops_clock_repair_last_scope', 'ops_clock_repair_last_updated',
             ]);
         }
-        flash('success', 'Repair applied: ' . number_format((int) $result['updated']) . ' datetime value(s) shifted (' . $preset . ', scope ' . $scope . ').');
-        header('Location: datetime.php#repair');
-        exit;
-    }
-
-    if ($action === 'clock_shift_clear_preview') {
-        unset($_SESSION['ops_clock_shift_preview']);
-        flash('success', 'Dry-run preview cleared.');
-        header('Location: datetime.php#repair');
+        if ($updated > 0) {
+            flash('success', $updated === 1 ? '1 date fixed.' : $updated . ' dates fixed.');
+        } else {
+            flash('success', 'No wrong dates left to fix.');
+        }
+        header('Location: datetime.php');
         exit;
     }
 
@@ -87,19 +63,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $health = ops_health_snapshot($pdo);
 $clockDetails = ops_clock_details($pdo);
-$health['mysql_global_tz'] = $clockDetails['mysql_global_tz'];
-$health['mysql_system_tz'] = $clockDetails['mysql_system_tz'];
-$clockPreview = $_SESSION['ops_clock_shift_preview'] ?? null;
-if (!is_array($clockPreview)) {
-    $clockPreview = null;
-}
+$wrongDates = ops_clock_wrong_dates_preview($pdo);
+$wrongTotal = (int) ($wrongDates['total'] ?? 0);
 $clockLastAt = setting('ops_clock_repair_last_at', '');
-$clockLastPreset = setting('ops_clock_repair_last_preset', '');
-$clockLastScope = setting('ops_clock_repair_last_scope', '');
 $clockLastUpdated = setting('ops_clock_repair_last_updated', '');
 $activeTz = app_timezone();
-$selPreset = is_array($clockPreview) ? (string) ($clockPreview['preset'] ?? '-12h') : '-12h';
-$selScope = is_array($clockPreview) ? (string) ($clockPreview['scope'] ?? 'joins') : 'joins';
+$clockOk = !empty($health['clock_ok']);
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -107,23 +76,88 @@ require __DIR__ . '/includes/header.php';
     <div>
         <span class="sa-hero-kicker">Platform clock</span>
         <h1>Date &amp; Time</h1>
-        <p>Live clock check, timezone lock, and stored-datetime repair — same time Admin / User / Franchise panels me.</p>
+        <p>Galat dates yahan dikhengi. Ek button se sahi ho jayengi.</p>
     </div>
     <div class="sa-hero-actions">
         <a href="ops.php" class="btn btn-ghost">← Ops Center</a>
     </div>
 </section>
 
-<section class="sa-panel" id="check">
+<section class="sa-panel" id="repair">
     <div class="sa-panel-head">
         <div>
-            <h2>Live clock check</h2>
-            <p>Phone / browser se compare karo. Jo yahan dikhe wahi panels me dikhna chahiye.</p>
+            <h2>Wrong dates</h2>
+            <p>Page khulte hi check ho jata hai. Sahi ho chuki entry dobara nahi aati.</p>
         </div>
-        <span class="sa-backup-badge <?= !empty($health['clock_ok']) ? 'is-safe' : 'is-danger' ?>">
-            <?= !empty($health['clock_ok']) ? 'PHP ↔ MySQL synced' : 'Clock mismatch' ?>
+        <span class="sa-backup-badge <?= $wrongTotal > 0 ? 'is-danger' : 'is-safe' ?>">
+            <?= $wrongTotal > 0 ? number_format($wrongTotal) . ' to fix' : 'All clear' ?>
         </span>
     </div>
+    <div class="sa-panel-body">
+        <div class="sa-dt-now">
+            <div>
+                <span>Panel time</span>
+                <strong><?= e((string) ($health['display_12h'] ?? '—')) ?></strong>
+            </div>
+            <div>
+                <span>Clock</span>
+                <strong class="<?= $clockOk ? 'is-ok' : 'is-bad' ?>"><?= $clockOk ? 'Synced' : 'Mismatch' ?></strong>
+            </div>
+            <a href="datetime.php" class="btn btn-secondary">Check again</a>
+        </div>
+
+        <?php if ($clockLastAt !== ''): ?>
+            <div class="sa-dt-last">
+                Last fix
+                <strong><?= e(app_datetime($clockLastAt, 'd M Y, H:i')) ?></strong>
+                <span><?= e(number_format((int) $clockLastUpdated)) ?> date(s)</span>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($wrongTotal === 0): ?>
+            <div class="sa-dt-empty sa-dt-empty-block">No wrong dates found. Corrected entries are not listed again.</div>
+        <?php else: ?>
+            <div class="sa-dt-list sa-dt-list-plain" role="list">
+                <?php foreach ($wrongDates['rows'] as $r): ?>
+                    <article class="sa-dt-row" role="listitem">
+                        <div class="sa-dt-row-main">
+                            <div class="sa-dt-row-title">
+                                <span class="sa-dt-table"><?= e((string) $r['label']) ?></span>
+                                <span class="sa-dt-col"><?= e(ops_clock_field_label((string) $r['table'], (string) $r['column'])) ?></span>
+                            </div>
+                        </div>
+                        <div class="sa-dt-row-samples">
+                            <div class="sa-dt-sample">
+                                <span>Wrong</span>
+                                <strong><?= e(app_datetime((string) $r['sample_before'])) ?></strong>
+                                <code><?= e((string) $r['sample_before']) ?></code>
+                            </div>
+                            <span class="sa-dt-arrow" aria-hidden="true">→</span>
+                            <div class="sa-dt-sample is-fixed">
+                                <span>Will become</span>
+                                <strong><?= e(app_datetime((string) $r['sample_after'])) ?></strong>
+                                <code><?= e((string) $r['sample_after']) ?></code>
+                            </div>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+
+            <form method="post" class="sa-dt-fixbar" onsubmit="return confirm('<?= $wrongTotal === 1 ? 'This wrong date will be corrected.' : 'These wrong dates will be corrected.' ?> Continue?');">
+                <input type="hidden" name="action" value="fix_wrong_dates">
+                <button type="submit" class="btn btn-primary">Fix <?= $wrongTotal === 1 ? 'this date' : 'these dates' ?></button>
+            </form>
+        <?php endif; ?>
+    </div>
+</section>
+
+<details class="sa-panel sa-dt-advanced" id="clock">
+    <summary class="sa-panel-head">
+        <div>
+            <h2>Clock &amp; timezone</h2>
+            <p>Sirf tab kholo jab time match na ho raha ho.</p>
+        </div>
+    </summary>
     <div class="sa-panel-body">
         <div class="sa-dt-stat-grid">
             <article class="sa-dt-stat">
@@ -152,7 +186,7 @@ require __DIR__ . '/includes/header.php';
                 <small>24h: <?= e((string) ($health['display_24h'] ?? '—')) ?></small>
             </article>
             <article class="sa-dt-stat">
-                <span class="sa-dt-stat-label">Sample join_date</span>
+                <span class="sa-dt-stat-label">Latest join</span>
                 <strong><?= $clockDetails['sample_join_display'] !== '' ? e($clockDetails['sample_join_display']) : '—' ?></strong>
                 <small><code><?= $clockDetails['sample_join'] !== '' ? e($clockDetails['sample_join']) : '—' ?></code></small>
             </article>
@@ -163,21 +197,10 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="action" value="reapply_timezone">
                 <button type="submit" class="btn btn-secondary">Re-sync clock</button>
             </form>
-            <a href="#repair" class="btn btn-ghost">Go to repair ↓</a>
         </div>
-    </div>
-</section>
 
-<form method="post" class="sa-panel" id="timezone">
-    <input type="hidden" name="action" value="save_timezone">
-    <div class="sa-panel-head">
-        <div>
-            <h2>App timezone</h2>
-            <p>Local + live server ke liye ek hi business clock.</p>
-        </div>
-    </div>
-    <div class="sa-panel-body">
-        <div class="sa-form-grid">
+        <form method="post" class="sa-dt-tz-form">
+            <input type="hidden" name="action" value="save_timezone">
             <div class="form-group">
                 <label for="app_timezone">Business timezone</label>
                 <select name="app_timezone" id="app_timezone">
@@ -189,113 +212,10 @@ require __DIR__ . '/includes/header.php';
                     <?php endif; ?>
                 </select>
             </div>
-        </div>
-        <div class="sa-form-actions">
             <button type="submit" class="btn btn-primary">Save timezone</button>
-        </div>
-    </div>
-</form>
-
-<section class="sa-panel" id="repair">
-    <div class="sa-panel-head">
-        <div>
-            <h2>Datetime repair</h2>
-            <p>Stored DB values shift. Pehle dry-run, sample check, phir <code>REPAIR</code> type karke apply.</p>
-        </div>
-        <span class="sa-backup-badge is-danger">Rewrites DB</span>
-    </div>
-    <div class="sa-panel-body">
-        <?php if ($clockLastAt !== ''): ?>
-            <div class="sa-dt-last">
-                Last repair
-                <strong><?= e(app_datetime($clockLastAt, 'd M Y, H:i')) ?></strong>
-                <span><?= e($clockLastPreset) ?> · <?= e($clockLastScope) ?> · <?= e(number_format((int) $clockLastUpdated)) ?> cells</span>
-            </div>
-        <?php endif; ?>
-
-        <form method="post" class="sa-dt-controls">
-            <input type="hidden" name="action" value="clock_shift_preview">
-            <div class="form-group">
-                <label for="shift_preset">Shift</label>
-                <select name="shift_preset" id="shift_preset">
-                    <?php foreach (ops_clock_shift_presets() as $pid => $meta): ?>
-                        <option value="<?= e($pid) ?>" <?= $selPreset === $pid ? 'selected' : '' ?>><?= e($meta['label']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="shift_scope">Tables</label>
-                <select name="shift_scope" id="shift_scope">
-                    <?php foreach (ops_clock_shift_scopes() as $sid => $slabel): ?>
-                        <option value="<?= e($sid) ?>" <?= $selScope === $sid ? 'selected' : '' ?>><?= e($slabel) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="sa-dt-controls-go">
-                <button type="submit" class="btn btn-primary">Dry-run preview</button>
-            </div>
         </form>
-
-        <?php if (is_array($clockPreview) && !empty($clockPreview['ok'])): ?>
-            <div class="sa-dt-preview">
-                <div class="sa-dt-preview-head">
-                    <div>
-                        <h3>Preview list</h3>
-                        <p>
-                            <strong><?= number_format((int) $clockPreview['total']) ?></strong> value(s)
-                            · <code><?= e((string) $clockPreview['preset']) ?></code>
-                            · scope <code><?= e((string) $clockPreview['scope']) ?></code>
-                        </p>
-                    </div>
-                </div>
-
-                <div class="sa-dt-list" role="list">
-                    <?php foreach ($clockPreview['rows'] as $r):
-                        $hasRows = (int) $r['count'] > 0;
-                        ?>
-                        <article class="sa-dt-row<?= $hasRows ? '' : ' is-empty' ?>" role="listitem">
-                            <div class="sa-dt-row-main">
-                                <div class="sa-dt-row-title">
-                                    <span class="sa-dt-table"><?= e($r['table']) ?></span>
-                                    <span class="sa-dt-col">.<?= e($r['column']) ?></span>
-                                </div>
-                                <span class="sa-dt-count<?= $hasRows ? '' : ' is-zero' ?>"><?= number_format((int) $r['count']) ?> rows</span>
-                            </div>
-                            <div class="sa-dt-row-samples">
-                                <div class="sa-dt-sample">
-                                    <span>Before</span>
-                                    <code><?= $r['sample_before'] ? e((string) $r['sample_before']) : '—' ?></code>
-                                </div>
-                                <span class="sa-dt-arrow" aria-hidden="true">→</span>
-                                <div class="sa-dt-sample is-after">
-                                    <span>After</span>
-                                    <code><?= $r['sample_after'] ? e((string) $r['sample_after']) : '—' ?></code>
-                                </div>
-                            </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-
-                <div class="sa-dt-apply">
-                    <form method="post" class="sa-dt-apply-form" onsubmit="return confirm('This will rewrite stored datetimes. Continue?');">
-                        <input type="hidden" name="action" value="clock_shift_apply">
-                        <input type="hidden" name="shift_preset" value="<?= e((string) $clockPreview['preset']) ?>">
-                        <input type="hidden" name="shift_scope" value="<?= e((string) $clockPreview['scope']) ?>">
-                        <div class="form-group">
-                            <label for="confirm_text">Type REPAIR to apply</label>
-                            <input type="text" name="confirm_text" id="confirm_text" placeholder="REPAIR" autocomplete="off" required>
-                        </div>
-                        <button type="submit" class="btn btn-primary">Apply repair</button>
-                    </form>
-                    <form method="post">
-                        <input type="hidden" name="action" value="clock_shift_clear_preview">
-                        <button type="submit" class="btn btn-secondary">Clear preview</button>
-                    </form>
-                </div>
-            </div>
-        <?php endif; ?>
     </div>
-</section>
+</details>
 
 <script>
 (function () {

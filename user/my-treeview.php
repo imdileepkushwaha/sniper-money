@@ -74,12 +74,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
         $formErrors[] = 'Invalid placement slot.';
     }
 
-    if (!$formErrors) {
-        $emailCheck = $pdo->prepare('SELECT id FROM members WHERE LOWER(email) = ? LIMIT 1');
-        $emailCheck->execute([$email]);
-        if ($emailCheck->fetch()) {
-            $formErrors[] = 'This email is already registered. Please use a different email.';
-        }
+    $email = strtolower($email);
+
+    if (!$formErrors && reg_email_exists($pdo, $email)) {
+        $formErrors[] = 'This email is already registered. Only one ID is allowed per email.';
+    }
+
+    if (!$formErrors && $phone !== '' && reg_phone_exists($pdo, $phone)) {
+        $formErrors[] = 'This mobile number is already registered. Only one ID is allowed per mobile.';
     }
 
     if (!$formErrors) {

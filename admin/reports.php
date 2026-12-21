@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/report_helpers.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Overview';
 
 [$from, $to] = report_parse_dates();
@@ -83,6 +84,9 @@ require_once __DIR__ . '/../includes/header.php';
             <a class="btn btn-outline" href="report-package-sales.php?from=<?= e($from) ?>&to=<?= e($to) ?>">Package Sales</a>
             <?php endif; ?>
             <a class="btn btn-outline" href="report-top-earners.php?from=<?= e($from) ?>&to=<?= e($to) ?>">Top Earners</a>
+            <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+            <a class="btn btn-outline" href="report-sniper.php">Sniper Plan</a>
+            <?php endif; ?>
             <?php if ($showBinaryClosing): ?>
             <a class="btn btn-outline" href="report-binary-closing.php?from=<?= e($from) ?>&to=<?= e($to) ?>">Binary Closing</a>
             <?php endif; ?>

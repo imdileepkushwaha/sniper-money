@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Commissions';
 
 $manualTypes = ['other'];
@@ -17,6 +18,13 @@ if (feature_enabled('feature_level_income') && plan_uses_level()) {
     $manualTypes[] = 'level';
 }
 $filterTypes = $manualTypes;
+if (sniper_plan_enabled()) {
+    foreach (['referral', 'level', 'salary', 'trade_margin'] as $sniperType) {
+        if (!in_array($sniperType, $filterTypes, true)) {
+            $filterTypes[] = $sniperType;
+        }
+    }
+}
 
 // Mark paid
 if (isset($_GET['pay'])) {
@@ -95,7 +103,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <select name="type">
                     <option value="">All</option>
                     <?php foreach ($filterTypes as $t): ?>
-                    <option value="<?= $t ?>" <?= $typeFilter === $t ? 'selected' : '' ?>><?= ucfirst($t) ?></option>
+                    <option value="<?= $t ?>" <?= $typeFilter === $t ? 'selected' : '' ?>><?= e(sniper_plan_enabled() ? sniper_plan_income_type_label($t) : ucfirst($t)) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -123,7 +131,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tr>
                     <td>#<?= (int)$r['id'] ?></td>
                     <td><?= e($r['full_name']) ?><br><small><?= e($r['mid']) ?></small></td>
-                    <td><?= e(ucfirst($r['type'])) ?></td>
+                    <td><?= e(sniper_plan_enabled() ? sniper_plan_income_type_label((string) $r['type']) : ucfirst((string) $r['type'])) ?></td>
                     <td><?= currency((float)$r['amount']) ?></td>
                     <td><?= e($r['description'] ?? '') ?></td>
                     <td><?= status_badge((string) $r['status']) ?></td>

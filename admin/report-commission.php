@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/report_helpers.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Commission Report';
 
 [$from, $to] = report_parse_dates();
@@ -21,9 +22,16 @@ if (feature_enabled('feature_matching_income') && plan_uses_binary()) {
 if (feature_enabled('feature_level_income') && plan_uses_level()) {
     $enabledTypes[] = 'level';
 }
+if (sniper_plan_enabled()) {
+    foreach (['referral', 'level', 'salary', 'trade_margin'] as $sniperType) {
+        if (!in_array($sniperType, $enabledTypes, true)) {
+            $enabledTypes[] = $sniperType;
+        }
+    }
+}
 $typeFilterOptions = ['' => 'All types'];
 foreach ($enabledTypes as $t) {
-    $typeFilterOptions[$t] = ucfirst($t);
+    $typeFilterOptions[$t] = sniper_plan_enabled() ? sniper_plan_income_type_label($t) : ucfirst($t);
 }
 
 $where = ["DATE(c.created_at) BETWEEN ? AND ?", "c.status != 'cancelled'"];
@@ -112,7 +120,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <strong><?= e($r['full_name']) ?></strong>
                         <span class="tpin-meta"><?= e($r['member_id']) ?></span>
                     </td>
-                    <td><?= e(ucfirst((string) $r['type'])) ?></td>
+                    <td><?= e(sniper_plan_enabled() ? sniper_plan_income_type_label((string) $r['type']) : ucfirst((string) $r['type'])) ?></td>
                     <td><?= !empty($r['from_code']) ? e($r['from_name'] . ' · ' . $r['from_code']) : '—' ?></td>
                     <td><strong><?= currency((float) $r['amount']) ?></strong></td>
                     <td><?= status_badge((string) $r['status']) ?></td>

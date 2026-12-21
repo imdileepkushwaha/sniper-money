@@ -4,8 +4,8 @@ require_once __DIR__ . '/../includes/transactions.php';
 require_once __DIR__ . '/includes/header.php';
 
 $uid = (int) $user['id'];
-$kind = $_GET['kind'] ?? '';
-$statusFilter = $_GET['status'] ?? '';
+$kind = in_array((string) ($_GET['kind'] ?? ''), ['income', 'withdrawal'], true) ? (string) $_GET['kind'] : '';
+$statusFilter = in_array((string) ($_GET['status'] ?? ''), ['pending', 'paid', 'approved', 'rejected', 'cancelled'], true) ? (string) $_GET['status'] : '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
 $data = txn_fetch($pdo, $uid, $kind, $statusFilter, $page, list_per_page());
@@ -17,135 +17,130 @@ $creditSum = $data['credit_sum'];
 $debitSum = $data['debit_sum'];
 $net = $creditSum - $debitSum;
 $showWithdrawUi = feature_module_allowed('withdrawals');
-
-$queryBase = http_build_query(array_filter([
-    'kind' => $kind !== '' ? $kind : null,
-    'status' => $statusFilter !== '' ? $statusFilter : null,
-]));
 ?>
-<div class="up-page-head">
-    <div>
-        <h1>Transaction Report</h1>
-        <p>Complete ledger of income credits and withdrawal debits on your account.</p>
+<div class="txm">
+    <div class="txm-top">
+        <a href="index.php" class="txm-back" aria-label="Back to dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <h1>Transaction</h1>
+        <span class="txm-top-spacer" aria-hidden="true"></span>
     </div>
-    <?php if ($showWithdrawUi): ?>
-    <a href="withdrawal-fund.php" class="up-btn up-btn-primary">Withdraw</a>
-    <?php endif; ?>
-</div>
 
-<div class="txn-stats">
-    <article class="txn-stat g-green">
-        <span class="txn-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12l7 7 7-7"/></svg></span>
-        <div>
-            <span class="txn-stat-label">Total Credit</span>
-            <strong class="is-sm"><?= currency($creditSum) ?></strong>
+    <section class="txm-hero">
+        <span class="txm-hero-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
+        </span>
+        <div class="txm-hero-copy">
+            <strong><?= e($user['full_name']) ?></strong>
+            <small><?= e($user['member_id']) ?> · Account ledger</small>
+            <p>Income credits and withdrawal debits in one list.</p>
+        </div>
+    </section>
+
+    <div class="txm-stats">
+        <article class="txm-stat is-credit">
+            <div class="txm-stat-head">
+                <span class="txm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+                </span>
+                <span class="txm-stat-label">Total credit</span>
+            </div>
+            <strong><?= currency($creditSum) ?></strong>
             <small>Income in</small>
-        </div>
-    </article>
-    <article class="txn-stat g-orange">
-        <span class="txn-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
-        <div>
-            <span class="txn-stat-label">Total Debit</span>
-            <strong class="is-sm"><?= currency($debitSum) ?></strong>
+        </article>
+        <article class="txm-stat is-debit">
+            <div class="txm-stat-head">
+                <span class="txm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>
+                </span>
+                <span class="txm-stat-label">Total debit</span>
+            </div>
+            <strong><?= currency($debitSum) ?></strong>
             <small>Withdrawals</small>
-        </div>
-    </article>
-    <article class="txn-stat g-blue">
-        <span class="txn-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg></span>
-        <div>
-            <span class="txn-stat-label">Net</span>
-            <strong class="is-sm"><?= currency($net) ?></strong>
+        </article>
+        <article class="txm-stat is-net">
+            <div class="txm-stat-head">
+                <span class="txm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V8"/></svg>
+                </span>
+                <span class="txm-stat-label">Net</span>
+            </div>
+            <strong><?= currency($net) ?></strong>
             <small><?= (int) $total ?> records</small>
-        </div>
-    </article>
-    <article class="txn-stat g-purple">
-        <span class="txn-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-        <div>
-            <span class="txn-stat-label">Wallet Now</span>
-            <strong class="is-sm"><?= currency((float) $user['wallet_balance']) ?></strong>
-        </div>
-    </article>
-</div>
+        </article>
+        <article class="txm-stat is-wallet">
+            <div class="txm-stat-head">
+                <span class="txm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
+                </span>
+                <span class="txm-stat-label">Wallet now</span>
+            </div>
+            <strong><?= currency((float) $user['wallet_balance']) ?></strong>
+            <small>Available balance</small>
+        </article>
+    </div>
 
-<section class="txn-card">
-    <div class="txn-banner">
-        <div>
-            <span class="txn-kicker">Account ledger</span>
-            <h2>All Transactions</h2>
-            <!-- <p>Filter by type and status to review every credit and debit.</p> -->
-        </div>
-        <form method="get" class="txn-filters">
-            <select name="kind" onchange="this.form.submit()" aria-label="Filter type">
-                <option value="">All types</option>
-                <option value="income" <?= $kind === 'income' ? 'selected' : '' ?>>Income only</option>
-                <option value="withdrawal" <?= $kind === 'withdrawal' ? 'selected' : '' ?>>Withdrawals only</option>
-            </select>
-            <select name="status" onchange="this.form.submit()" aria-label="Filter status">
-                <option value="">All statuses</option>
-                <?php foreach (['pending', 'paid', 'approved', 'rejected', 'cancelled'] as $s): ?>
-                    <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option>
-                <?php endforeach; ?>
-            </select>
+    <section class="txm-card up-match-card">
+        <?php user_panel_head('blue', 'History', 'All transactions', 'list', $showWithdrawUi ? '<a href="withdrawal-fund.php" class="txm-mini">Withdraw</a>' : '<a href="income-summary.php" class="txm-mini">Income</a>'); ?>
+        <div class="up-panel-body">
+        <form method="get" class="txm-filters" action="transaction-report.php">
+            <label>
+                <span>Type</span>
+                <select name="kind" onchange="this.form.submit()">
+                    <option value="" <?= $kind === '' ? 'selected' : '' ?>>All</option>
+                    <option value="income" <?= $kind === 'income' ? 'selected' : '' ?>>Income</option>
+                    <option value="withdrawal" <?= $kind === 'withdrawal' ? 'selected' : '' ?>>Withdrawals</option>
+                </select>
+            </label>
+            <label>
+                <span>Status</span>
+                <select name="status" onchange="this.form.submit()">
+                    <option value="" <?= $statusFilter === '' ? 'selected' : '' ?>>Any status</option>
+                    <?php foreach (['pending', 'paid', 'approved', 'rejected', 'cancelled'] as $s): ?>
+                        <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(ucfirst($s)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <noscript><button type="submit">Apply</button></noscript>
         </form>
-    </div>
 
-    <div class="txn-table-wrap">
-        <table class="txn-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Type</th>
-                    <th>Direction</th>
-                    <th>Amount</th>
-                    <th>Details</th>
-                    <th>Status</th>
-                    <th>Date</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$rows): ?>
-                <tr>
-                    <td colspan="7">
-                        <div class="txn-empty">
-                            <strong>No transactions yet</strong>
-                            <p>Income credits and withdrawal requests will appear here.</p>
-                            <div class="txn-empty-actions">
-                                <a href="income-summary.php" class="up-btn up-btn-outline">My Income</a>
-                                <?php if ($showWithdrawUi): ?>
-                                <a href="withdrawal-fund.php" class="up-btn up-btn-primary">Withdraw</a>
-                                <?php endif; ?>
+        <?php if (!$rows): ?>
+            <div class="txm-empty">
+                <strong>No transactions yet</strong>
+                <p>Income credits and withdrawal requests will appear here.</p>
+                <div class="txm-empty-actions">
+                    <a href="income-summary.php">My Income</a>
+                    <?php if ($showWithdrawUi): ?>
+                    <a href="withdrawal-fund.php" class="is-primary">Withdraw</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php else: ?>
+            <div class="txm-list">
+                <?php foreach ($rows as $r):
+                    $isOut = ($r['direction'] ?? '') === 'out';
+                    $label = txn_type_label((string) $r['source'], (string) $r['type']);
+                    ?>
+                    <article class="txm-row<?= $isOut ? ' is-out' : ' is-in' ?>">
+                        <div class="txm-row-top">
+                            <div>
+                                <strong><?= e($label) ?></strong>
+                                <span>#<?= (int) $r['id'] ?> · <?= $isOut ? 'Debit' : 'Credit' ?></span>
                             </div>
+                            <b class="<?= $isOut ? 'is-out' : 'is-in' ?>"><?= $isOut ? '−' : '+' ?><?= currency((float) $r['amount']) ?></b>
                         </div>
-                    </td>
-                </tr>
-            <?php else: foreach ($rows as $r):
-                $isOut = ($r['direction'] ?? '') === 'out';
-                $label = txn_type_label((string) $r['source'], (string) $r['type']);
-            ?>
-                <tr>
-                    <td><strong>#<?= (int) $r['id'] ?></strong></td>
-                    <td>
-                        <span class="txn-type <?= $isOut ? 'is-out' : 'is-in' ?>"><?= e($label) ?></span>
-                    </td>
-                    <td>
-                        <span class="txn-dir <?= $isOut ? 'is-out' : 'is-in' ?>">
-                            <?= $isOut ? 'Debit' : 'Credit' ?>
-                        </span>
-                    </td>
-                    <td>
-                        <strong class="txn-amt <?= $isOut ? 'is-out' : 'is-in' ?>">
-                            <?= $isOut ? '−' : '+' ?><?= currency((float) $r['amount']) ?>
-                        </strong>
-                    </td>
-                    <td><div class="txn-desc"><?= e($r['description'] ?: '—') ?></div></td>
-                    <td><?= txn_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(app_datetime($r['txn_at'], 'd M Y, h:i A')) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <?php list_pager($page, $totalPages); ?>
-</section>
+                        <p><?= e($r['description'] ?: '—') ?></p>
+                        <div class="txm-row-foot">
+                            <?= txn_status_pill((string) $r['status']) ?>
+                            <time><?= e(app_datetime($r['txn_at'], 'd M Y, h:i A')) ?></time>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php list_pager($page, $totalPages); ?>
+        <?php endif; ?>
+        </div>
+    </section>
+</div>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

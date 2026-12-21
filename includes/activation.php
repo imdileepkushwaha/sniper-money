@@ -6,6 +6,7 @@
 require_once __DIR__ . '/procedures.php';
 require_once __DIR__ . '/closing.php';
 require_once __DIR__ . '/payment.php';
+require_once __DIR__ . '/sniper_plan.php';
 
 function activation_packages(PDO $pdo): array
 {
@@ -14,6 +15,65 @@ function activation_packages(PDO $pdo): array
     } catch (Throwable $e) {
         return [];
     }
+}
+
+/** Sniper invest-fund mode: free amount (no package picker). */
+function activation_sniper_amount_mode(): bool
+{
+    return function_exists('sniper_plan_enabled') && sniper_plan_enabled();
+}
+
+/** Activation / invest allowed when packages ON or Sniper amount mode is ON. */
+function activation_allows_invest(): bool
+{
+    return feature_enabled('feature_package_enabled') || activation_sniper_amount_mode();
+}
+
+/**
+ * Find or create an active package row for an exact joining amount (Sniper invest fund).
+ * @return array<string,mixed>|null
+ */
+function activation_package_for_amount(PDO $pdo, float $amount): ?array
+{
+    $amount = round($amount, 2);
+    if ($amount <= 0) {
+        return null;
+    }
+    if (function_exists('sniper_plan_joining_ok') && !sniper_plan_joining_ok($amount)) {
+        return null;
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM packages WHERE amount = ? AND status = 'active' ORDER BY id ASC LIMIT 1");
+    $stmt->execute([$amount]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row) {
+        return $row;
+    }
+
+    $name = 'Invest ' . rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
+    $cap = round($amount * 2, 2);
+    try {
+        $pdo->prepare("
+            INSERT INTO packages (name, amount, bv, capping, daily_roi, validity_days, description, status)
+            VALUES (?, ?, ?, ?, 0, 0, ?, 'active')
+        ")->execute([$name, $amount, $amount, $cap, 'Sniper invest amount (USDT)']);
+        $id = (int) $pdo->lastInsertId();
+        if ($id > 0) {
+            $get = $pdo->prepare('SELECT * FROM packages WHERE id = ? LIMIT 1');
+            $get->execute([$id]);
+            $created = $get->fetch(PDO::FETCH_ASSOC);
+            if ($created) {
+                return $created;
+            }
+        }
+    } catch (Throwable $e) {
+        // fall through
+    }
+
+    // Retry select in case of race
+    $stmt->execute([$amount]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
 }
 
 /** Must run outside a transaction: CREATE TABLE commits implicitly in MySQL. */
@@ -116,11 +176,11 @@ function activation_pay_referral(PDO $pdo, int $sponsorId, int $fromMemberId, st
 function activation_apply(PDO $pdo, array $user, int $packageId): array
 {
     if (
-        !feature_enabled('feature_package_enabled')
+        !activation_allows_invest()
         && !feature_enabled('feature_tpin_enabled')
         && !feature_enabled('feature_product_activates_package')
     ) {
-        return ['ok' => false, 'error' => 'Package activation is disabled for this client.'];
+        return ['ok' => false, 'error' => 'Investment activation is disabled for this client.'];
     }
     if (!empty($user['package_id'])) {
         return ['ok' => false, 'error' => 'Your account is already activated.'];
@@ -139,10 +199,20 @@ function activation_apply(PDO $pdo, array $user, int $packageId): array
     $uid = (int) $user['id'];
     closing_ensure_tables($pdo);
     income_lapse_ensure_table($pdo);
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        sniper_plan_ensure_schema($pdo);
+    }
 
     // The sp_activate_member procedure pays referral without checking the sponsor, so it is not used here.
     $amount = (float) $pkg['amount'];
     $memberCode = (string) ($user['member_id'] ?? '');
+
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled() && !sniper_plan_joining_ok($amount)) {
+        return [
+            'ok' => false,
+            'error' => 'Joining amount must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . ' USDT.',
+        ];
+    }
 
     try {
         $pdo->beginTransaction();
@@ -154,11 +224,18 @@ function activation_apply(PDO $pdo, array $user, int $packageId): array
             return ['ok' => false, 'error' => 'Your account is already activated.'];
         }
 
-        if (!empty($user['sponsor_id'])) {
-            activation_pay_referral($pdo, (int) $user['sponsor_id'], $uid, $memberCode, $amount);
+        if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+            $sniper = sniper_plan_on_activation($pdo, $user, $pkg);
+            if (!$sniper['ok']) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => $sniper['error'] ?: 'Plan activation failed.'];
+            }
+        } else {
+            if (!empty($user['sponsor_id'])) {
+                activation_pay_referral($pdo, (int) $user['sponsor_id'], $uid, $memberCode, $amount);
+            }
+            closing_on_activation($pdo, $user, $pkg);
         }
-
-        closing_on_activation($pdo, $user, $pkg);
 
         $pdo->commit();
         return ['ok' => true, 'error' => null, 'package' => $pkg];
@@ -243,11 +320,92 @@ function activation_upgrade_packages(PDO $pdo, float $currentAmount): array
 
 function activation_can_upgrade(PDO $pdo, array $user): bool
 {
+    // Sniper amount mode: no package/plan upgrade — use additional Invest instead.
+    if (activation_sniper_amount_mode()) {
+        return false;
+    }
     $cur = activation_member_package($pdo, $user);
     if (!$cur) {
         return false;
     }
     return count(activation_upgrade_packages($pdo, (float) $cur['amount'])) > 0;
+}
+
+/**
+ * UTR request to add capital (already active) — full amount, not upgrade difference.
+ * @return array{ok:bool,error:?string,request_id:?int}
+ */
+function activation_submit_reinvest_request(
+    PDO $pdo,
+    array $user,
+    float $amount,
+    string $paymentMethod,
+    string $utr,
+    string $note = '',
+    ?string $slipPath = null
+): array {
+    if (!feature_enabled('feature_utr_activation_enabled')) {
+        return ['ok' => false, 'error' => 'UTR invest is disabled for this client.', 'request_id' => null];
+    }
+    if (!activation_sniper_amount_mode()) {
+        return ['ok' => false, 'error' => 'Additional invest is only available on Sniper plan.', 'request_id' => null];
+    }
+    activation_ensure_requests_table($pdo);
+
+    if (empty($user['package_id'])) {
+        return ['ok' => false, 'error' => 'Activate / invest first, then you can add more.', 'request_id' => null];
+    }
+    if (($user['status'] ?? '') === 'blocked') {
+        return ['ok' => false, 'error' => 'Your account is blocked.', 'request_id' => null];
+    }
+
+    $uid = (int) $user['id'];
+    $amount = round($amount, 2);
+    if (!sniper_plan_joining_ok($amount)) {
+        return [
+            'ok' => false,
+            'error' => 'Invest amount must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . '.',
+            'request_id' => null,
+        ];
+    }
+    if (activation_pending_request($pdo, $uid)) {
+        return ['ok' => false, 'error' => 'You already have a pending invest request.', 'request_id' => null];
+    }
+
+    $pkg = activation_package_for_amount($pdo, $amount);
+    if (!$pkg) {
+        return ['ok' => false, 'error' => 'Could not prepare this invest amount.', 'request_id' => null];
+    }
+
+    $pay = activation_validate_payment($paymentMethod, $utr, $slipPath);
+    if (!$pay['ok']) {
+        return ['ok' => false, 'error' => $pay['error'], 'request_id' => null];
+    }
+    if (($pay['payment_method'] ?? '') !== 'Cash') {
+        $uniq = payment_utr_assert_unique($pdo, (string) $pay['utr']);
+        if (!$uniq['ok']) {
+            return ['ok' => false, 'error' => $uniq['error'], 'request_id' => null];
+        }
+    }
+
+    $pdo->prepare('
+        INSERT INTO activation_requests
+            (member_id, package_id, from_package_id, request_type, amount, payment_method, utr_reference, payment_slip, note, status)
+        VALUES (?,?,?,?,?,?,?,?,?,?)
+    ')->execute([
+        $uid,
+        (int) $pkg['id'],
+        (int) $user['package_id'],
+        'reinvest',
+        $amount,
+        $pay['payment_method'],
+        $pay['utr'],
+        $pay['slip'],
+        $note !== '' ? $note : null,
+        'pending',
+    ]);
+
+    return ['ok' => true, 'error' => null, 'request_id' => (int) $pdo->lastInsertId()];
 }
 
 function activation_diff_amount(array $fromPkg, array $toPkg): float
@@ -381,8 +539,8 @@ function activation_submit_request(
     if (!feature_enabled('feature_utr_activation_enabled')) {
         return ['ok' => false, 'error' => 'UTR activation is disabled for this client.', 'request_id' => null];
     }
-    if (!feature_enabled('feature_package_enabled')) {
-        return ['ok' => false, 'error' => 'Package activation is disabled for this client.', 'request_id' => null];
+    if (!activation_allows_invest()) {
+        return ['ok' => false, 'error' => 'Investment activation is disabled for this client.', 'request_id' => null];
     }
     activation_ensure_requests_table($pdo);
 
@@ -452,8 +610,8 @@ function activation_submit_upgrade_request(
     if (!feature_enabled('feature_utr_activation_enabled')) {
         return ['ok' => false, 'error' => 'UTR activation is disabled for this client.', 'request_id' => null];
     }
-    if (!feature_enabled('feature_package_enabled')) {
-        return ['ok' => false, 'error' => 'Package activation is disabled for this client.', 'request_id' => null];
+    if (!activation_allows_invest()) {
+        return ['ok' => false, 'error' => 'Investment upgrade is disabled for this client.', 'request_id' => null];
     }
     activation_ensure_requests_table($pdo);
 
@@ -527,8 +685,8 @@ function activation_submit_upgrade_request(
  */
 function activation_apply_upgrade(PDO $pdo, array $user, int $newPackageId, ?int $requestId = null): array
 {
-    if (!feature_enabled('feature_package_enabled') && !feature_enabled('feature_tpin_enabled')) {
-        return ['ok' => false, 'error' => 'Package upgrade is disabled for this client.', 'package' => null, 'diff' => 0.0];
+    if (!activation_allows_invest() && !feature_enabled('feature_tpin_enabled')) {
+        return ['ok' => false, 'error' => 'Investment upgrade is disabled for this client.', 'package' => null, 'diff' => 0.0];
     }
     if (empty($user['package_id'])) {
         return ['ok' => false, 'error' => 'Member is not activated yet.', 'package' => null, 'diff' => 0.0];
@@ -559,6 +717,17 @@ function activation_apply_upgrade(PDO $pdo, array $user, int $newPackageId, ?int
     closing_ensure_tables($pdo);
     income_lapse_ensure_table($pdo);
 
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        if (!sniper_plan_joining_ok((float) $toPkg['amount'])) {
+            return [
+                'ok' => false,
+                'error' => 'Target package must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . ' USDT.',
+                'package' => null,
+                'diff' => 0.0,
+            ];
+        }
+    }
+
     try {
         $pdo->beginTransaction();
         $upd = $pdo->prepare('UPDATE members SET package_id = ?, status = \'active\' WHERE id = ? AND package_id = ?');
@@ -568,12 +737,27 @@ function activation_apply_upgrade(PDO $pdo, array $user, int $newPackageId, ?int
             return ['ok' => false, 'error' => 'Package changed meanwhile. Refresh and try again.', 'package' => null, 'diff' => 0.0];
         }
 
-        if (!empty($user['sponsor_id'])) {
-            activation_pay_referral($pdo, (int) $user['sponsor_id'], $uid, $memberCode, $diff);
+        if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+            sniper_plan_ensure_schema($pdo);
+            $plan = sniper_plan_load($pdo, $uid);
+            if ($plan) {
+                $newPrincipal = round((float) $toPkg['amount'], 2);
+                $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ? WHERE member_id = ?')
+                    ->execute([$newPrincipal, $uid]);
+            }
+            if (!empty($user['sponsor_id'])) {
+                sniper_plan_schedule_sponsor($pdo, (int) $user['sponsor_id'], $uid, $diff, date('Y-m-d'));
+                sniper_plan_refresh_member_state($pdo, (int) $user['sponsor_id']);
+                sniper_plan_try_award_salary($pdo, (int) $user['sponsor_id']);
+            }
+            sniper_plan_refresh_member_state($pdo, $uid);
+        } else {
+            if (!empty($user['sponsor_id'])) {
+                activation_pay_referral($pdo, (int) $user['sponsor_id'], $uid, $memberCode, $diff);
+            }
+            $eventKey = $requestId ? ('upgrade:' . $requestId) : ('upgrade:' . $uid . ':' . $newPackageId);
+            closing_on_upgrade($pdo, $user, $fromPkg, $toPkg, $eventKey);
         }
-
-        $eventKey = $requestId ? ('upgrade:' . $requestId) : ('upgrade:' . $uid . ':' . $newPackageId);
-        closing_on_upgrade($pdo, $user, $fromPkg, $toPkg, $eventKey);
 
         $pdo->commit();
         return ['ok' => true, 'error' => null, 'package' => $toPkg, 'diff' => $diff];
@@ -619,7 +803,30 @@ function activation_approve_request(PDO $pdo, int $requestId, ?int $adminId = nu
     }
 
     $type = (string) ($req['request_type'] ?? 'activation');
+    if ($type === 'reinvest') {
+        if (empty($member['package_id'])) {
+            return ['ok' => false, 'message' => 'Member is not activated; cannot approve additional invest.'];
+        }
+        $addAmt = round((float) ($req['amount'] ?? 0), 2);
+        $add = sniper_plan_add_invest($pdo, $member, $addAmt);
+        if (!$add['ok']) {
+            return ['ok' => false, 'message' => $add['error'] ?? 'Additional invest failed.'];
+        }
+        $pdo->prepare("
+            UPDATE activation_requests
+            SET status = 'approved', admin_note = ?, processed_by = ?, processed_at = NOW()
+            WHERE id = ? AND status = 'pending'
+        ")->execute([$adminNote !== '' ? $adminNote : null, $adminId, $requestId]);
+        return [
+            'ok' => true,
+            'message' => 'Additional invest approved. Added ' . currency($addAmt)
+                . '. New principal ' . currency((float) $add['principal']) . '.',
+        ];
+    }
     if ($type === 'upgrade') {
+        if (activation_sniper_amount_mode()) {
+            return ['ok' => false, 'message' => 'Package upgrade is disabled. Use additional Invest instead.'];
+        }
         if (empty($member['package_id'])) {
             return ['ok' => false, 'message' => 'Member is not activated; cannot approve upgrade.'];
         }

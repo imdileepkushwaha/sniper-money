@@ -1,0 +1,1324 @@
+<?php
+/**
+ * Sniper Money compensation plan engine.
+ * Daily trade margin, boosters, sponsor (0.5% × 40 days), ROI-to-ROI levels, salary, caps, repurchase.
+ */
+
+require_once __DIR__ . '/wallet.php';
+
+/** @return array<string,string> */
+function sniper_plan_defaults(): array
+{
+    return [
+        'sniper_plan_enabled' => '1',
+        'sniper_joining_multiple' => '100',
+        'sniper_daily_margin_percent' => '0.50',
+        'sniper_booster1_days' => '7',
+        'sniper_booster1_direct_multiple' => '2',
+        'sniper_booster1_margin_percent' => '1',
+        'sniper_team_booster_days' => '15',
+        'sniper_team_booster_directs' => '5',
+        'sniper_team_booster_team_business' => '5000',
+        'sniper_team_booster_margin_percent' => '2',
+        'sniper_trade_cap_multiple' => '2',
+        'sniper_working_cap_multiple' => '2',
+        'sniper_sponsor_daily_percent' => '0.50',
+        'sniper_sponsor_days' => '40',
+        'sniper_level_upgrade_percent' => '0.25',
+        'sniper_level_base_max' => '10',
+        'sniper_level_max' => '20',
+        'sniper_level_open_all_directs' => '5',
+        'sniper_level_upgrade_window_days' => '7',
+        'sniper_working_withdraw_fee_percent' => '10',
+        'sniper_trade_withdraw_days' => '6,0', // Sat=6, Sun=0 (PHP date('w'))
+        'sniper_working_withdraw_days' => '0,1,2,3,4,5,6',
+        'sniper_withdraw_multiple' => '10',
+        'sniper_repurchase_amount' => '20',
+        'sniper_repurchase_days' => '30',
+        'sniper_salary_leg_cap_percent' => '50',
+        'sniper_trade_wallet_key' => 'trade_margin',
+        'sniper_working_wallet_key' => 'income',
+        'sniper_salary_slabs' => sniper_plan_default_salary_slabs_json(),
+        // ROI-to-ROI level % (downline daily margin share)
+        'sniper_level_1_percent' => '10',
+        'sniper_level_2_percent' => '5',
+        'sniper_level_3_percent' => '4',
+        'sniper_level_4_percent' => '3',
+        'sniper_level_5_percent' => '2',
+        'sniper_level_6_percent' => '1',
+        'sniper_level_7_percent' => '1',
+        'sniper_level_8_percent' => '1',
+        'sniper_level_9_percent' => '1',
+        'sniper_level_10_percent' => '1',
+        'sniper_level_11_percent' => '0.25',
+        'sniper_level_12_percent' => '0.25',
+        'sniper_level_13_percent' => '0.25',
+        'sniper_level_14_percent' => '0.25',
+        'sniper_level_15_percent' => '0.25',
+        'sniper_level_16_percent' => '0.25',
+        'sniper_level_17_percent' => '0.25',
+        'sniper_level_18_percent' => '0.25',
+        'sniper_level_19_percent' => '0.25',
+        'sniper_level_20_percent' => '0.25',
+    ];
+}
+
+function sniper_plan_default_salary_slabs_json(): string
+{
+    $slabs = [
+        ['key' => 's1', 'team' => 5, 'team_mode' => 'direct', 'business' => 1500, 'salary' => 25, 'weeks' => 5],
+        ['key' => 's2', 'team' => 10, 'team_mode' => 'team', 'business' => 5000, 'salary' => 50, 'weeks' => 5],
+        ['key' => 's3', 'team' => 25, 'team_mode' => 'team', 'business' => 10000, 'salary' => 100, 'weeks' => 5],
+        ['key' => 's4', 'team' => 50, 'team_mode' => 'team', 'business' => 30000, 'salary' => 250, 'weeks' => 7],
+        ['key' => 's5', 'team' => 100, 'team_mode' => 'team', 'business' => 100000, 'salary' => 500, 'weeks' => 7],
+        ['key' => 's6', 'team' => 200, 'team_mode' => 'team', 'business' => 500000, 'salary' => 700, 'weeks' => 9],
+        ['key' => 's7', 'team' => 350, 'team_mode' => 'team', 'business' => 1500000, 'salary' => 1000, 'weeks' => 9],
+        ['key' => 's8', 'team' => 500, 'team_mode' => 'team', 'business' => 5000000, 'salary' => 1500, 'weeks' => 11],
+        ['key' => 's9', 'team' => 700, 'team_mode' => 'team', 'business' => 12500000, 'salary' => 2000, 'weeks' => 11],
+        ['key' => 's10', 'team' => 1000, 'team_mode' => 'team', 'business' => 25000000, 'salary' => 2500, 'weeks' => 11],
+        ['key' => 's11', 'team' => 1500, 'team_mode' => 'team', 'business' => 50000000, 'salary' => 3000, 'weeks' => 15],
+        ['key' => 's12', 'team' => 3000, 'team_mode' => 'team', 'business' => 250000000, 'salary' => 5000, 'weeks' => 20],
+    ];
+    return json_encode($slabs, JSON_UNESCAPED_UNICODE);
+}
+
+function sniper_plan_enabled(): bool
+{
+    return setting('sniper_plan_enabled', '1') === '1';
+}
+
+function sniper_plan_setting(string $key, ?string $fallback = null): string
+{
+    $defaults = sniper_plan_defaults();
+    if ($fallback === null) {
+        $fallback = $defaults[$key] ?? '';
+    }
+    return setting($key, $fallback);
+}
+
+function sniper_plan_float(string $key, float $fallback = 0.0): float
+{
+    $raw = sniper_plan_setting($key, (string) $fallback);
+    return is_numeric($raw) ? (float) $raw : $fallback;
+}
+
+function sniper_plan_int(string $key, int $fallback = 0): int
+{
+    return (int) round(sniper_plan_float($key, (float) $fallback));
+}
+
+/** @return list<array{key:string,team:int,team_mode:string,business:float,salary:float,weeks:int}> */
+function sniper_plan_salary_slabs(): array
+{
+    $raw = sniper_plan_setting('sniper_salary_slabs', sniper_plan_default_salary_slabs_json());
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        $decoded = json_decode(sniper_plan_default_salary_slabs_json(), true) ?: [];
+    }
+    $out = [];
+    foreach ($decoded as $i => $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $key = trim((string) ($row['key'] ?? ('s' . ($i + 1))));
+        if ($key === '') {
+            $key = 's' . ($i + 1);
+        }
+        $mode = strtolower((string) ($row['team_mode'] ?? 'team'));
+        if (!in_array($mode, ['direct', 'team'], true)) {
+            $mode = 'team';
+        }
+        $out[] = [
+            'key' => $key,
+            'team' => max(0, (int) ($row['team'] ?? 0)),
+            'team_mode' => $mode,
+            'business' => max(0.0, (float) ($row['business'] ?? 0)),
+            'salary' => max(0.0, (float) ($row['salary'] ?? 0)),
+            'weeks' => max(1, (int) ($row['weeks'] ?? 1)),
+        ];
+    }
+    return $out;
+}
+
+function sniper_plan_level_percent(int $level): float
+{
+    if ($level < 1 || $level > 20) {
+        return 0.0;
+    }
+    $defaults = sniper_plan_defaults();
+    $key = 'sniper_level_' . $level . '_percent';
+    return sniper_plan_float($key, (float) ($defaults[$key] ?? 0));
+}
+
+function sniper_plan_income_type_label(string $type): string
+{
+    return match ($type) {
+        'referral' => 'Sponsor',
+        'level' => 'Level',
+        'salary' => 'Salary',
+        'trade_margin' => 'Trade Margin',
+        'other' => 'Other',
+        default => ucfirst(str_replace('_', ' ', $type)),
+    };
+}
+
+function sniper_plan_trade_wallet(): string
+{
+    $key = wallet_normalize_key(sniper_plan_setting('sniper_trade_wallet_key', 'trade_margin'));
+    return $key !== '' ? $key : 'trade_margin';
+}
+
+function sniper_plan_working_wallet(): string
+{
+    $key = wallet_normalize_key(sniper_plan_setting('sniper_working_wallet_key', 'income'));
+    return $key !== '' ? $key : 'income';
+}
+
+function sniper_plan_ensure_defaults(PDO $pdo): void
+{
+    foreach (sniper_plan_defaults() as $key => $val) {
+        try {
+            $stmt = $pdo->prepare('SELECT 1 FROM settings WHERE setting_key = ? LIMIT 1');
+            $stmt->execute([$key]);
+            if (!$stmt->fetchColumn()) {
+                feature_save($pdo, $key, $val);
+            }
+        } catch (Throwable $e) {
+            // ignore
+        }
+    }
+}
+
+function sniper_plan_ensure_schema(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+
+    sniper_plan_ensure_defaults($pdo);
+    wallet_ensure_schema($pdo);
+
+    // Widen commissions.type for sniper income keys
+    try {
+        $col = $pdo->query("SHOW COLUMNS FROM commissions LIKE 'type'")->fetch(PDO::FETCH_ASSOC);
+        if ($col && stripos((string) ($col['Type'] ?? ''), 'enum') !== false) {
+            $pdo->exec("ALTER TABLE commissions MODIFY COLUMN type VARCHAR(40) NOT NULL DEFAULT 'other'");
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    // Withdrawals can target trade or working wallet
+    try {
+        $chk = $pdo->query("SHOW COLUMNS FROM withdrawals LIKE 'wallet_type'");
+        if ($chk && !$chk->fetch()) {
+            $pdo->exec("ALTER TABLE withdrawals ADD COLUMN wallet_type VARCHAR(40) NOT NULL DEFAULT 'income' AFTER member_id");
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS sniper_member_plan (
+                member_id INT NOT NULL PRIMARY KEY,
+                principal_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                activated_at DATETIME NOT NULL,
+                margin_rate DECIMAL(8,4) NOT NULL DEFAULT 0.50,
+                booster1_at DATETIME NULL,
+                team_booster_at DATETIME NULL,
+                levels_open INT NOT NULL DEFAULT 0,
+                level_upgrade_locked TINYINT(1) NOT NULL DEFAULT 0,
+                level_upgrade_unlocked_at DATETIME NULL,
+                trade_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
+                working_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
+                repurchase_due_at DATE NULL,
+                repurchase_ok_until DATE NULL,
+                income_paused TINYINT(1) NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY idx_smp_activated (activated_at),
+                KEY idx_smp_paused (income_paused)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS sniper_sponsor_schedule (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                sponsor_id INT NOT NULL,
+                from_member_id INT NOT NULL,
+                principal_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                daily_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                days_total INT NOT NULL DEFAULT 40,
+                days_paid INT NOT NULL DEFAULT 0,
+                start_date DATE NOT NULL,
+                next_pay_date DATE NOT NULL,
+                status ENUM('active','completed','cancelled') NOT NULL DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_sss_from (from_member_id),
+                KEY idx_sss_sponsor (sponsor_id),
+                KEY idx_sss_next (status, next_pay_date)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS sniper_level_from (
+                upline_id INT NOT NULL,
+                from_member_id INT NOT NULL,
+                earned_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (upline_id, from_member_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS sniper_salary_awards (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                member_id INT NOT NULL,
+                slab_key VARCHAR(40) NOT NULL,
+                weekly_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                weeks_total INT NOT NULL DEFAULT 1,
+                weeks_paid INT NOT NULL DEFAULT 0,
+                next_pay_date DATE NOT NULL,
+                status ENUM('active','completed','cancelled') NOT NULL DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_ssa_member_slab (member_id, slab_key),
+                KEY idx_ssa_next (status, next_pay_date)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS sniper_daily_log (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                member_id INT NOT NULL,
+                earn_date DATE NOT NULL,
+                income_type VARCHAR(40) NOT NULL,
+                amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                from_member_id INT NULL,
+                meta VARCHAR(255) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_sdl (member_id, earn_date, income_type, from_member_id),
+                KEY idx_sdl_date (earn_date),
+                KEY idx_sdl_type (income_type)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    // Ensure trade margin custom wallet exists
+    try {
+        $tradeKey = sniper_plan_trade_wallet();
+        $list = wallet_custom_list();
+        $found = false;
+        foreach ($list as $row) {
+            if (($row['key'] ?? '') === $tradeKey) {
+                $found = true;
+                break;
+            }
+        }
+        if (!$found && $tradeKey !== 'income' && $tradeKey !== 'topup' && $tradeKey !== 'shopping') {
+            wallet_custom_add(
+                $pdo,
+                $tradeKey,
+                'Trade Margin Wallet',
+                'Daily trade margin. Withdraw Sat–Sun only.',
+                'orange'
+            );
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    // Friendly working wallet label
+    try {
+        if (trim((string) setting('wallet_name_income', '')) === '') {
+            feature_save($pdo, 'wallet_name_income', 'Working Wallet');
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    $done = true;
+}
+
+function sniper_plan_apply_install_settings(PDO $pdo): void
+{
+    sniper_plan_ensure_schema($pdo);
+
+    $map = [
+        'sniper_plan_enabled' => '1',
+        'plan_mode' => 'level',
+        'feature_binary_income' => '0',
+        'binary_income_enabled' => '0',
+        'feature_matching_income' => '0',
+        'feature_level_income' => '1',
+        'level_income_enabled' => '1',
+        'feature_referral_income' => '1',
+        'referral_commission_percent' => '0',
+        'level_income_levels' => '20',
+        'currency' => 'USDT',
+        'currency_symbol' => '$',
+        'wallet_name_income' => 'Working Wallet',
+        'min_withdrawal' => '10',
+        'processing_fee_percent' => '0',
+    ];
+    foreach ($map as $k => $v) {
+        feature_save($pdo, $k, $v);
+    }
+
+    // Seed ROI percents into classic level_* only for display compatibility (engine uses sniper_level_*)
+    for ($i = 1; $i <= 20; $i++) {
+        feature_save($pdo, 'level_' . $i . '_percent', (string) sniper_plan_level_percent($i));
+        feature_save($pdo, 'sniper_level_' . $i . '_percent', (string) sniper_plan_level_percent($i));
+    }
+
+    sniper_plan_seed_packages($pdo);
+}
+
+function sniper_plan_seed_packages(PDO $pdo): void
+{
+    try {
+        $count = (int) $pdo->query('SELECT COUNT(*) FROM packages')->fetchColumn();
+    } catch (Throwable $e) {
+        return;
+    }
+    if ($count > 0) {
+        return;
+    }
+    $rows = [
+        ['Starter 100', 100, 200],
+        ['Growth 200', 200, 400],
+        ['Pro 500', 500, 1000],
+        ['Elite 1000', 1000, 2000],
+        ['Prime 5000', 5000, 10000],
+    ];
+    $ins = $pdo->prepare("
+        INSERT INTO packages (name, amount, bv, capping, daily_roi, validity_days, description, status)
+        VALUES (?, ?, ?, ?, 0.50, 0, ?, 'active')
+    ");
+    foreach ($rows as [$name, $amount, $cap]) {
+        $ins->execute([$name, $amount, $amount, $cap, 'Sniper joining package (USDT)']);
+    }
+}
+
+function sniper_plan_joining_ok(float $amount): bool
+{
+    $mult = max(1.0, sniper_plan_float('sniper_joining_multiple', 100));
+    if ($amount < $mult) {
+        return false;
+    }
+    $ratio = $amount / $mult;
+    return abs($ratio - round($ratio)) < 0.00001;
+}
+
+/** @return array{ok:bool,error:?string} */
+function sniper_plan_on_activation(PDO $pdo, array $user, array $pkg): array
+{
+    if (!sniper_plan_enabled()) {
+        return ['ok' => true, 'error' => null];
+    }
+    sniper_plan_ensure_schema($pdo);
+
+    $uid = (int) ($user['id'] ?? 0);
+    $amount = round((float) ($pkg['amount'] ?? 0), 2);
+    if ($uid <= 0 || $amount <= 0) {
+        return ['ok' => false, 'error' => 'Invalid activation amount.'];
+    }
+    if (!sniper_plan_joining_ok($amount)) {
+        return ['ok' => false, 'error' => 'Joining amount must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . '.'];
+    }
+
+    $now = date('Y-m-d H:i:s');
+    $today = date('Y-m-d');
+    $repDays = max(1, sniper_plan_int('sniper_repurchase_days', 30));
+    $due = date('Y-m-d', strtotime($today . ' +' . $repDays . ' days'));
+    $baseRate = sniper_plan_float('sniper_daily_margin_percent', 0.50);
+
+    $exists = $pdo->prepare('SELECT member_id FROM sniper_member_plan WHERE member_id = ? LIMIT 1');
+    $exists->execute([$uid]);
+    if (!$exists->fetchColumn()) {
+        $pdo->prepare("
+            INSERT INTO sniper_member_plan
+                (member_id, principal_amount, activated_at, margin_rate, levels_open, repurchase_due_at, repurchase_ok_until, income_paused)
+            VALUES (?, ?, ?, ?, 0, ?, ?, 0)
+        ")->execute([$uid, $amount, $now, $baseRate, $due, $due]);
+    }
+
+    // Sponsor 20% as 0.50% × 40 days
+    $sponsorId = (int) ($user['sponsor_id'] ?? 0);
+    if ($sponsorId > 0) {
+        sniper_plan_schedule_sponsor($pdo, $sponsorId, $uid, $amount, $today);
+        sniper_plan_refresh_member_state($pdo, $sponsorId);
+        sniper_plan_try_award_salary($pdo, $sponsorId);
+    }
+
+    // Refresh self levels (0 directs initially)
+    sniper_plan_refresh_member_state($pdo, $uid);
+
+    return ['ok' => true, 'error' => null];
+}
+
+/**
+ * Add more capital to an already-active Sniper member (no package upgrade).
+ * Increases principal; sponsor 40-day schedule stays first-join only.
+ *
+ * @return array{ok:bool,error:?string,principal:float,added:float}
+ */
+function sniper_plan_add_invest(PDO $pdo, array $user, float $amount): array
+{
+    if (!sniper_plan_enabled()) {
+        return ['ok' => false, 'error' => 'Sniper plan is off.', 'principal' => 0.0, 'added' => 0.0];
+    }
+    sniper_plan_ensure_schema($pdo);
+
+    $uid = (int) ($user['id'] ?? 0);
+    $amount = round($amount, 2);
+    if ($uid <= 0 || $amount <= 0) {
+        return ['ok' => false, 'error' => 'Invalid invest amount.', 'principal' => 0.0, 'added' => 0.0];
+    }
+    if (!sniper_plan_joining_ok($amount)) {
+        return [
+            'ok' => false,
+            'error' => 'Invest amount must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . '.',
+            'principal' => 0.0,
+            'added' => 0.0,
+        ];
+    }
+    if (($user['status'] ?? '') === 'blocked') {
+        return ['ok' => false, 'error' => 'Your account is blocked.', 'principal' => 0.0, 'added' => 0.0];
+    }
+
+    $plan = sniper_plan_load($pdo, $uid);
+    if (!$plan) {
+        // Active without plan row — bootstrap then add
+        $boot = sniper_plan_on_activation($pdo, $user, ['amount' => $amount]);
+        if (!$boot['ok']) {
+            return ['ok' => false, 'error' => $boot['error'] ?: 'Could not open invest plan.', 'principal' => 0.0, 'added' => 0.0];
+        }
+        $plan = sniper_plan_load($pdo, $uid);
+    }
+    if (!$plan) {
+        return ['ok' => false, 'error' => 'Invest plan not found.', 'principal' => 0.0, 'added' => 0.0];
+    }
+
+    $newPrincipal = round((float) ($plan['principal_amount'] ?? 0) + $amount, 2);
+    $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ?, income_paused = 0 WHERE member_id = ?')
+        ->execute([$newPrincipal, $uid]);
+
+    // Keep members.package_id aligned to total principal for display
+    if (function_exists('activation_package_for_amount')) {
+        $pkg = activation_package_for_amount($pdo, $newPrincipal);
+        if ($pkg) {
+            $pdo->prepare("UPDATE members SET package_id = ?, status = 'active' WHERE id = ?")
+                ->execute([(int) $pkg['id'], $uid]);
+        }
+    }
+
+    $sponsorId = (int) ($user['sponsor_id'] ?? 0);
+    if ($sponsorId > 0) {
+        sniper_plan_refresh_member_state($pdo, $sponsorId);
+        sniper_plan_try_award_salary($pdo, $sponsorId);
+    }
+    sniper_plan_refresh_member_state($pdo, $uid);
+
+    return ['ok' => true, 'error' => null, 'principal' => $newPrincipal, 'added' => $amount];
+}
+
+/**
+ * Instant invest from Topup/Deposit wallet — first time activates, later adds capital.
+ *
+ * @return array{ok:bool,error:?string,mode:?string,principal:float}
+ */
+function sniper_plan_wallet_invest(PDO $pdo, array $user, float $amount): array
+{
+    require_once __DIR__ . '/wallet.php';
+    require_once __DIR__ . '/activation.php';
+
+    if (!feature_enabled('feature_wallet_topup_enabled')) {
+        return ['ok' => false, 'error' => 'Deposit wallet is disabled.', 'mode' => null, 'principal' => 0.0];
+    }
+    $uid = (int) ($user['id'] ?? 0);
+    $amount = round($amount, 2);
+    if ($uid <= 0 || !sniper_plan_joining_ok($amount)) {
+        return ['ok' => false, 'error' => 'Enter a valid invest amount.', 'mode' => null, 'principal' => 0.0];
+    }
+
+    $bal = wallet_balance($pdo, $uid, 'topup');
+    if ($bal + 0.00001 < $amount) {
+        return [
+            'ok' => false,
+            'error' => 'Insufficient Deposit Wallet. Need ' . strip_tags(currency($amount)) . ', available ' . strip_tags(currency($bal)) . '.',
+            'mode' => null,
+            'principal' => 0.0,
+        ];
+    }
+
+    $isFirst = empty($user['package_id']);
+    $pkg = activation_package_for_amount($pdo, $amount);
+    if (!$pkg) {
+        return ['ok' => false, 'error' => 'Could not prepare invest amount.', 'mode' => null, 'principal' => 0.0];
+    }
+
+    $debit = wallet_debit($pdo, $uid, 'topup', $amount, 'invest', (int) $pkg['id'], 'Invest Fund ' . $amount);
+    if (!$debit['ok']) {
+        return ['ok' => false, 'error' => $debit['error'] ?: 'Could not debit Deposit Wallet.', 'mode' => null, 'principal' => 0.0];
+    }
+
+    if ($isFirst) {
+        $result = activation_apply($pdo, $user, (int) $pkg['id']);
+        if (!$result['ok']) {
+            wallet_credit($pdo, $uid, 'topup', $amount, 'invest_refund', null, 'Invest refund (failed activate)');
+            return ['ok' => false, 'error' => $result['error'] ?: 'Activation failed.', 'mode' => null, 'principal' => 0.0];
+        }
+        $plan = sniper_plan_load($pdo, $uid);
+        return [
+            'ok' => true,
+            'error' => null,
+            'mode' => 'activation',
+            'principal' => (float) ($plan['principal_amount'] ?? $amount),
+        ];
+    }
+
+    $add = sniper_plan_add_invest($pdo, $user, $amount);
+    if (!$add['ok']) {
+        wallet_credit($pdo, $uid, 'topup', $amount, 'invest_refund', null, 'Invest refund (failed add)');
+        return ['ok' => false, 'error' => $add['error'] ?: 'Invest failed.', 'mode' => null, 'principal' => 0.0];
+    }
+    return ['ok' => true, 'error' => null, 'mode' => 'reinvest', 'principal' => (float) $add['principal']];
+}
+
+function sniper_plan_schedule_sponsor(PDO $pdo, int $sponsorId, int $fromMemberId, float $principal, string $startDate): void
+{
+    $days = max(1, sniper_plan_int('sniper_sponsor_days', 40));
+    $pct = sniper_plan_float('sniper_sponsor_daily_percent', 0.50);
+    $daily = round($principal * $pct / 100, 2);
+    if ($daily <= 0 || $sponsorId <= 0 || $fromMemberId <= 0) {
+        return;
+    }
+    $chk = $pdo->prepare('SELECT id FROM sniper_sponsor_schedule WHERE from_member_id = ? LIMIT 1');
+    $chk->execute([$fromMemberId]);
+    if ($chk->fetchColumn()) {
+        return;
+    }
+    $pdo->prepare("
+        INSERT INTO sniper_sponsor_schedule
+            (sponsor_id, from_member_id, principal_amount, daily_amount, days_total, days_paid, start_date, next_pay_date, status)
+        VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'active')
+    ")->execute([$sponsorId, $fromMemberId, $principal, $daily, $days, $startDate, $startDate]);
+}
+
+function sniper_plan_load(PDO $pdo, int $memberId): ?array
+{
+    if ($memberId <= 0) {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT * FROM sniper_member_plan WHERE member_id = ? LIMIT 1');
+    $stmt->execute([$memberId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
+}
+
+function sniper_plan_count_directs(PDO $pdo, int $memberId): int
+{
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*) FROM members
+        WHERE sponsor_id = ? AND status = 'active' AND package_id IS NOT NULL
+    ");
+    $stmt->execute([$memberId]);
+    return (int) $stmt->fetchColumn();
+}
+
+function sniper_plan_direct_business(PDO $pdo, int $memberId): float
+{
+    $stmt = $pdo->prepare("
+        SELECT COALESCE(SUM(COALESCE(sp.principal_amount, p.amount, 0)), 0)
+        FROM members m
+        LEFT JOIN sniper_member_plan sp ON sp.member_id = m.id
+        LEFT JOIN packages p ON p.id = m.package_id
+        WHERE m.sponsor_id = ? AND m.status = 'active' AND m.package_id IS NOT NULL
+    ");
+    $stmt->execute([$memberId]);
+    return round((float) $stmt->fetchColumn(), 2);
+}
+
+/**
+ * Team business under a member (all activated downline package amounts via sponsor chain).
+ * Uses recursive CTE when available; falls back to BFS.
+ */
+function sniper_plan_team_business(PDO $pdo, int $memberId): float
+{
+    try {
+        $stmt = $pdo->prepare("
+            WITH RECURSIVE tree AS (
+                SELECT id FROM members WHERE sponsor_id = ?
+                UNION ALL
+                SELECT m.id FROM members m INNER JOIN tree t ON m.sponsor_id = t.id
+            )
+            SELECT COALESCE(SUM(COALESCE(sp.principal_amount, p.amount, 0)), 0)
+            FROM tree t
+            INNER JOIN members m ON m.id = t.id
+            LEFT JOIN sniper_member_plan sp ON sp.member_id = m.id
+            LEFT JOIN packages p ON p.id = m.package_id
+            WHERE m.status = 'active' AND m.package_id IS NOT NULL
+        ");
+        $stmt->execute([$memberId]);
+        return round((float) $stmt->fetchColumn(), 2);
+    } catch (Throwable $e) {
+        return sniper_plan_team_business_bfs($pdo, $memberId);
+    }
+}
+
+function sniper_plan_team_business_bfs(PDO $pdo, int $memberId): float
+{
+    $total = 0.0;
+    $frontier = [$memberId];
+    $seen = [$memberId => true];
+    $childStmt = $pdo->prepare('SELECT id FROM members WHERE sponsor_id = ?');
+    $amtStmt = $pdo->prepare("
+        SELECT COALESCE(sp.principal_amount, p.amount, 0)
+        FROM members m
+        LEFT JOIN sniper_member_plan sp ON sp.member_id = m.id
+        LEFT JOIN packages p ON p.id = m.package_id
+        WHERE m.id = ? AND m.status = 'active' AND m.package_id IS NOT NULL
+        LIMIT 1
+    ");
+    while ($frontier) {
+        $id = array_pop($frontier);
+        if ($id !== $memberId) {
+            $amtStmt->execute([$id]);
+            $total += (float) $amtStmt->fetchColumn();
+        }
+        $childStmt->execute([$id]);
+        foreach ($childStmt->fetchAll(PDO::FETCH_COLUMN) as $cid) {
+            $cid = (int) $cid;
+            if (!isset($seen[$cid])) {
+                $seen[$cid] = true;
+                $frontier[] = $cid;
+            }
+        }
+    }
+    return round($total, 2);
+}
+
+function sniper_plan_team_count(PDO $pdo, int $memberId): int
+{
+    try {
+        $stmt = $pdo->prepare("
+            WITH RECURSIVE tree AS (
+                SELECT id FROM members WHERE sponsor_id = ?
+                UNION ALL
+                SELECT m.id FROM members m INNER JOIN tree t ON m.sponsor_id = t.id
+            )
+            SELECT COUNT(*)
+            FROM tree t
+            INNER JOIN members m ON m.id = t.id
+            WHERE m.status = 'active' AND m.package_id IS NOT NULL
+        ");
+        $stmt->execute([$memberId]);
+        return (int) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        $biz = 0;
+        // reuse BFS style count
+        $frontier = [$memberId];
+        $seen = [$memberId => true];
+        $childStmt = $pdo->prepare('SELECT id, status, package_id FROM members WHERE sponsor_id = ?');
+        $count = 0;
+        while ($frontier) {
+            $id = array_pop($frontier);
+            $childStmt->execute([$id]);
+            foreach ($childStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $cid = (int) $row['id'];
+                if (isset($seen[$cid])) {
+                    continue;
+                }
+                $seen[$cid] = true;
+                $frontier[] = $cid;
+                if (($row['status'] ?? '') === 'active' && !empty($row['package_id'])) {
+                    $count++;
+                }
+            }
+        }
+        return $count;
+    }
+}
+
+/**
+ * Countable team business with 50/50 leg cap against required volume.
+ * Each direct subtree can contribute at most (required * legCap%).
+ */
+function sniper_plan_salary_countable_business(PDO $pdo, int $memberId, float $requiredBusiness): float
+{
+    $legPct = max(1.0, min(100.0, sniper_plan_float('sniper_salary_leg_cap_percent', 50)));
+    $legCap = $requiredBusiness > 0 ? round($requiredBusiness * $legPct / 100, 2) : 0.0;
+
+    $directs = $pdo->prepare("SELECT id FROM members WHERE sponsor_id = ?");
+    $directs->execute([$memberId]);
+    $sum = 0.0;
+    foreach ($directs->fetchAll(PDO::FETCH_COLUMN) as $did) {
+        $did = (int) $did;
+        // include the direct's own package + their team
+        $own = 0.0;
+        $amt = $pdo->prepare("
+            SELECT COALESCE(p.amount, 0)
+            FROM members m
+            LEFT JOIN packages p ON p.id = m.package_id
+            WHERE m.id = ? AND m.status = 'active' AND m.package_id IS NOT NULL
+            LIMIT 1
+        ");
+        $amt->execute([$did]);
+        $own = (float) $amt->fetchColumn();
+        $sub = sniper_plan_team_business($pdo, $did);
+        $leg = round($own + $sub, 2);
+        if ($legCap > 0) {
+            $leg = min($leg, $legCap);
+        }
+        $sum += $leg;
+    }
+    return round($sum, 2);
+}
+
+function sniper_plan_refresh_member_state(PDO $pdo, int $memberId): void
+{
+    $plan = sniper_plan_load($pdo, $memberId);
+    if (!$plan) {
+        return;
+    }
+
+    $activatedAt = (string) ($plan['activated_at'] ?? '');
+    $activatedTs = $activatedAt !== '' ? strtotime($activatedAt) : time();
+    $daysSince = max(0, (int) floor((time() - $activatedTs) / 86400));
+
+    $directs = sniper_plan_count_directs($pdo, $memberId);
+    $directBiz = sniper_plan_direct_business($pdo, $memberId);
+    $teamBiz = sniper_plan_team_business($pdo, $memberId);
+    $principal = (float) ($plan['principal_amount'] ?? 0);
+
+    $baseMax = max(1, sniper_plan_int('sniper_level_base_max', 10));
+    $allAt = max(1, sniper_plan_int('sniper_level_open_all_directs', 5));
+    $upgradeWindow = max(1, sniper_plan_int('sniper_level_upgrade_window_days', 7));
+    $maxLevels = max($baseMax, sniper_plan_int('sniper_level_max', 20));
+
+    $levelsOpen = min($baseMax, $directs);
+    if ($directs >= $allAt) {
+        $levelsOpen = $baseMax;
+    }
+
+    $upgradeLocked = (int) ($plan['level_upgrade_locked'] ?? 0);
+    $upgradeUnlockedAt = $plan['level_upgrade_unlocked_at'] ?? null;
+
+    if (!$upgradeLocked && empty($upgradeUnlockedAt)) {
+        if ($levelsOpen >= $baseMax && $daysSince <= $upgradeWindow) {
+            $upgradeUnlockedAt = date('Y-m-d H:i:s');
+            $levelsOpen = $maxLevels;
+        } elseif ($daysSince > $upgradeWindow) {
+            $upgradeLocked = 1;
+        }
+    } elseif (!empty($upgradeUnlockedAt)) {
+        $levelsOpen = $maxLevels;
+    }
+
+    // Boosters
+    $margin = sniper_plan_float('sniper_daily_margin_percent', 0.50);
+    $booster1At = $plan['booster1_at'] ?? null;
+    $teamBoosterAt = $plan['team_booster_at'] ?? null;
+
+    $b1Days = max(1, sniper_plan_int('sniper_booster1_days', 7));
+    $b1Mult = max(1.0, sniper_plan_float('sniper_booster1_direct_multiple', 2));
+    $b1Rate = sniper_plan_float('sniper_booster1_margin_percent', 1);
+
+    if (empty($booster1At) && $daysSince <= $b1Days && $principal > 0 && $directBiz + 0.00001 >= $principal * $b1Mult) {
+        $booster1At = date('Y-m-d H:i:s');
+    }
+    if (!empty($booster1At)) {
+        $margin = $b1Rate;
+    }
+
+    $tbDays = max(1, sniper_plan_int('sniper_team_booster_days', 15));
+    $tbDirects = max(1, sniper_plan_int('sniper_team_booster_directs', 5));
+    $tbBiz = sniper_plan_float('sniper_team_booster_team_business', 5000);
+    $tbRate = sniper_plan_float('sniper_team_booster_margin_percent', 2);
+
+    if (!empty($booster1At) && empty($teamBoosterAt)
+        && $daysSince <= $tbDays
+        && $directs >= $tbDirects
+        && $teamBiz + 0.00001 >= $tbBiz
+    ) {
+        $teamBoosterAt = date('Y-m-d H:i:s');
+    }
+    if (!empty($teamBoosterAt)) {
+        $margin = $tbRate;
+    }
+
+    $pdo->prepare("
+        UPDATE sniper_member_plan SET
+            margin_rate = ?,
+            booster1_at = ?,
+            team_booster_at = ?,
+            levels_open = ?,
+            level_upgrade_locked = ?,
+            level_upgrade_unlocked_at = ?
+        WHERE member_id = ?
+    ")->execute([
+        $margin,
+        $booster1At,
+        $teamBoosterAt,
+        $levelsOpen,
+        $upgradeLocked,
+        $upgradeUnlockedAt,
+        $memberId,
+    ]);
+}
+
+function sniper_plan_try_award_salary(PDO $pdo, int $memberId): void
+{
+    $plan = sniper_plan_load($pdo, $memberId);
+    if (!$plan || (int) ($plan['income_paused'] ?? 0) === 1) {
+        return;
+    }
+
+    // One salary at a time
+    $active = $pdo->prepare("SELECT id FROM sniper_salary_awards WHERE member_id = ? AND status = 'active' LIMIT 1");
+    $active->execute([$memberId]);
+    if ($active->fetchColumn()) {
+        return;
+    }
+
+    $directs = sniper_plan_count_directs($pdo, $memberId);
+    $teamCount = sniper_plan_team_count($pdo, $memberId);
+    $today = date('Y-m-d');
+
+    foreach (sniper_plan_salary_slabs() as $slab) {
+        $key = $slab['key'];
+        $had = $pdo->prepare('SELECT id FROM sniper_salary_awards WHERE member_id = ? AND slab_key = ? LIMIT 1');
+        $had->execute([$memberId, $key]);
+        if ($had->fetchColumn()) {
+            continue;
+        }
+
+        $teamNeed = (int) $slab['team'];
+        $teamOk = $slab['team_mode'] === 'direct'
+            ? ($directs >= $teamNeed)
+            : ($teamCount >= $teamNeed);
+        if (!$teamOk) {
+            continue;
+        }
+
+        $bizNeed = (float) $slab['business'];
+        $countable = sniper_plan_salary_countable_business($pdo, $memberId, $bizNeed);
+        if ($countable + 0.00001 < $bizNeed) {
+            continue;
+        }
+
+        $weekly = round((float) $slab['salary'], 2);
+        $weeks = max(1, (int) $slab['weeks']);
+        if ($weekly <= 0) {
+            continue;
+        }
+
+        $pdo->prepare("
+            INSERT INTO sniper_salary_awards
+                (member_id, slab_key, weekly_amount, weeks_total, weeks_paid, next_pay_date, status)
+            VALUES (?, ?, ?, ?, 0, ?, 'active')
+        ")->execute([$memberId, $key, $weekly, $weeks, $today]);
+        // One time one salary: award only the first matching unearned slab this pass
+        break;
+    }
+}
+
+/**
+ * Credit income with working/trade caps. Returns actual credited amount.
+ */
+function sniper_plan_credit(
+    PDO $pdo,
+    int $memberId,
+    string $walletKey,
+    string $incomeType,
+    float $amount,
+    ?int $fromMemberId,
+    string $desc,
+    string $earnDate,
+    bool $countsWorkingCap
+): float {
+    $amount = round(max(0, $amount), 2);
+    if ($amount <= 0 || $memberId <= 0) {
+        return 0.0;
+    }
+
+    $plan = sniper_plan_load($pdo, $memberId);
+    if (!$plan) {
+        return 0.0;
+    }
+    if ((int) ($plan['income_paused'] ?? 0) === 1) {
+        return 0.0;
+    }
+
+    // Repurchase gate
+    $okUntil = (string) ($plan['repurchase_ok_until'] ?? '');
+    if ($okUntil !== '' && $earnDate > $okUntil) {
+        $pdo->prepare('UPDATE sniper_member_plan SET income_paused = 1 WHERE member_id = ?')->execute([$memberId]);
+        return 0.0;
+    }
+
+    $principal = (float) ($plan['principal_amount'] ?? 0);
+    $tradeCapMult = max(1.0, sniper_plan_float('sniper_trade_cap_multiple', 2));
+    $workCapMult = max(1.0, sniper_plan_float('sniper_working_cap_multiple', 2));
+    $tradeCap = round($principal * $tradeCapMult, 2);
+    $workCap = round($principal * $workCapMult, 2);
+
+    if ($walletKey === sniper_plan_trade_wallet()) {
+        $earned = (float) ($plan['trade_earned'] ?? 0);
+        $room = max(0, round($tradeCap - $earned, 2));
+        if ($room <= 0) {
+            return 0.0;
+        }
+        $amount = min($amount, $room);
+    } elseif ($countsWorkingCap) {
+        $earned = (float) ($plan['working_earned'] ?? 0);
+        $room = max(0, round($workCap - $earned, 2));
+        if ($room <= 0) {
+            return 0.0;
+        }
+        $amount = min($amount, $room);
+    }
+
+    // Level income: cap by downline principal total from this source
+    if ($incomeType === 'level' && $fromMemberId) {
+        $fromPlan = sniper_plan_load($pdo, $fromMemberId);
+        $fromPrincipal = (float) ($fromPlan['principal_amount'] ?? 0);
+        if ($fromPrincipal > 0) {
+            $got = $pdo->prepare('SELECT earned_amount FROM sniper_level_from WHERE upline_id = ? AND from_member_id = ? LIMIT 1');
+            $got->execute([$memberId, $fromMemberId]);
+            $already = (float) ($got->fetchColumn() ?: 0);
+            $roomFrom = max(0, round($fromPrincipal - $already, 2));
+            if ($roomFrom <= 0) {
+                return 0.0;
+            }
+            $amount = min($amount, $roomFrom);
+        }
+    }
+
+    if ($amount <= 0) {
+        return 0.0;
+    }
+
+    // Idempotent daily log (use 0 instead of NULL so UNIQUE works)
+    $fromKey = $fromMemberId && $fromMemberId > 0 ? $fromMemberId : 0;
+    try {
+        $pdo->prepare("
+            INSERT INTO sniper_daily_log (member_id, earn_date, income_type, amount, from_member_id, meta)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ")->execute([$memberId, $earnDate, $incomeType, $amount, $fromKey, $desc]);
+    } catch (Throwable $e) {
+        // unique conflict → already paid
+        return 0.0;
+    }
+
+    $pdo->prepare('INSERT INTO commissions (member_id, from_member_id, type, amount, description, status) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$memberId, $fromMemberId ?: null, $incomeType, $amount, $desc, 'paid']);
+    $cid = (int) $pdo->lastInsertId();
+    wallet_credit($pdo, $memberId, $walletKey, $amount, 'commission', $cid ?: null, $desc);
+
+    if ($walletKey === sniper_plan_trade_wallet()) {
+        $pdo->prepare('UPDATE sniper_member_plan SET trade_earned = ROUND(trade_earned + ?, 2) WHERE member_id = ?')
+            ->execute([$amount, $memberId]);
+    } elseif ($countsWorkingCap) {
+        $pdo->prepare('UPDATE sniper_member_plan SET working_earned = ROUND(working_earned + ?, 2) WHERE member_id = ?')
+            ->execute([$amount, $memberId]);
+    }
+
+    if ($incomeType === 'level' && $fromMemberId) {
+        $pdo->prepare("
+            INSERT INTO sniper_level_from (upline_id, from_member_id, earned_amount)
+            VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE earned_amount = ROUND(earned_amount + VALUES(earned_amount), 2)
+        ")->execute([$memberId, $fromMemberId, $amount]);
+    }
+
+    return $amount;
+}
+
+function sniper_plan_pay_level_roi(PDO $pdo, int $fromMemberId, string $memberCode, float $marginPaid, string $earnDate): float
+{
+    if ($marginPaid <= 0 || $fromMemberId <= 0) {
+        return 0.0;
+    }
+    $credited = 0.0;
+    $stmt = $pdo->prepare('SELECT sponsor_id FROM members WHERE id = ? LIMIT 1');
+    $stmt->execute([$fromMemberId]);
+    $sponsorId = (int) ($stmt->fetchColumn() ?: 0);
+    $maxLevels = max(1, sniper_plan_int('sniper_level_max', 20));
+
+    for ($level = 1; $level <= $maxLevels && $sponsorId > 0; $level++) {
+        $upPlan = sniper_plan_load($pdo, $sponsorId);
+        if (!$upPlan) {
+            $load = $pdo->prepare('SELECT sponsor_id FROM members WHERE id = ? LIMIT 1');
+            $load->execute([$sponsorId]);
+            $sponsorId = (int) ($load->fetchColumn() ?: 0);
+            continue;
+        }
+        $open = (int) ($upPlan['levels_open'] ?? 0);
+        if ($open >= $level) {
+            $pct = sniper_plan_level_percent($level);
+            $comm = round($marginPaid * $pct / 100, 2);
+            if ($comm > 0) {
+                $credited += sniper_plan_credit(
+                    $pdo,
+                    $sponsorId,
+                    sniper_plan_working_wallet(),
+                    'level',
+                    $comm,
+                    $fromMemberId,
+                    "Level {$level} ROI from {$memberCode}",
+                    $earnDate,
+                    true
+                );
+            }
+        }
+        $load = $pdo->prepare('SELECT sponsor_id FROM members WHERE id = ? LIMIT 1');
+        $load->execute([$sponsorId]);
+        $sponsorId = (int) ($load->fetchColumn() ?: 0);
+    }
+
+    return round($credited, 2);
+}
+
+/**
+ * Run daily payouts for a date (Y-m-d). Safe to re-run (idempotent).
+ * @return array{trade:float,sponsor:float,level:float,salary:float,members:int}
+ */
+function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
+{
+    sniper_plan_ensure_schema($pdo);
+    $earnDate = $earnDate ?: date('Y-m-d');
+    $stats = ['trade' => 0.0, 'sponsor' => 0.0, 'level' => 0.0, 'salary' => 0.0, 'members' => 0];
+
+    if (!sniper_plan_enabled()) {
+        return $stats;
+    }
+
+    // Pause overdue repurchase
+    $pdo->prepare("
+        UPDATE sniper_member_plan
+        SET income_paused = 1
+        WHERE income_paused = 0
+          AND repurchase_ok_until IS NOT NULL
+          AND repurchase_ok_until < ?
+    ")->execute([$earnDate]);
+
+    $rows = $pdo->query("
+        SELECT sp.*, m.member_id AS member_code, m.status
+        FROM sniper_member_plan sp
+        INNER JOIN members m ON m.id = sp.member_id
+        WHERE m.status = 'active' AND m.package_id IS NOT NULL
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($rows as $row) {
+        $mid = (int) $row['member_id'];
+        sniper_plan_refresh_member_state($pdo, $mid);
+        $plan = sniper_plan_load($pdo, $mid);
+        if (!$plan || (int) ($plan['income_paused'] ?? 0) === 1) {
+            continue;
+        }
+        $stats['members']++;
+
+        $principal = (float) ($plan['principal_amount'] ?? 0);
+        $rate = (float) ($plan['margin_rate'] ?? 0);
+        $code = (string) ($row['member_code'] ?? ('#' . $mid));
+        $margin = round($principal * $rate / 100, 2);
+        if ($margin > 0) {
+            $paid = sniper_plan_credit(
+                $pdo,
+                $mid,
+                sniper_plan_trade_wallet(),
+                'trade_margin',
+                $margin,
+                null,
+                'Daily trade margin ' . rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.') . '%',
+                $earnDate,
+                false
+            );
+            $stats['trade'] = round($stats['trade'] + $paid, 2);
+            if ($paid > 0) {
+                $stats['level'] = round($stats['level'] + sniper_plan_pay_level_roi($pdo, $mid, $code, $paid, $earnDate), 2);
+            }
+        }
+    }
+
+    // Sponsor schedules (catch up missed days up to earnDate)
+    $sched = $pdo->prepare("
+        SELECT * FROM sniper_sponsor_schedule
+        WHERE status = 'active' AND next_pay_date <= ?
+        ORDER BY id ASC
+    ");
+    $sched->execute([$earnDate]);
+    foreach ($sched->fetchAll(PDO::FETCH_ASSOC) as $s) {
+        $sid = (int) $s['sponsor_id'];
+        $fromId = (int) $s['from_member_id'];
+        $daily = (float) $s['daily_amount'];
+        $paidDays = (int) $s['days_paid'];
+        $totalDays = (int) $s['days_total'];
+        $nextDate = (string) $s['next_pay_date'];
+        $schedId = (int) $s['id'];
+        if ($paidDays >= $totalDays || $daily <= 0) {
+            $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'completed' WHERE id = ?")->execute([$schedId]);
+            continue;
+        }
+        $fromCodeStmt = $pdo->prepare('SELECT member_id FROM members WHERE id = ? LIMIT 1');
+        $fromCodeStmt->execute([$fromId]);
+        $fromCode = (string) ($fromCodeStmt->fetchColumn() ?: ('#' . $fromId));
+
+        while ($paidDays < $totalDays && $nextDate <= $earnDate) {
+            $paid = sniper_plan_credit(
+                $pdo,
+                $sid,
+                sniper_plan_working_wallet(),
+                'referral',
+                $daily,
+                $fromId,
+                "Sponsor income day " . ($paidDays + 1) . " from {$fromCode}",
+                $nextDate,
+                true
+            );
+            $stats['sponsor'] = round($stats['sponsor'] + $paid, 2);
+            $paidDays++;
+            $nextDate = date('Y-m-d', strtotime($nextDate . ' +1 day'));
+            if ($paidDays >= $totalDays) {
+                $pdo->prepare("UPDATE sniper_sponsor_schedule SET days_paid = ?, next_pay_date = ?, status = 'completed' WHERE id = ?")
+                    ->execute([$paidDays, $nextDate, $schedId]);
+            } else {
+                $pdo->prepare("UPDATE sniper_sponsor_schedule SET days_paid = ?, next_pay_date = ? WHERE id = ?")
+                    ->execute([$paidDays, $nextDate, $schedId]);
+            }
+        }
+    }
+
+    // Salary weekly (catch up)
+    $sal = $pdo->prepare("
+        SELECT * FROM sniper_salary_awards
+        WHERE status = 'active' AND next_pay_date <= ?
+        ORDER BY id ASC
+    ");
+    $sal->execute([$earnDate]);
+    foreach ($sal->fetchAll(PDO::FETCH_ASSOC) as $aw) {
+        $mid = (int) $aw['member_id'];
+        $weekly = (float) $aw['weekly_amount'];
+        $weeksPaid = (int) $aw['weeks_paid'];
+        $weeksTotal = (int) $aw['weeks_total'];
+        $nextDate = (string) $aw['next_pay_date'];
+        $awId = (int) $aw['id'];
+        while ($weeksPaid < $weeksTotal && $nextDate <= $earnDate) {
+            $paid = sniper_plan_credit(
+                $pdo,
+                $mid,
+                sniper_plan_working_wallet(),
+                'salary',
+                $weekly,
+                null,
+                'Salary slab ' . $aw['slab_key'] . ' week ' . ($weeksPaid + 1),
+                $nextDate,
+                true
+            );
+            $stats['salary'] = round($stats['salary'] + $paid, 2);
+            $weeksPaid++;
+            $nextDate = date('Y-m-d', strtotime($nextDate . ' +7 days'));
+            if ($weeksPaid >= $weeksTotal) {
+                $pdo->prepare("UPDATE sniper_salary_awards SET weeks_paid = ?, next_pay_date = ?, status = 'completed' WHERE id = ?")
+                    ->execute([$weeksPaid, $nextDate, $awId]);
+            } else {
+                $pdo->prepare("UPDATE sniper_salary_awards SET weeks_paid = ?, next_pay_date = ? WHERE id = ?")
+                    ->execute([$weeksPaid, $nextDate, $awId]);
+            }
+        }
+    }
+
+    return $stats;
+}
+
+/** @return array{ok:bool,error:?string} */
+function sniper_plan_do_repurchase(PDO $pdo, int $memberId, string $payWallet = 'topup'): array
+{
+    sniper_plan_ensure_schema($pdo);
+    $plan = sniper_plan_load($pdo, $memberId);
+    if (!$plan) {
+        return ['ok' => false, 'error' => 'Activate your ID before repurchase.'];
+    }
+    $amount = round(sniper_plan_float('sniper_repurchase_amount', 20), 2);
+    if ($amount <= 0) {
+        return ['ok' => false, 'error' => 'Repurchase amount is not configured.'];
+    }
+    $payWallet = wallet_normalize_key($payWallet);
+    if ($payWallet === '') {
+        $payWallet = 'topup';
+    }
+    $ded = wallet_debit($pdo, $memberId, $payWallet, $amount, 'repurchase', null, 'Plan repurchase ' . $amount);
+    if (!$ded['ok']) {
+        return ['ok' => false, 'error' => $ded['error'] ?: 'Insufficient wallet balance for repurchase.'];
+    }
+    $days = max(1, sniper_plan_int('sniper_repurchase_days', 30));
+    $until = date('Y-m-d', strtotime('+' . $days . ' days'));
+    $pdo->prepare("
+        UPDATE sniper_member_plan
+        SET repurchase_ok_until = ?, repurchase_due_at = ?, income_paused = 0
+        WHERE member_id = ?
+    ")->execute([$until, $until, $memberId]);
+    return ['ok' => true, 'error' => null];
+}
+
+/** @return list<int> */
+function sniper_plan_parse_days(string $csv): array
+{
+    $out = [];
+    foreach (explode(',', $csv) as $part) {
+        $part = trim($part);
+        if ($part === '' || !is_numeric($part)) {
+            continue;
+        }
+        $d = (int) $part;
+        if ($d >= 0 && $d <= 6) {
+            $out[] = $d;
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+function sniper_plan_withdraw_day_ok(string $walletKey, ?int $dow = null): bool
+{
+    $dow = $dow ?? (int) date('w');
+    if ($walletKey === sniper_plan_trade_wallet()) {
+        $days = sniper_plan_parse_days(sniper_plan_setting('sniper_trade_withdraw_days', '6,0'));
+        return in_array($dow, $days, true);
+    }
+    $days = sniper_plan_parse_days(sniper_plan_setting('sniper_working_withdraw_days', '0,1,2,3,4,5,6'));
+    return $days === [] ? true : in_array($dow, $days, true);
+}
+
+function sniper_plan_withdraw_fee_percent(string $walletKey): float
+{
+    if ($walletKey === sniper_plan_working_wallet()) {
+        return max(0.0, sniper_plan_float('sniper_working_withdraw_fee_percent', 10));
+    }
+    return 0.0;
+}
+
+function sniper_plan_withdraw_multiple(): float
+{
+    return max(0.0, sniper_plan_float('sniper_withdraw_multiple', 10));
+}

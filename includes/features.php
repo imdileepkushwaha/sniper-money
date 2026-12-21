@@ -657,6 +657,7 @@ function feature_admin_page_map(): array
         'report-joining' => 'reports',
         'report-package-sales' => 'reports',
         'report-top-earners' => 'reports',
+        'report-sniper' => 'reports',
         'tds-report' => 'reports',
         'franchisee-types' => 'franchise',
         'franchisee-add' => 'franchise',
@@ -675,6 +676,7 @@ function feature_user_page_map(): array
         'matrix-tree' => 'matrix_tree',
         'level-tree' => 'level_tree',
         'activate' => 'activations',
+        'invest-fund' => 'activations',
         'tpin' => 'tpin',
         'wallet-income' => 'wallet_income',
         'wallet-topup' => 'wallet_topup',
@@ -702,6 +704,36 @@ function feature_user_page_map(): array
 }
 
 /**
+ * Withdrawals stay available when the payout wallet is on.
+ * Sniper can pay out from Working or Trade Margin even if the core Income wallet switch is off.
+ */
+function feature_withdrawals_wallet_ready(): bool
+{
+    if (feature_enabled('feature_wallet_income_enabled')) {
+        return true;
+    }
+
+    $sniperFile = __DIR__ . '/sniper_plan.php';
+    if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+        require_once $sniperFile;
+    }
+    if (!function_exists('sniper_plan_enabled') || !sniper_plan_enabled()) {
+        return false;
+    }
+    if (!function_exists('wallet_enabled')) {
+        return false;
+    }
+
+    foreach ([sniper_plan_working_wallet(), sniper_plan_trade_wallet()] as $walletKey) {
+        if ($walletKey !== '' && wallet_enabled($walletKey)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Resolve abstract module keys used by page maps.
  */
 function feature_module_allowed(string $module): bool
@@ -724,18 +756,30 @@ function feature_module_allowed(string $module): bool
         case 'products':
             return feature_enabled('feature_product_shop_enabled');
         case 'wallet_income':
-            return feature_enabled('feature_wallet_income_enabled');
+            if (feature_enabled('feature_wallet_income_enabled')) {
+                return true;
+            }
+            $sniperFile = __DIR__ . '/sniper_plan.php';
+            if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+                require_once $sniperFile;
+            }
+            return function_exists('sniper_plan_enabled') && sniper_plan_enabled()
+                && function_exists('sniper_plan_working_wallet')
+                && sniper_plan_working_wallet() === 'income';
         case 'wallet_topup':
             return feature_enabled('feature_wallet_topup_enabled');
         case 'wallet_shopping':
             return feature_enabled('feature_wallet_shopping_enabled');
         case 'wallet_activate':
             return feature_enabled('feature_wallet_topup_enabled')
-                && feature_enabled('feature_package_enabled')
+                && (
+                    feature_enabled('feature_package_enabled')
+                    || (function_exists('sniper_plan_enabled') && sniper_plan_enabled())
+                )
                 && !feature_product_only_activation();
         case 'withdrawals':
             return feature_enabled('feature_withdrawals_enabled')
-                && feature_enabled('feature_wallet_income_enabled');
+                && feature_withdrawals_wallet_ready();
         case 'kyc':
             return feature_enabled('feature_kyc_enabled');
         case 'utility':
@@ -980,14 +1024,17 @@ function feature_activation_pay_modes(): array
         return [];
     }
     $modes = [];
-    if (feature_enabled('feature_utr_activation_enabled') && feature_enabled('feature_package_enabled')) {
+    $investOk = feature_enabled('feature_package_enabled')
+        || (function_exists('activation_sniper_amount_mode') && activation_sniper_amount_mode())
+        || (function_exists('sniper_plan_enabled') && sniper_plan_enabled());
+    if (feature_enabled('feature_utr_activation_enabled') && $investOk) {
         $modes[] = 'utr';
     }
     // T-PIN activate only when Super Admin switch is ON (and not Product Only)
     if (feature_enabled('feature_tpin_enabled') && feature_enabled('feature_package_enabled')) {
         $modes[] = 'tpin';
     }
-    if (feature_enabled('feature_wallet_topup_enabled') && feature_enabled('feature_package_enabled')) {
+    if (feature_enabled('feature_wallet_topup_enabled') && $investOk) {
         $modes[] = 'wallet';
     }
     return $modes;

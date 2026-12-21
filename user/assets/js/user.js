@@ -10,8 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (menuBtn && sidebar) {
         menuBtn.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-            if (overlay) overlay.classList.toggle('show');
+            // Sidebar stays closed in the member app shell.
         });
     }
     if (overlay) overlay.addEventListener('click', closeMenu);
@@ -166,9 +165,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 markCopied();
             } catch (err) {
-                if (input) {
-                    input.focus();
-                    input.select();
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    markCopied();
+                } catch (fallbackErr) {
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
                 }
             }
         });

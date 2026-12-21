@@ -271,7 +271,7 @@ $cloudIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 
     <section class="kyc-main">
         <div class="kyc-form-card">
-            <div class="kyc-form-head">
+            <div class="kyc-form-head up-panel-head is-gold">
                 <div class="up-panel-head-main">
                     <span class="up-panel-head-ico" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 16c1.5-2 3.5-3 6-3s4.5 1 6 3"/></svg>

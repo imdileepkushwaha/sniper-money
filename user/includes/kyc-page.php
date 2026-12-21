@@ -191,7 +191,7 @@ require_once __DIR__ . '/header.php';
 
     <section class="kyc-main">
         <div class="kyc-form-card">
-            <div class="kyc-form-head">
+            <div class="kyc-form-head up-panel-head is-gold">
                 <div class="up-panel-head-main">
                     <span class="up-panel-head-ico" aria-hidden="true">
                         <?php if ($kycType === 'pan'): ?>

@@ -14,6 +14,12 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
     exit;
 }
 
+// Sniper: free-amount Invest Fund (no package picker)
+if (activation_sniper_amount_mode()) {
+    header('Location: invest-fund.php');
+    exit;
+}
+
 $isUpgrade = !empty($user['package_id']);
 $currentPkg = $isUpgrade ? activation_member_package($pdo, $user) : null;
 $currentAmount = $currentPkg ? (float) $currentPkg['amount'] : 0.0;

@@ -67,11 +67,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dob = null;
         }
 
+        $email = strtolower(trim($email));
+
         if (!$errors) {
-            $dup = $pdo->prepare('SELECT id FROM members WHERE (username = ? OR email = ?) AND id != ? LIMIT 1');
-            $dup->execute([$username, $email, $id]);
-            if ($dup->fetch()) {
-                $errors[] = 'Username or email already used by another member.';
+            $dupUser = $pdo->prepare('SELECT id FROM members WHERE username = ? AND id != ? LIMIT 1');
+            $dupUser->execute([$username, $id]);
+            if ($dupUser->fetch()) {
+                $errors[] = 'Username already used by another member.';
+            }
+            if (reg_email_exists($pdo, $email, $id)) {
+                $errors[] = 'This email is already used by another member.';
+            }
+            if ($phone !== '' && reg_phone_exists($pdo, $phone, $id)) {
+                $errors[] = 'This mobile number is already used by another member.';
             }
         }
 

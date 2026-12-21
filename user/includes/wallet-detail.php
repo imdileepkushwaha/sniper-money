@@ -1,9 +1,12 @@
 <?php
 /**
  * Shared single-wallet detail page.
- * Expects $walletKey before include (income|topup|shopping).
+ * Expects $walletKey before include (income|topup|shopping|custom).
  */
+require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../../includes/wallet.php';
+require_once __DIR__ . '/../../includes/sniper_plan.php';
+require_user();
 
 $types = wallet_types();
 $enabled = wallet_types_enabled();
@@ -31,132 +34,159 @@ if ($page > $totalPages) {
 }
 $offset = ($page - 1) * $perPage;
 $rows = wallet_ledger_rows($pdo, $uid, $walletKey, $perPage, $offset);
-$incomeAvail = $walletKey === 'income' ? wallet_income_available($pdo, $user) : null;
 
-$toneClass = [
-    'green' => 'g-green',
-    'blue' => 'g-blue',
-    'purple' => 'g-purple',
-][$meta['tone']] ?? 'g-blue';
+$sniperOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
+$withdrawKeys = ['income'];
+if ($sniperOn) {
+    $withdrawKeys[] = sniper_plan_working_wallet();
+    $withdrawKeys[] = sniper_plan_trade_wallet();
+}
+$canWithdraw = $showWithdrawUi && in_array($walletKey, $withdrawKeys, true);
+$withdrawAvail = null;
+$withdrawDayOk = true;
+if ($canWithdraw) {
+    require_once __DIR__ . '/../../includes/withdrawal.php';
+    $withdrawAvail = wd_available_balance($pdo, $user, $walletKey);
+    $withdrawDayOk = !$sniperOn || sniper_plan_withdraw_day_ok($walletKey);
+}
 
-$bannerClass = [
-    'green' => 'is-green',
-    'blue' => 'is-blue',
-    'purple' => 'is-purple',
-][$meta['tone']] ?? 'is-blue';
+$transferMap = wallet_transfer_allowed_map();
+$canTransfer = false;
+foreach ($transferMap[$walletKey] ?? [] as $dest) {
+    if (isset($enabled[$dest])) {
+        $canTransfer = true;
+        break;
+    }
+}
 
-$quickIcons = [
+$walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>';
+$cardIco = [
     'income' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>',
     'topup' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
     'shopping' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/></svg>',
 ];
-$quickTone = ['income' => 'green', 'topup' => 'blue', 'shopping' => 'purple'];
+$otherWallets = $enabled;
+unset($otherWallets[$walletKey]);
+$heroTitle = (string) $meta['label'];
 ?>
-<div class="up-page-head">
-    <div>
-        <h1><?= e($meta['label']) ?></h1>
-        <p><?= e($meta['desc']) ?></p>
-    </div>
-    <div class="up-head-actions">
-        <a href="wallet.php" class="up-btn up-btn-outline">All Wallets</a>
-        <a href="wallet-transfer.php" class="up-btn up-btn-primary">Transfer</a>
-        <?php if ($walletKey === 'income' && $showWithdrawUi): ?>
-            <a href="withdrawal-fund.php" class="up-btn up-btn-outline">Withdraw</a>
-        <?php endif; ?>
-    </div>
-</div>
-
-<div class="wal-stats">
-    <article class="wal-stat <?= e($toneClass) ?>">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Current Balance</span>
-            <strong><?= currency($balance) ?></strong>
-            <small><?= e($meta['label']) ?></small>
-        </div>
-    </article>
-    <?php if ($walletKey === 'income'): ?>
-    <article class="wal-stat g-green">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Available to withdraw</span>
-            <strong><?= currency((float) $incomeAvail) ?></strong>
-            <small>After pending requests</small>
-        </div>
-    </article>
-    <?php endif; ?>
-    <article class="wal-stat g-navy">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Ledger entries</span>
-            <strong><?= (int) $totalRows ?></strong>
-            <small>Credits &amp; debits</small>
-        </div>
-    </article>
-</div>
-
-<div class="wal-quick">
-    <?php foreach ($types as $key => $t): ?>
-        <a href="<?= e($t['page']) ?>" class="wal-quick-card tone-<?= e($quickTone[$key] ?? 'blue') ?><?= $key === $walletKey ? ' is-on' : '' ?>">
-            <span class="wal-quick-ico" aria-hidden="true"><?= $quickIcons[$key] ?? $quickIcons['topup'] ?></span>
-            <span class="wal-quick-meta">
-                <span class="wal-quick-label"><?= e($t['label']) ?></span>
-                <strong><?= currency($balances[$key] ?? 0) ?></strong>
-            </span>
-            <span class="wal-quick-go" aria-hidden="true">→</span>
+<div class="wm">
+    <div class="wm-top">
+        <a href="wallet.php" class="wm-back" aria-label="Back to wallets">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
         </a>
-    <?php endforeach; ?>
-</div>
+        <h1><?= e($meta['label']) ?></h1>
+        <span class="wm-top-spacer" aria-hidden="true"></span>
+    </div>
 
-<section class="wal-panel">
-    <div class="wal-banner <?= e($bannerClass) ?>">
-        <div class="wal-banner-main">
-            <span class="wal-banner-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
-            </span>
-            <div>
-                <span class="wal-kicker"><?= e($meta['short']) ?></span>
-                <h2><?= e($meta['short']) ?> ledger</h2>
-                <!-- <p>All credits and debits for this wallet</p> -->
-            </div>
+    <section class="wm-hero">
+        <span class="wm-hero-ico" aria-hidden="true"><?= $cardIco[$walletKey] ?? $walletIco ?></span>
+        <div class="wm-hero-copy">
+            <small><?= e($user['member_id']) ?> · <?= e($heroTitle) ?></small>
+            <strong><?= currency($balance) ?></strong>
+            <p><?= e($meta['desc']) ?></p>
         </div>
+    </section>
+
+    <div class="wm-stats">
+        <?php if ($canWithdraw): ?>
+        <article class="wm-stat is-cash">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M5 21h14"/></svg>
+                </span>
+                <span class="wm-stat-label">Available</span>
+            </div>
+            <strong class="is-in"><?= currency((float) $withdrawAvail) ?></strong>
+            <small>After pending requests</small>
+        </article>
+        <?php else: ?>
+        <article class="wm-stat is-total">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true"><?= $walletIco ?></span>
+                <span class="wm-stat-label">Balance</span>
+            </div>
+            <strong><?= currency($balance) ?></strong>
+            <small>Current balance</small>
+        </article>
+        <?php endif; ?>
+        <article class="wm-stat is-count">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+                </span>
+                <span class="wm-stat-label">Ledger</span>
+            </div>
+            <strong><?= (int) $totalRows ?></strong>
+            <small>Credits and debits</small>
+        </article>
     </div>
-    <div class="wal-table-wrap">
-        <table class="wal-table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Particular</th>
-                    <th>Note</th>
-                    <th>Credit</th>
-                    <th>Debit</th>
-                    <th>Balance</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$rows): ?>
-                <tr><td colspan="6" class="wal-empty">No transactions in this wallet yet.</td></tr>
-            <?php else: foreach ($rows as $r):
-                $isCredit = ($r['direction'] ?? '') === 'credit';
-                ?>
-                <tr>
-                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
-                    <td><?= e(wallet_ref_label((string) $r['ref_type'])) ?></td>
-                    <td><?= e($r['note'] ?: '—') ?></td>
-                    <td class="is-in"><?= $isCredit ? currency((float) $r['amount']) : '—' ?></td>
-                    <td class="is-out"><?= !$isCredit ? currency((float) $r['amount']) : '—' ?></td>
-                    <td><?= currency((float) $r['balance_after']) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
+
+    <?php if ($canWithdraw && !$withdrawDayOk): ?>
+        <p class="wm-note"><?= e($meta['label']) ?> withdraw is open Saturday–Sunday only.</p>
+    <?php endif; ?>
+
+    <div class="wm-actions">
+        <?php if ($canWithdraw): ?>
+        <a href="withdrawal-fund.php?wallet=<?= e(rawurlencode($walletKey)) ?>" class="is-primary">Withdraw</a>
+        <?php endif; ?>
+        <?php if ($canTransfer): ?>
+        <a href="wallet-transfer.php">Transfer</a>
+        <?php endif; ?>
+        <a href="wallet.php">All wallets</a>
+        <a href="transaction-report.php">Transactions</a>
     </div>
-    <?php list_pager($page, $totalPages); ?>
-</section>
+
+    <?php if ($otherWallets): ?>
+    <section class="wm-card up-match-card">
+        <?php user_panel_head('blue', 'Wallets', 'Other wallets', 'wallet'); ?>
+        <div class="up-panel-body">
+        <div class="wm-wallets">
+            <?php foreach ($otherWallets as $key => $item): ?>
+                <a href="<?= e($item['page']) ?>" class="wm-wallet tone-<?= e($item['tone']) ?>">
+                    <span class="wm-wallet-ico" aria-hidden="true"><?= $cardIco[$key] ?? $walletIco ?></span>
+                    <span class="wm-wallet-copy">
+                        <strong><?= e($item['label']) ?></strong>
+                        <small><?= e($item['desc']) ?></small>
+                    </span>
+                    <b><?= currency($balances[$key] ?? 0) ?></b>
+                </a>
+            <?php endforeach; ?>
+        </div>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <section class="wm-card up-match-card">
+        <?php user_panel_head('gold', (int) $totalRows . ' entr' . ((int) $totalRows === 1 ? 'y' : 'ies'), 'Ledger', 'list'); ?>
+        <div class="up-panel-body">
+        <?php if (!$rows): ?>
+            <div class="wm-empty">
+                <strong>No transactions yet</strong>
+                <p>Credits and debits for this wallet will show here.</p>
+            </div>
+        <?php else: ?>
+            <div class="wm-list">
+                <?php foreach ($rows as $r):
+                    $isOut = ($r['direction'] ?? '') !== 'credit';
+                    ?>
+                    <article class="wm-row<?= $isOut ? ' is-out' : ' is-in' ?>">
+                        <div class="wm-row-top">
+                            <div>
+                                <strong><?= e(wallet_ref_label((string) $r['ref_type'])) ?></strong>
+                                <span><?= e($r['note'] ?: '—') ?></span>
+                            </div>
+                            <b class="<?= $isOut ? 'is-out' : 'is-in' ?>"><?= $isOut ? '−' : '+' ?><?= currency((float) $r['amount']) ?></b>
+                        </div>
+                        <div class="wm-row-foot">
+                            <time><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></time>
+                            <span>Bal <?= currency((float) $r['balance_after']) ?></span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php list_pager($page, $totalPages); ?>
+        <?php endif; ?>
+        </div>
+    </section>
+</div>
 <?php require_once __DIR__ . '/footer.php'; ?>

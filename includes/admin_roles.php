@@ -71,6 +71,7 @@ function admin_access_modules(): array
         ]],
         'income' => ['label' => 'Income & Closing', 'icon' => '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>', 'pages' => [
             'commissions' => 'Commissions',
+            'sniper-daily' => 'Daily Payout',
             'lapsed-income' => 'Lapsed Income',
             'binary-closing' => 'Binary Closing',
         ]],
@@ -80,6 +81,7 @@ function admin_access_modules(): array
             'report-joining' => 'Joining Report',
             'report-package-sales' => 'Package Sales',
             'report-top-earners' => 'Top Earners',
+            'report-sniper' => 'Sniper Plan Report',
             'report-binary-closing' => 'Binary Closing Report',
             'tds-report' => 'TDS Report',
         ]],

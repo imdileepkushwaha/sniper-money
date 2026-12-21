@@ -159,13 +159,15 @@ $row = static function (string $ico, string $label, string $value) use ($icons):
     </section>
 
     <aside class="tkv-side">
-        <div class="tkv-side-head">
-            <span class="tkv-side-ico" aria-hidden="true">
+        <div class="tkv-side-head up-panel-head is-blue">
+            <div class="up-panel-head-main">
+            <span class="up-panel-head-ico tkv-side-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9a3 3 0 000 6v3a2 2 0 002 2h14a2 2 0 002-2v-3a3 3 0 010-6V6a2 2 0 00-2-2H5a2 2 0 00-2 2z"/><path d="M13 6v2M13 11v2M13 16v2"/></svg>
             </span>
             <div>
-                <span class="tkv-side-kicker">Ticket</span>
+                <span class="up-panel-kicker tkv-side-kicker">Ticket</span>
                 <h2>Ticket details</h2>
+            </div>
             </div>
         </div>
         <div class="tkv-side-body">

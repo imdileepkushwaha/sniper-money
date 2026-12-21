@@ -1,18 +1,23 @@
 <?php
 $pageTitle = 'Withdrawal Report';
 require_once __DIR__ . '/../includes/withdrawal.php';
+require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 require_once __DIR__ . '/includes/header.php';
 
 wd_ensure_columns($pdo);
 $uid = (int) $user['id'];
 $statusFilter = $_GET['status'] ?? '';
+if (!in_array($statusFilter, ['pending', 'approved', 'rejected', 'paid'], true)) {
+    $statusFilter = '';
+}
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
 $where = ['w.member_id = ?'];
 $params = [$uid];
-if (in_array($statusFilter, ['pending', 'approved', 'rejected', 'paid'], true)) {
+if ($statusFilter !== '') {
     $where[] = 'w.status = ?';
     $params[] = $statusFilter;
 }
@@ -22,6 +27,10 @@ $countStmt = $pdo->prepare("SELECT COUNT(*) FROM withdrawals w WHERE $whereSql")
 $countStmt->execute($params);
 $total = (int) $countStmt->fetchColumn();
 $totalPages = max(1, (int) ceil($total / $perPage));
+if ($page > $totalPages) {
+    $page = $totalPages;
+    $offset = ($page - 1) * $perPage;
+}
 
 $stmt = $pdo->prepare("
     SELECT w.*
@@ -43,114 +52,134 @@ $paidSum = (float) $ps->fetchColumn();
 $ac = $pdo->prepare('SELECT COUNT(*) FROM withdrawals WHERE member_id = ?');
 $ac->execute([$uid]);
 $allCount = (int) $ac->fetchColumn();
+
+$sniperOn = sniper_plan_enabled();
+$reportWalletNow = (float) $user['wallet_balance'];
+if ($sniperOn) {
+    $reportWalletNow = wallet_balance($pdo, $uid, sniper_plan_working_wallet())
+        + wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
+}
+$walletHint = $sniperOn ? 'Working + trade' : 'Available balance';
+
+$statusTabs = [
+    '' => 'All',
+    'pending' => 'Pending',
+    'approved' => 'Approved',
+    'rejected' => 'Rejected',
+    'paid' => 'Paid',
+];
+$emptyTitle = $statusFilter === ''
+    ? 'No withdrawals found'
+    : 'No ' . $statusFilter . ' withdrawals';
 ?>
-<div class="up-page-head">
-    <div>
+<div class="wdr">
+    <div class="wm-top">
+        <a href="withdrawal-fund.php" class="wm-back" aria-label="Back to withdrawal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>Withdrawal Report</h1>
-        <p>History of your payout requests and their status.</p>
+        <a href="withdrawal-fund.php" class="wd-top-link">New</a>
     </div>
-    <a href="withdrawal-fund.php" class="up-btn up-btn-primary">New Withdrawal</a>
-</div>
 
-<div class="wd-stats">
-    <article class="wd-stat g-orange">
-        <span class="wd-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
-        <div>
-            <span class="wd-stat-label">Pending</span>
-            <strong><?= $pendingCount ?></strong>
-            <small><?= currency($pendingSum) ?></small>
+    <section class="wdr-hero">
+        <div class="wdr-hero-top">
+            <span class="wdr-hero-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            </span>
+            <div class="wdr-hero-copy">
+                <small>Approved / paid</small>
+                <strong><?= currency($paidSum) ?></strong>
+                <p><?= (int) $allCount ?> request<?= $allCount === 1 ? '' : 's' ?> · Wallet <?= currency($reportWalletNow) ?></p>
+            </div>
         </div>
-    </article>
-    <article class="wd-stat g-green">
-        <span class="wd-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
-        <div>
-            <span class="wd-stat-label">Approved / Paid</span>
-            <strong class="is-sm"><?= currency($paidSum) ?></strong>
+        <div class="wdr-hero-meta">
+            <span>Pending <?= currency($pendingSum) ?></span>
+            <span><?= (int) $pendingCount ?> open</span>
         </div>
-    </article>
-    <article class="wd-stat g-blue">
-        <span class="wd-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-        <div>
-            <span class="wd-stat-label">Total Requests</span>
-            <strong><?= $allCount ?></strong>
-        </div>
-    </article>
-    <article class="wd-stat g-purple">
-        <span class="wd-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-        <div>
-            <span class="wd-stat-label">Wallet Now</span>
-            <strong class="is-sm"><?= currency((float) $user['wallet_balance']) ?></strong>
-        </div>
-    </article>
-</div>
+    </section>
 
-<section class="wd-card">
-    <div class="wd-banner is-report">
-        <div>
-            <span class="wd-kicker">History</span>
-            <h2>Your Withdrawals</h2>
-            <p>Filter by status to review pending or completed payouts.</p>
-        </div>
-        <form method="get" class="wd-filters">
-            <select name="status" onchange="this.form.submit()">
-                <option value="">All statuses</option>
-                <?php foreach (['pending', 'approved', 'rejected', 'paid'] as $s): ?>
-                    <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option>
+    <div class="wdr-stats">
+        <article class="wdr-stat is-pending">
+            <span>Pending</span>
+            <strong><?= (int) $pendingCount ?></strong>
+            <small><?= currency($pendingSum) ?> locked</small>
+        </article>
+        <article class="wdr-stat is-paid">
+            <span>Approved / Paid</span>
+            <strong><?= currency($paidSum) ?></strong>
+            <small>Processed amount</small>
+        </article>
+        <article class="wdr-stat is-total">
+            <span>Total requests</span>
+            <strong><?= (int) $allCount ?></strong>
+            <small>All statuses</small>
+        </article>
+        <article class="wdr-stat is-wallet">
+            <span>Wallet now</span>
+            <strong><?= currency($reportWalletNow) ?></strong>
+            <small><?= e($walletHint) ?></small>
+        </article>
+    </div>
+
+    <section class="wdr-card up-match-card">
+        <?php user_panel_head('blue', 'History', 'Your withdrawals', 'list', '<a href="withdrawal-fund.php">New</a>'); ?>
+        <div class="up-panel-body">
+            <nav class="wdr-filters" aria-label="Withdrawal status">
+                <?php foreach ($statusTabs as $key => $label):
+                    $href = $key === '' ? 'withdrawal-report.php' : 'withdrawal-report.php?status=' . rawurlencode($key);
+                ?>
+                    <a class="<?= $statusFilter === $key ? 'is-on' : '' ?>" href="<?= e($href) ?>"><?= e($label) ?></a>
                 <?php endforeach; ?>
-            </select>
-        </form>
-    </div>
+            </nav>
 
-    <div class="wd-table-wrap">
-        <table class="wd-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Gross</th>
-                    <th>Deductions</th>
-                    <th>Net</th>
-                    <th>Method</th>
-                    <th>Account</th>
-                    <th>Status</th>
-                    <th>Requested</th>
-                    <th>Processed</th>
-                    <th>Note</th>
-                </tr>
-            </thead>
-            <tbody>
             <?php if (!$rows): ?>
-                <tr>
-                    <td colspan="10">
-                        <div class="wd-empty">
-                            <strong>No withdrawals found</strong>
-                            <p>Submit a request from Withdrawal Fund to get started.</p>
-                            <a href="withdrawal-fund.php" class="up-btn up-btn-primary">Withdrawal Fund</a>
+                <div class="wdr-empty">
+                    <strong><?= e($emptyTitle) ?></strong>
+                    <p><?= $statusFilter === '' ? 'Submit a request from Withdrawal Fund to get started.' : 'Try another status, or submit a new request.' ?></p>
+                    <a href="withdrawal-fund.php">Withdrawal Fund</a>
+                </div>
+            <?php else: ?>
+                <div class="wdr-list">
+                    <?php foreach ($rows as $r):
+                        $wdKey = trim((string) ($r['wallet_type'] ?? ''));
+                        $wdWalletLabel = $wdKey !== '' ? wallet_label($wdKey) : 'Wallet';
+                        $status = strtolower((string) ($r['status'] ?? ''));
+                        $feeTotal = (float) ($r['fee_amount'] ?? 0) + (float) ($r['tds_amount'] ?? 0) + (float) ($r['other_deduction'] ?? 0);
+                        $payoutAddress = trim((string) ($r['account_details'] ?? ''));
+                        $payoutRef = trim((string) ($r['payout_ref'] ?? ''));
+                    ?>
+                    <article class="wdr-row is-<?= e($status !== '' ? $status : 'pending') ?>">
+                        <div class="wdr-row-top">
+                            <div>
+                                <strong>#<?= (int) $r['id'] ?> · <?= e($wdWalletLabel) ?></strong>
+                                <span><?= e($r['payment_method'] ?? 'USDT') ?></span>
+                            </div>
+                            <?= wd_status_pill($status) ?>
                         </div>
-                    </td>
-                </tr>
-            <?php else: foreach ($rows as $r): ?>
-                <tr>
-                    <td><strong>#<?= (int) $r['id'] ?></strong></td>
-                    <td><strong class="wd-amt"><?= currency((float) $r['amount']) ?></strong></td>
-                    <td>
-                        <small>
-                            TDS <?= currency((float) ($r['tds_amount'] ?? 0)) ?><br>
-                            Fee <?= currency((float) ($r['fee_amount'] ?? 0) + (float) ($r['other_deduction'] ?? 0)) ?>
-                        </small>
-                    </td>
-                    <td><strong><?= currency(wd_net_display($r)) ?></strong></td>
-                    <td><?= e($r['payment_method'] ?? '—') ?></td>
-                    <td><div class="wd-account"><?= nl2br(e($r['account_details'] ?? '—')) ?></div></td>
-                    <td><?= wd_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(app_datetime($r['requested_at'], 'd M Y, h:i A')) ?></td>
-                    <td><?= !empty($r['processed_at']) ? e(app_datetime($r['processed_at'], 'd M Y')) : '—' ?></td>
-                    <td><small class="wd-note"><?= e($r['admin_note'] ?? '—') ?></small></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div>
+                        <div class="wdr-row-amt">
+                            <b><?= currency((float) $r['amount']) ?></b>
+                            <span>Net <?= currency(wd_net_display($r)) ?></span>
+                        </div>
+                        <?php if ($payoutAddress !== ''): ?>
+                            <small class="wdr-addr"><?= e($payoutAddress) ?></small>
+                        <?php endif; ?>
+                        <div class="wdr-row-foot">
+                            <time><?= e(app_datetime($r['requested_at'], 'd M Y, h:i A')) ?></time>
+                            <small>Fee <?= currency($feeTotal) ?></small>
+                        </div>
+                        <?php if ($payoutRef !== ''): ?>
+                            <small class="wdr-addr">Tx <?= e($payoutRef) ?></small>
+                        <?php endif; ?>
+                        <?php if (!empty($r['admin_note'])): ?>
+                            <small class="wdr-note"><?= e($r['admin_note']) ?></small>
+                        <?php endif; ?>
+                    </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
-    <?php list_pager($page, $totalPages); ?>
-</section>
+            <?php list_pager($page, $totalPages); ?>
+        </div>
+    </section>
+</div>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

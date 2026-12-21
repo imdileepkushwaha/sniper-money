@@ -312,8 +312,8 @@ function wallet_topup_pay_and_activate(PDO $pdo, array $payer, array $target, in
     if (!feature_enabled('feature_wallet_topup_enabled')) {
         return ['ok' => false, 'error' => 'Wallet topup activation is disabled for this client.', 'package' => null, 'mode' => null];
     }
-    if (!feature_enabled('feature_package_enabled')) {
-        return ['ok' => false, 'error' => 'Package activation is disabled for this client.', 'package' => null, 'mode' => null];
+    if (!function_exists('activation_allows_invest') || !activation_allows_invest()) {
+        return ['ok' => false, 'error' => 'Investment activation is disabled for this client.', 'package' => null, 'mode' => null];
     }
 
     $payerId = (int) ($payer['id'] ?? 0);

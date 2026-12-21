@@ -456,7 +456,7 @@ try {
     app_apply_timezone($pdo, app_timezone_default());
 }
 
-const APP_SCHEMA_VERSION = '2026.12.14-money18';
+const APP_SCHEMA_VERSION = '2026.12.21-sniper1';
 
 /**
  * Create every table/column used inside money transactions once, outside any
@@ -469,7 +469,7 @@ function app_schema_bootstrap(PDO $pdo, bool $force = false): void
     }
     $inc = __DIR__ . '/../includes/';
     foreach (['wallet', 'closing', 'activation', 'tpin', 'withdrawal', 'txn_password', 'product_orders',
-              'package_products', 'franchise', 'wallet_topup', 'registration', 'password-reset', 'kyc', 'support', 'website'] as $f) {
+              'package_products', 'franchise', 'wallet_topup', 'registration', 'password-reset', 'kyc', 'support', 'website', 'sniper_plan'] as $f) {
         require_once $inc . $f . '.php';
     }
     foreach ([
@@ -479,7 +479,7 @@ function app_schema_bootstrap(PDO $pdo, bool $force = false): void
         'package_products_ensure_table', 'franchise_ensure_tables', 'wallet_topup_ensure_requests_table',
         'ensure_member_registration_columns', 'ensure_password_resets_table', 'ensure_kyc_documents_table',
         'login_throttle_ensure', 'support_ensure_tables', 'admin_roles_ensure_schema', 'website_ensure_tables',
-        'app_ensure_wide_money_columns',
+        'app_ensure_wide_money_columns', 'sniper_plan_ensure_schema',
     ] as $fn) {
         try {
             $fn($pdo);

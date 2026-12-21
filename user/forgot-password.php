@@ -55,7 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070b10">
     <title>Forgot Password | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -136,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </aside>
 
     <main class="ulog-main">
-        <a href="../index.php" class="ulog-home">← Back to home</a>
+        <a href="../index.php" class="ulog-home">← Welcome</a>
         <p class="ulog-kicker">Account recovery</p>
         <?php if ($logoUrl): ?>
         <img class="ulog-logo" src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">

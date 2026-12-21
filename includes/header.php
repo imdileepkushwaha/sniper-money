@@ -60,7 +60,7 @@ $packageOpen = in_array($currentPage, $packagePages, true);
 
 $reportPages = [
     'reports', 'report-commission', 'report-joining', 'report-package-sales',
-    'report-top-earners', 'report-binary-closing', 'tds-report', 'stock-report', 'tpin-report',
+    'report-top-earners', 'report-sniper', 'report-binary-closing', 'tds-report', 'stock-report', 'tpin-report',
 ];
 $reportOpen = in_array($currentPage, $reportPages, true);
 
@@ -348,6 +348,22 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </a>
                 <?php endif; ?>
 
+                <?php
+                $sniperAdminOn = false;
+                if (is_file(__DIR__ . '/sniper_plan.php')) {
+                    require_once __DIR__ . '/sniper_plan.php';
+                    $sniperAdminOn = sniper_plan_enabled();
+                }
+                ?>
+                <?php if ($sniperAdminOn && $can('sniper-daily')): ?>
+                <a href="sniper-daily.php" class="nav-link <?= $currentPage === 'sniper-daily' ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico($icoMoney) ?>
+                        <span class="nav-label">Daily Payout</span>
+                    </span>
+                </a>
+                <?php endif; ?>
+
                 <?php if (feature_enabled('feature_referral_income') && $can('lapsed-income')): ?>
                 <a href="lapsed-income.php" class="nav-link <?= $currentPage === 'lapsed-income' ? 'active' : '' ?>">
                     <span class="nav-link-left">
@@ -434,6 +450,9 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $navSub('report-package-sales', 'Package Sales', $currentPage) ?>
                         <?php endif; ?>
                         <?= $navSub('report-top-earners', 'Top Earners', $currentPage) ?>
+                        <?php if (!empty($sniperAdminOn)): ?>
+                        <?= $navSub('report-sniper', 'Sniper Plan', $currentPage) ?>
+                        <?php endif; ?>
                         <?php if ($featBinaryClosing): ?>
                         <?= $navSub('report-binary-closing', 'Binary Closing', $currentPage) ?>
                         <?php endif; ?>

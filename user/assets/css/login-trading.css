@@ -1,10 +1,25 @@
-/* Member login — Sniper Money trading terminal */
+/* Member auth — mobile app shell (welcome / WoxCoin style) */
+html {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    background: #04070a;
+}
+
 .ulog-body {
     margin: 0;
+    width: 100%;
+    max-width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     font-family: "IBM Plex Sans", system-ui, sans-serif;
     color: #e8eef4;
-    background: #070b10;
+    background:
+        radial-gradient(40% 30% at 50% 0%, rgba(224, 184, 74, 0.08), transparent 60%),
+        #04070a;
+    overflow-x: hidden;
+    display: grid;
+    place-items: center;
 }
 
 .ulog {
@@ -15,15 +30,24 @@
     --ulog-accent-deep: #f3d37a;
     --ulog-bull: #22c55e;
     --ulog-bear: #ef4444;
+    --ulog-shell: 430px;
     position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--ulog-shell);
     min-height: 100vh;
-    overflow: hidden;
-    display: grid;
-    grid-template-columns: minmax(280px, 1.05fr) minmax(320px, 0.95fr);
+    min-height: 100dvh;
+    margin: 0 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
     background:
         radial-gradient(50% 40% at 18% 20%, rgba(224, 184, 74, 0.12), transparent 58%),
         radial-gradient(40% 35% at 88% 80%, rgba(34, 197, 94, 0.08), transparent 55%),
         #070b10;
+    box-shadow: 0 0 0 1px rgba(232, 238, 244, 0.06);
 }
 
 .ulog-stage {
@@ -51,11 +75,19 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 1.25rem;
-    padding: clamp(1.5rem, 4vw, 3rem);
-    border-right: 1px solid var(--ulog-line);
+    justify-content: flex-start;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem 0.75rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--ulog-line);
     color: var(--ulog-muted);
+    flex: 0 0 auto;
+}
+
+.ulog-chart,
+.ulog-tree,
+.ulog-rail-copy {
+    display: none !important;
 }
 
 .ulog-rail-top {
@@ -129,11 +161,14 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    width: min(100%, 460px);
-    margin: 0 auto;
-    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.2rem, 3vw, 2.2rem);
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 1rem 1rem 1.75rem;
     background: transparent;
+    box-sizing: border-box;
 }
 
 .ulog-home {
@@ -376,25 +411,117 @@
     color: #fca5a5;
 }
 
-@media (max-width: 900px) {
+.ulog-rail-stats {
+    gap: 0.45rem;
+}
+
+.ulog-rail-stats div {
+    padding: 0.55rem 0.5rem;
+}
+
+.ulog-rail-stats small { font-size: 0.58rem; }
+.ulog-rail-stats strong { font-size: 0.85rem; }
+
+.ulog-logo {
+    max-width: 132px;
+    max-height: 52px;
+    width: auto;
+    height: auto;
+}
+
+.ulog-brand {
+    font-size: clamp(1.55rem, 7vw, 2.1rem);
+}
+
+.ulog-title {
+    font-size: 1.05rem;
+}
+
+.ulog-form {
+    margin-top: 1rem;
+    padding: 1rem 0.95rem 1.1rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.ulog-field input {
+    font-size: 16px; /* prevent iOS zoom on focus */
+}
+
+.ulog-submit {
+    min-height: 48px;
+}
+
+.ulog-foot {
+    margin-top: 1rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 520px) {
+    .ulog-body {
+        padding: 1.25rem 0;
+    }
+
     .ulog {
-        grid-template-columns: 1fr;
+        min-height: min(860px, calc(100vh - 2.5rem));
+        border-radius: 24px;
     }
+}
 
+@media (max-width: 560px) {
     .ulog-rail {
-        flex-direction: column;
-        border-right: 0;
-        border-bottom: 1px solid var(--ulog-line);
-        padding: 1.15rem 1.15rem 1rem;
+        gap: 0.5rem;
+        padding: 0.75rem 0.9rem 0.65rem;
     }
-
-    .ulog-chart { display: none; }
-
-    .ulog-rail-copy { font-size: 1.2rem; }
 
     .ulog-main {
-        width: 100%;
-        padding: 1.25rem 1.15rem 2rem;
-        background: transparent;
+        padding: 0.9rem 0.9rem 1.5rem;
+    }
+
+    .ulog-home {
+        font-size: 0.82rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .ulog-kicker {
+        margin-bottom: 0.5rem;
+        font-size: 0.68rem;
+    }
+
+    .ulog-logo {
+        max-width: 118px;
+        max-height: 46px;
+        margin-bottom: 0.45rem;
+    }
+
+    .ulog-title {
+        margin-top: 0.55rem;
+        font-size: 1rem;
+    }
+
+    .ulog-lead {
+        font-size: 0.9rem;
+    }
+
+    .ulog-form {
+        gap: 0.85rem;
+        border-radius: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .ulog-rail-stats {
+        gap: 0.35rem;
+    }
+
+    .ulog-rail-stats div {
+        padding: 0.45rem 0.35rem;
+    }
+
+    .ulog-main,
+    .ulog-rail {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
     }
 }

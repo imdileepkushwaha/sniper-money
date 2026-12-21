@@ -11,7 +11,7 @@ return array (
     'port' => '3306',
     'name' => 'snipermoney_db',
     'user' => 'snipermoney_db',
-    'pass' => 'Tf&pW4vhzxMf2%6j',
+    'pass' => 'iu9^09tuNBc!Pysp',
   ),
   'offline' => 
   array (

@@ -22,7 +22,6 @@ foreach ($types as $key => $meta) {
     ];
 }
 
-// Recent across all types
 $recent = [];
 try {
     $rs = $pdo->prepare("
@@ -46,155 +45,200 @@ if (!$needsActivation) {
     $upPending = activation_pending_request($pdo, (int) $user['id']);
     $upgradePending = $upPending && (($upPending['request_type'] ?? '') === 'upgrade');
 }
+
+$incomeLinks = income_nav_links();
+foreach ($incomeLinks as &$incomeLink) {
+    $incomeLink['on'] = $incomeLink['page'] === 'income-summary';
+}
+unset($incomeLink);
 ?>
-<div class="up-page-head">
-    <div>
+<div class="inm">
+    <div class="inm-top">
+        <a href="index.php" class="inm-back" aria-label="Back to dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>My Income</h1>
-        <p>Overview of all commission types credited to your account.</p>
+        <span class="inm-top-spacer" aria-hidden="true"></span>
     </div>
-    <?php if ($showWithdrawUi): ?>
-    <a href="withdrawal-fund.php" class="up-btn up-btn-primary">Withdraw</a>
-    <?php endif; ?>
-</div>
 
-<div class="inc-stats">
-    <article class="inc-stat g-green">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Paid Total</span>
-            <strong class="is-sm"><?= currency($paidTotal) ?></strong>
+    <section class="inm-hero">
+        <span class="inm-hero-ico" aria-hidden="true"><?= income_type_icon('summary') ?></span>
+        <div class="inm-hero-copy">
+            <small><?= e($user['member_id']) ?> · All income</small>
+            <strong><?= currency($grand) ?></strong>
+            <p><?= (int) $allCount ?> entries · Paid <?= currency($paidTotal) ?></p>
         </div>
-    </article>
-    <article class="inc-stat g-orange">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Pending</span>
-            <strong class="is-sm"><?= currency($pendingTotal) ?></strong>
-        </div>
-    </article>
-    <article class="inc-stat g-blue">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg></span>
-        <div>
-            <span class="inc-stat-label">All Income</span>
-            <strong class="is-sm"><?= currency($grand) ?></strong>
-            <small><?= $allCount ?> entries</small>
-        </div>
-    </article>
-    <article class="inc-stat g-purple">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Wallet</span>
-            <strong class="is-sm"><?= currency((float) $user['wallet_balance']) ?></strong>
-        </div>
-    </article>
-</div>
+    </section>
 
-<section class="inc-card">
-    <div class="inc-banner is-summary">
-        <div class="inc-banner-main">
-            <span class="inc-banner-ico" aria-hidden="true"><?= income_type_icon('summary') ?></span>
-            <div>
-                <span class="inc-kicker">Income hub</span>
-                <h2>Browse by type</h2>
-                <p>Open a report for binary, referral, matching, level, or other credits.</p>
+    <div class="inm-stats">
+        <article class="inm-stat is-paid">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+                <span class="inm-stat-label">Paid</span>
             </div>
-        </div>
+            <strong><?= currency($paidTotal) ?></strong>
+            <small>Credited</small>
+        </article>
+        <article class="inm-stat is-pending">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+                </span>
+                <span class="inm-stat-label">Pending</span>
+            </div>
+            <strong><?= currency($pendingTotal) ?></strong>
+            <small>Waiting</small>
+        </article>
+        <article class="inm-stat is-total">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V8"/></svg>
+                </span>
+                <span class="inm-stat-label">All income</span>
+            </div>
+            <strong><?= currency($grand) ?></strong>
+            <small><?= (int) $allCount ?> entries</small>
+        </article>
+        <article class="inm-stat is-wallet">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
+                </span>
+                <span class="inm-stat-label">Wallet</span>
+            </div>
+            <strong><?php
+                $incomeWalletShow = (float) $user['wallet_balance'];
+                if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+                    require_once __DIR__ . '/../includes/wallet.php';
+                    $incomeWalletShow = wallet_balance($pdo, $uid, sniper_plan_working_wallet())
+                        + wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
+                }
+                echo currency($incomeWalletShow);
+            ?></strong>
+            <small>Available</small>
+        </article>
     </div>
-    <div class="inc-type-grid">
-        <?php foreach ($typeCards as $card):
-            $m = $card['meta'];
-            $totalType = $card['paid'] + $card['pending'];
-            ?>
-            <a href="<?= e($m['file']) ?>" class="inc-type-card tone-<?= e($m['tone']) ?>">
-                <span class="inc-type-head">
-                    <span class="inc-type-ico" aria-hidden="true"><?= income_type_icon((string) $m['key']) ?></span>
-                    <span class="inc-type-go" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg>
-                    </span>
-                </span>
-                <span class="inc-type-kicker"><?= e($m['kicker']) ?></span>
-                <strong><?= e($m['label']) ?></strong>
-                <span class="inc-type-amt"><?= currency($totalType) ?></span>
-                <span class="inc-type-meta">
-                    <span><em>Paid</em><?= currency($card['paid']) ?></span>
-                    <span><em>Rows</em><?= (int) $card['count'] ?></span>
-                </span>
-            </a>
+
+    <nav class="inm-switch" aria-label="Income pages">
+        <?php foreach ($incomeLinks as $link): ?>
+            <a href="<?= e($link['href']) ?>" class="<?= $link['on'] ? 'is-on' : '' ?>"><?= e($link['label']) ?></a>
         <?php endforeach; ?>
-    </div>
-</section>
+    </nav>
 
-<section class="inc-card">
-    <div class="inc-banner is-recent">
-        <div class="inc-banner-main">
-            <span class="inc-banner-ico" aria-hidden="true"><?= income_type_icon('recent') ?></span>
-            <div>
-                <span class="inc-kicker">Latest</span>
-                <h2>Recent income</h2>
-                <p>Last 10 credits across all income types.</p>
-            </div>
+    <?php if ($showWithdrawUi): ?>
+    <a href="withdrawal-fund.php" class="inm-withdraw">Withdraw</a>
+    <?php endif; ?>
+
+    <section class="inm-card up-match-card">
+        <?php user_panel_head('blue', 'Shortcuts', 'Income pages', 'grid'); ?>
+        <div class="up-panel-body">
+        <div class="inm-links">
+            <a href="income-referral.php" class="inm-link tone-green">
+                <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('referral') ?></span>
+                <span>
+                    <strong><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Sponsor income' : 'Referral income' ?></strong>
+                    <small><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Daily sponsor credits' : 'Direct sponsor credits' ?></small>
+                </span>
+                <b><?= currency(income_sum($pdo, $uid, 'referral', 'paid') + income_sum($pdo, $uid, 'referral', 'pending')) ?></b>
+            </a>
+            <a href="income-level.php" class="inm-link tone-purple">
+                <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('level') ?></span>
+                <span>
+                    <strong>Level income</strong>
+                    <small>Generation credits</small>
+                </span>
+                <b><?= currency(income_sum($pdo, $uid, 'level', 'paid') + income_sum($pdo, $uid, 'level', 'pending')) ?></b>
+            </a>
+            <a href="income-salary.php" class="inm-link tone-gold">
+                <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('salary') ?></span>
+                <span>
+                    <strong>Salary income</strong>
+                    <small>Weekly slab salary</small>
+                </span>
+                <b><?= currency(income_sum($pdo, $uid, 'salary', 'paid') + income_sum($pdo, $uid, 'salary', 'pending')) ?></b>
+            </a>
+            <a href="income-trade.php" class="inm-link tone-blue">
+                <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('trade_margin') ?></span>
+                <span>
+                    <strong>Trade margin</strong>
+                    <small>Daily trade margin credits</small>
+                </span>
+                <b><?= currency(income_sum($pdo, $uid, 'trade_margin', 'paid') + income_sum($pdo, $uid, 'trade_margin', 'pending')) ?></b>
+            </a>
         </div>
-    </div>
-    <div class="inc-table-wrap">
-        <table class="inc-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Type</th>
-                    <th>Amount</th>
-                    <th>From</th>
-                    <th>Status</th>
-                    <th>Date</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$recent): ?>
-                <tr>
-                    <td colspan="6">
-                        <div class="inc-empty">
-                            <?php if ($needsActivation): ?>
-                                <strong>No income records yet</strong>
-                                <p>Activate your plan and grow your team to start earning.</p>
-                                <a href="activate.php" class="up-btn up-btn-primary">Activate Account</a>
-                            <?php elseif ($canUpgrade || $upgradePending): ?>
-                                <strong>No income records yet</strong>
-                                <p>Grow your team to earn — or upgrade your plan (pay only the difference) to unlock a higher package.</p>
-                                <a href="activate.php" class="up-btn up-btn-primary"><?= $upgradePending ? 'View Upgrade' : 'Upgrade Plan' ?></a>
-                            <?php else: ?>
-                                <strong>No income records yet</strong>
-                                <p>Share your referral links and grow your team to start earning.</p>
-                                <a href="my-direct.php" class="up-btn up-btn-primary">View Directs</a>
-                            <?php endif; ?>
-                        </div>
-                    </td>
-                </tr>
-            <?php else: foreach ($recent as $r):
-                $tMeta = income_type_meta((string) $r['type']);
+        </div>
+    </section>
+
+    <section class="inm-card up-match-card">
+        <?php user_panel_head('green', 'Breakdown', 'By type', 'income'); ?>
+        <div class="up-panel-body">
+        <div class="inm-types">
+            <?php foreach ($typeCards as $card):
+                $m = $card['meta'];
+                if (($m['key'] ?? '') === 'other') {
+                    continue;
+                }
+                $totalType = $card['paid'] + $card['pending'];
                 ?>
-                <tr>
-                    <td><strong>#<?= (int) $r['id'] ?></strong></td>
-                    <td>
-                        <a class="inc-type-link" href="<?= e($tMeta['file'] ?? 'income-summary.php') ?>">
-                            <?= e($tMeta['short'] ?? ucfirst((string) $r['type'])) ?>
-                        </a>
-                    </td>
-                    <td><strong class="inc-amt"><?= currency((float) $r['amount']) ?></strong></td>
-                    <td>
-                        <?php if (!empty($r['from_mid'])): ?>
-                            <div class="inc-from">
-                                <strong><?= e($r['from_name'] ?? '—') ?></strong>
-                                <small><?= e($r['from_mid']) ?></small>
+                <a href="<?= e($m['file']) ?>" class="inm-type tone-<?= e($m['tone']) ?>">
+                    <span class="inm-type-ico" aria-hidden="true"><?= income_type_icon((string) $m['key']) ?></span>
+                    <span class="inm-type-copy">
+                        <strong><?= e($m['label']) ?></strong>
+                        <small><?= (int) $card['count'] ?> rows · Paid <?= currency($card['paid']) ?></small>
+                    </span>
+                    <b><?= currency($totalType) ?></b>
+                </a>
+            <?php endforeach; ?>
+        </div>
+        </div>
+    </section>
+
+    <section class="inm-card up-match-card">
+        <?php user_panel_head('gold', 'Latest', 'Recent income', 'clock'); ?>
+        <div class="up-panel-body">
+        <?php if (!$recent): ?>
+            <div class="inm-empty">
+                <?php if ($needsActivation): ?>
+                    <strong>No income records yet</strong>
+                    <p>Activate your plan and grow your team to start earning.</p>
+                    <a href="activate.php">Activate Account</a>
+                <?php elseif ($canUpgrade || $upgradePending): ?>
+                    <strong>No income records yet</strong>
+                    <p>Grow your team to earn, or upgrade your plan.</p>
+                    <a href="activate.php"><?= $upgradePending ? 'View Upgrade' : 'Upgrade Plan' ?></a>
+                <?php else: ?>
+                    <strong>No income records yet</strong>
+                    <p>Share your referral links and grow your team to start earning.</p>
+                    <a href="my-direct.php">View Directs</a>
+                <?php endif; ?>
+            </div>
+        <?php else: ?>
+            <div class="inm-list">
+                <?php foreach ($recent as $r):
+                    if ((string) $r['type'] === 'other') {
+                        continue;
+                    }
+                    $tMeta = income_type_meta((string) $r['type']);
+                    ?>
+                    <article class="inm-row">
+                        <div class="inm-row-top">
+                            <div>
+                                <strong><?= e($tMeta['label'] ?? ucfirst((string) $r['type'])) ?></strong>
+                                <span>#<?= (int) $r['id'] ?><?= !empty($r['from_mid']) ? ' · ' . e($r['from_mid']) : '' ?></span>
                             </div>
-                        <?php else: ?>
-                            <span class="inc-muted">System / Admin</span>
-                        <?php endif; ?>
-                    </td>
-                    <td><?= income_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div>
-</section>
+                            <b><?= currency((float) $r['amount']) ?></b>
+                        </div>
+                        <div class="inm-row-foot">
+                            <?= income_status_pill((string) $r['status']) ?>
+                            <time><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></time>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        </div>
+    </section>
+</div>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

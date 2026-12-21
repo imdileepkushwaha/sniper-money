@@ -204,6 +204,14 @@ function wallet_types(): array
     }
     unset($meta);
 
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        $base['income']['desc'] = 'Sponsor, level and salary income. Withdraw any day.';
+        if (trim((string) setting('wallet_name_income', '')) === '') {
+            $base['income']['label'] = 'Working Wallet';
+            $base['income']['short'] = 'Working';
+        }
+    }
+
     foreach (wallet_custom_list() as $row) {
         $key = $row['key'];
         $label = $row['label'];
@@ -247,10 +255,23 @@ function wallet_enabled(string $type): bool
         if ($key === '') {
             return false;
         }
-        if (function_exists('feature_enabled')) {
-            return feature_enabled($key);
+        $on = function_exists('feature_enabled')
+            ? feature_enabled($key)
+            : (setting($key, '1') === '1');
+        // Sniper working income stays available even if the generic Income wallet switch is off.
+        if (!$on && $type === 'income') {
+            $sniperFile = __DIR__ . '/sniper_plan.php';
+            if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+                require_once $sniperFile;
+            }
+            if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()
+                && function_exists('sniper_plan_working_wallet')
+                && sniper_plan_working_wallet() === 'income'
+            ) {
+                return true;
+            }
         }
-        return setting($key, '1') === '1';
+        return $on;
     }
     return ($types[$type]['custom_enabled'] ?? '0') === '1';
 }
@@ -484,7 +505,12 @@ function wallet_sum_all(PDO $pdo, string $type): float
         }
     }
     try {
-        $stmt = $pdo->prepare('SELECT COALESCE(SUM(balance),0) FROM member_wallet_balances WHERE wallet_key = ?');
+        $stmt = $pdo->prepare('
+            SELECT COALESCE(SUM(b.balance),0)
+            FROM member_wallet_balances b
+            INNER JOIN members m ON m.id = b.member_id
+            WHERE b.wallet_key = ?
+        ');
         $stmt->execute([$type]);
         return (float) $stmt->fetchColumn();
     } catch (Throwable $e) {

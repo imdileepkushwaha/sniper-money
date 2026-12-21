@@ -5,149 +5,157 @@
  */
 require_once __DIR__ . '/../../includes/income.php';
 
-$meta = income_type_meta($incomeType ?? '');
-if (!$meta) {
-    header('Location: income-binary.php');
+$enabledIncome = income_types();
+if (($incomeType ?? '') === 'other' || empty($incomeType) || !isset($enabledIncome[$incomeType])) {
+    header('Location: income-summary.php');
     exit;
 }
+$meta = $enabledIncome[$incomeType];
 
 $pageTitle = $meta['label'];
 require_once __DIR__ . '/header.php';
 
 $uid = (int) $user['id'];
-$statusFilter = $_GET['status'] ?? '';
+$statusFilter = in_array((string) ($_GET['status'] ?? ''), ['paid', 'pending', 'cancelled'], true) ? (string) $_GET['status'] : '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
-$data = income_fetch_rows($pdo, $uid, $meta['key'], $statusFilter, $page, list_per_page());
+$reportTypes = income_report_types((string) $meta['key']);
+$data = income_fetch_rows_types($pdo, $uid, $reportTypes, $statusFilter, $page, list_per_page());
 $rows = $data['rows'];
 $total = $data['total'];
 $totalPages = $data['total_pages'];
 $page = $data['page'];
 
-$paidSum = income_sum($pdo, $uid, $meta['key'], 'paid');
-$pendingSum = income_sum($pdo, $uid, $meta['key'], 'pending');
-$paidCount = income_count($pdo, $uid, $meta['key'], 'paid');
-$pendingCount = income_count($pdo, $uid, $meta['key'], 'pending');
-$allCount = income_count($pdo, $uid, $meta['key']);
+$paidSum = income_sum_types($pdo, $uid, $reportTypes, 'paid');
+$pendingSum = income_sum_types($pdo, $uid, $reportTypes, 'pending');
+$paidCount = income_count_types($pdo, $uid, $reportTypes, 'paid');
+$pendingCount = income_count_types($pdo, $uid, $reportTypes, 'pending');
+$allCount = income_count_types($pdo, $uid, $reportTypes);
 $grandTotal = $paidSum + $pendingSum;
 
-$toneClass = 'is-' . ($meta['tone'] ?? 'blue');
-$types = income_types();
+$currentReport = basename($_SERVER['PHP_SELF'], '.php');
+$incomeLinks = income_nav_links();
+$reportTitle = $meta['label'];
+$reportDesc = $meta['desc'];
+$reportKicker = $meta['kicker'];
 ?>
-<div class="up-page-head">
-    <div>
-        <h1><?= e($meta['label']) ?></h1>
-        <p><?= e($meta['desc']) ?></p>
+<div class="inm">
+    <div class="inm-top">
+        <a href="income-summary.php" class="inm-back" aria-label="Back to income summary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <h1><?= e($reportTitle) ?></h1>
+        <span class="inm-top-spacer" aria-hidden="true"></span>
     </div>
-    <a href="income-summary.php" class="up-btn up-btn-outline">All Income</a>
-</div>
 
-<nav class="inc-tabs" aria-label="Income types">
-    <a href="income-summary.php" class="inc-tab<?= ($currentPage ?? '') === 'income-summary' ? ' is-on' : '' ?>">Summary</a>
-    <?php foreach ($types as $t): ?>
-        <a href="<?= e($t['file']) ?>" class="inc-tab<?= $meta['key'] === $t['key'] ? ' is-on' : '' ?>"><?= e($t['short']) ?></a>
-    <?php endforeach; ?>
-</nav>
+    <section class="inm-hero">
+        <span class="inm-hero-ico" aria-hidden="true"><?= income_type_icon((string) $meta['key']) ?></span>
+        <div class="inm-hero-copy">
+            <small><?= e($user['member_id']) ?> · <?= e($reportKicker) ?></small>
+            <strong><?= currency($grandTotal) ?></strong>
+            <p><?= e($reportDesc) ?></p>
+        </div>
+    </section>
 
-<div class="inc-stats">
-    <article class="inc-stat g-green">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Paid</span>
-            <strong class="is-sm"><?= currency($paidSum) ?></strong>
-            <small><?= $paidCount ?> entries</small>
-        </div>
-    </article>
-    <article class="inc-stat g-orange">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Pending</span>
-            <strong class="is-sm"><?= currency($pendingSum) ?></strong>
-            <small><?= $pendingCount ?> entries</small>
-        </div>
-    </article>
-    <article class="inc-stat g-blue">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Type Total</span>
-            <strong class="is-sm"><?= currency($grandTotal) ?></strong>
-            <small><?= $allCount ?> records</small>
-        </div>
-    </article>
-    <article class="inc-stat g-purple">
-        <span class="inc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-        <div>
-            <span class="inc-stat-label">Wallet Now</span>
-            <strong class="is-sm"><?= currency((float) $user['wallet_balance']) ?></strong>
-        </div>
-    </article>
-</div>
-
-<section class="inc-card">
-    <div class="inc-banner <?= e($toneClass) ?>">
-        <div class="inc-banner-main">
-            <span class="inc-banner-ico" aria-hidden="true"><?= income_type_icon($meta['key']) ?></span>
-            <div>
-                <span class="inc-kicker"><?= e($meta['kicker']) ?></span>
-                <h2><?= e($meta['label']) ?> Report</h2>
-                <p>Filter by status to review paid or pending credits.</p>
+    <div class="inm-stats">
+        <article class="inm-stat is-paid">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+                <span class="inm-stat-label">Paid</span>
             </div>
-        </div>
-        <form method="get" class="inc-filters">
-            <select name="status" onchange="this.form.submit()" aria-label="Filter status">
-                <option value="">All statuses</option>
-                <?php foreach (['paid', 'pending', 'cancelled'] as $s): ?>
-                    <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option>
-                <?php endforeach; ?>
-            </select>
+            <strong><?= currency($paidSum) ?></strong>
+            <small><?= (int) $paidCount ?> entr<?= (int) $paidCount === 1 ? 'y' : 'ies' ?></small>
+        </article>
+        <article class="inm-stat is-pending">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+                </span>
+                <span class="inm-stat-label">Pending</span>
+            </div>
+            <strong><?= currency($pendingSum) ?></strong>
+            <small><?= (int) $pendingCount ?> entr<?= (int) $pendingCount === 1 ? 'y' : 'ies' ?></small>
+        </article>
+        <article class="inm-stat is-total">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V8"/></svg>
+                </span>
+                <span class="inm-stat-label">Type total</span>
+            </div>
+            <strong><?= currency($grandTotal) ?></strong>
+            <small><?= (int) $allCount ?> record<?= (int) $allCount === 1 ? '' : 's' ?></small>
+        </article>
+        <article class="inm-stat is-wallet">
+            <div class="inm-stat-head">
+                <span class="inm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
+                </span>
+                <span class="inm-stat-label">Wallet</span>
+            </div>
+            <strong><?= currency((float) $user['wallet_balance']) ?></strong>
+            <small>Available</small>
+        </article>
+    </div>
+
+    <nav class="inm-switch" aria-label="Income pages">
+        <?php foreach ($incomeLinks as $link): ?>
+            <a href="<?= e($link['href']) ?>" class="<?= $currentReport === $link['page'] ? 'is-on' : '' ?>"><?= e($link['label']) ?></a>
+        <?php endforeach; ?>
+    </nav>
+
+    <section class="inm-card up-match-card">
+        <?php user_panel_head('blue', ((int) $total) . ' record' . ((int) $total === 1 ? '' : 's'), (string) $reportTitle, 'income'); ?>
+        <div class="up-panel-body">
+        <form method="get" class="inm-filter">
+            <label>
+                <span>Status</span>
+                <select name="status" onchange="this.form.submit()">
+                    <option value="" <?= $statusFilter === '' ? 'selected' : '' ?>>All statuses</option>
+                    <?php foreach (['paid', 'pending', 'cancelled'] as $s): ?>
+                        <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(ucfirst($s)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
         </form>
-    </div>
 
-    <div class="inc-table-wrap">
-        <table class="inc-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Amount</th>
-                    <th>From</th>
-                    <th>Description</th>
-                    <th>Status</th>
-                    <th>Date</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$rows): ?>
-                <tr>
-                    <td colspan="6">
-                        <div class="inc-empty">
-                            <strong>No <?= e(strtolower($meta['short'])) ?> income yet</strong>
-                            <p>When this income type is credited to your account, it will appear here.</p>
-                            <a href="income-summary.php" class="up-btn up-btn-outline">View Summary</a>
-                        </div>
-                    </td>
-                </tr>
-            <?php else: foreach ($rows as $r): ?>
-                <tr>
-                    <td><strong>#<?= (int) $r['id'] ?></strong></td>
-                    <td><strong class="inc-amt"><?= currency((float) $r['amount']) ?></strong></td>
-                    <td>
-                        <?php if (!empty($r['from_mid'])): ?>
-                            <div class="inc-from">
-                                <strong><?= e($r['from_name'] ?? '—') ?></strong>
-                                <small><?= e($r['from_mid']) ?><?= !empty($r['from_username']) ? ' · @' . e($r['from_username']) : '' ?></small>
+        <?php if (!$rows): ?>
+            <div class="inm-empty">
+                <?php if ($statusFilter !== ''): ?>
+                    <strong>No <?= e($statusFilter) ?> <?= e(strtolower($reportTitle)) ?></strong>
+                    <p>Nothing matches this status filter.</p>
+                    <a href="<?= e(basename($_SERVER['PHP_SELF'])) ?>">Show all</a>
+                <?php else: ?>
+                    <strong>No <?= e(strtolower($reportTitle)) ?> yet</strong>
+                    <p>When this income is credited, it will appear here.</p>
+                    <a href="income-summary.php">View summary</a>
+                <?php endif; ?>
+            </div>
+        <?php else: ?>
+            <div class="inm-list">
+                <?php foreach ($rows as $r):
+                    $rowMeta = income_type_meta((string) $r['type']);
+                    ?>
+                    <article class="inm-row">
+                        <div class="inm-row-top">
+                            <div>
+                                <strong><?= e($rowMeta['label'] ?? ucfirst((string) $r['type'])) ?></strong>
+                                <span>#<?= (int) $r['id'] ?><?= !empty($r['from_mid']) ? ' · ' . e($r['from_name'] ?: $r['from_mid']) : ' · System' ?></span>
                             </div>
-                        <?php else: ?>
-                            <span class="inc-muted">System / Admin</span>
-                        <?php endif; ?>
-                    </td>
-                    <td><div class="inc-desc"><?= e($r['description'] ?: '—') ?></div></td>
-                    <td><?= income_status_pill((string) $r['status']) ?></td>
-                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <?php list_pager($page, $totalPages); ?>
-</section>
+                            <b><?= currency((float) $r['amount']) ?></b>
+                        </div>
+                        <p><?= e($r['description'] ?: '—') ?></p>
+                        <div class="inm-row-foot">
+                            <?= income_status_pill((string) $r['status']) ?>
+                            <time><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></time>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php list_pager($page, $totalPages); ?>
+        <?php endif; ?>
+        </div>
+    </section>
+</div>
 <?php require_once __DIR__ . '/footer.php'; ?>

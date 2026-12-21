@@ -39,7 +39,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
     fputcsv($out, [
         'ID', 'Member ID', 'Name', 'Email', 'Phone', 'Gross', 'TDS', 'Fee', 'Other Deduction',
-        'Net Payout', 'Method', 'Account Details', 'Status', 'Requested', 'Processed', 'Admin Note',
+        'Net Payout', 'Network', 'USDT Address', 'Tx Hash', 'Status', 'Requested', 'Processed', 'Admin Note',
     ]);
     foreach ($rows as $r) {
         fputcsv($out, [
@@ -55,6 +55,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             number_format(wd_net_display($r), 2, '.', ''),
             $r['payment_method'] ?? '',
             preg_replace("/\r\n|\r|\n/", ' | ', (string) ($r['account_details'] ?? '')),
+            $r['payout_ref'] ?? '',
             $r['status'],
             $r['requested_at'] ?? '',
             $r['processed_at'] ?? '',
@@ -93,10 +94,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $pdo->rollBack();
                         flash('error', 'Withdrawal is not pending.');
                     } else {
+                        $wdWallet = trim((string) ($wd['wallet_type'] ?? 'income'));
+                        if ($wdWallet === '') {
+                            $wdWallet = 'income';
+                        }
                         $ded = wallet_debit(
                             $pdo,
                             (int) $wd['member_id'],
-                            'income',
+                            $wdWallet,
                             (float) $wd['amount'],
                             'withdrawal',
                             $id,
@@ -104,13 +109,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         );
                         if (!$ded['ok']) {
                             $pdo->rollBack();
-                            flash('error', $ded['error'] ?: 'Insufficient income wallet balance.');
+                            flash('error', $ded['error'] ?: ('Insufficient ' . wallet_label($wdWallet) . ' balance.'));
                         } else {
                             $pdo->commit();
                             $wd['admin_note'] = $note;
                             wd_payout_log_append($pdo, wd_payout_log_from_row($wd, 'approve', $note));
                             log_activity('withdrawal_approve', "Approved withdrawal #$id");
-                            flash('success', 'Withdrawal approved. Income wallet deducted. Pay net ' . strip_tags(currency(wd_net_display($wd))) . '.');
+                            flash('success', 'Withdrawal approved. ' . wallet_label($wdWallet) . ' deducted. Pay net ' . strip_tags(currency(wd_net_display($wd))) . '.');
                         }
                     }
                 } catch (Throwable $e) {
@@ -142,13 +147,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Only approved → paid (never pending → paid)
     if ($wd && $wd['status'] === 'approved' && $action === 'paid') {
-        $finalNote = $note !== '' ? $note : ($wd['admin_note'] ?? null);
-        $pdo->prepare("UPDATE withdrawals SET status = 'paid', admin_note = ?, processed_at = NOW() WHERE id = ? AND status = 'approved'")
-            ->execute([$finalNote, $id]);
-        $wd['admin_note'] = $finalNote;
-        wd_payout_log_append($pdo, wd_payout_log_from_row($wd, 'paid', (string) $finalNote, $payoutRef));
-        log_activity('withdrawal_paid', "Marked withdrawal #$id paid" . ($payoutRef !== '' ? " ref=$payoutRef" : ''));
-        flash('success', 'Marked as paid. Net remitted: ' . strip_tags(currency(wd_net_display($wd))) . '.');
+        $network = wd_normalize_usdt_network((string) ($wd['payment_method'] ?? ''));
+        $hashError = wd_tx_hash_error($network !== '' ? $network : 'TRC20', $payoutRef);
+        if ($hashError !== '') {
+            flash('error', $hashError);
+        } else {
+            $payoutRef = wd_normalize_tx_hash($payoutRef);
+            $finalNote = $note !== '' ? $note : ($wd['admin_note'] ?? null);
+            $pdo->prepare("UPDATE withdrawals SET status = 'paid', admin_note = ?, payout_ref = ?, processed_at = NOW() WHERE id = ? AND status = 'approved'")
+                ->execute([$finalNote, $payoutRef, $id]);
+            $wd['admin_note'] = $finalNote;
+            $wd['payout_ref'] = $payoutRef;
+            wd_payout_log_append($pdo, wd_payout_log_from_row($wd, 'paid', (string) $finalNote, $payoutRef));
+            log_activity('withdrawal_paid', "Marked withdrawal #$id paid" . ($payoutRef !== '' ? " tx=$payoutRef" : ''));
+            flash('success', 'Marked as paid. Net USDT sent: ' . strip_tags(currency(wd_net_display($wd))) . '.');
+        }
     }
 
     $redir = 'withdrawals.php';
@@ -226,7 +239,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <button type="submit" class="btn btn-primary">Filter</button>
         </form>
-        <p class="muted" style="margin:0.75rem 0 0;font-size:0.85rem">Wallet deducts <strong>gross</strong> on approve. Remit <strong>net</strong> to member. Pending cannot be marked paid.</p>
+        <p class="muted" style="margin:0.75rem 0 0;font-size:0.85rem">Wallet deducts <strong>gross</strong> on approve. Send <strong>net USDT</strong> to the member address, then save the transaction hash. Pending cannot be marked paid.</p>
     </div>
     <div class="table-wrap">
         <table class="data">
@@ -237,8 +250,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Gross</th>
                     <th>TDS / Fee</th>
                     <th>Net payout</th>
-                    <th>Method</th>
-                    <th>Account</th>
+                    <th>Network</th>
+                    <th>USDT address</th>
                     <th>Status</th>
                     <th>Requested</th>
                     <th>Actions</th>
@@ -263,7 +276,12 @@ require_once __DIR__ . '/../includes/header.php';
                     </td>
                     <td><strong class="rpt-amt"><?= currency(wd_net_display($r)) ?></strong></td>
                     <td><?= e($r['payment_method'] ?? '—') ?></td>
-                    <td style="max-width:160px;font-size:0.8rem"><?= e($r['account_details'] ?? '—') ?></td>
+                    <td style="max-width:180px;font-size:0.78rem;word-break:break-all">
+                        <?= e($r['account_details'] ?? '—') ?>
+                        <?php if (!empty($r['payout_ref'])): ?>
+                            <br><small>Tx <?= e((string) $r['payout_ref']) ?></small>
+                        <?php endif; ?>
+                    </td>
                     <td><?= status_badge((string) $r['status']) ?></td>
                     <td><?= app_datetime($r['requested_at'], 'd M Y H:i') ?></td>
                     <td>
@@ -277,11 +295,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php elseif ($r['status'] === 'approved'): ?>
                         <form method="post" class="action-icons" style="flex-wrap:wrap;max-width:220px">
                             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-                            <input type="text" name="payout_ref" placeholder="UTR / ref" style="width:100%;padding:0.3rem;font-size:0.8rem;border:1px solid var(--border);border-radius:6px;margin-bottom:0.25rem" maxlength="120">
-                            <?= action_paid_btn('Confirm bank remittance of net amount?') ?>
+                            <input type="text" name="payout_ref" placeholder="Tx hash" style="width:100%;padding:0.3rem;font-size:0.8rem;border:1px solid var(--border);border-radius:6px;margin-bottom:0.25rem" maxlength="128" required>
+                            <?= action_paid_btn('Confirm USDT transfer of the net amount?') ?>
                         </form>
                         <?php else: ?>
-                        <small><?= e($r['admin_note'] ?? '') ?></small>
+                        <small><?= e($r['admin_note'] ?? '') ?><?= !empty($r['payout_ref']) ? '<br>Tx ' . e((string) $r['payout_ref']) : '' ?></small>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -298,7 +316,7 @@ $payoutLogs = wd_payout_logs_recent($pdo, 40);
 <div class="panel" style="margin-top:1.25rem">
     <div class="panel-header">
         <h2>Immutable payout log</h2>
-        <span class="muted" style="font-size:0.85rem">Append-only · approve / reject / paid with admin + UTR</span>
+        <span class="muted" style="font-size:0.85rem">Append-only · approve / reject / paid with admin + Tx hash</span>
     </div>
     <div class="table-wrap">
         <table class="data">
@@ -309,7 +327,7 @@ $payoutLogs = wd_payout_logs_recent($pdo, 40);
                     <th>WD #</th>
                     <th>Member</th>
                     <th>Gross / Net</th>
-                    <th>UTR / Ref</th>
+                    <th>Tx hash</th>
                     <th>Admin</th>
                     <th>Note</th>
                 </tr>

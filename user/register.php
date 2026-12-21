@@ -49,18 +49,27 @@ if ($useBinaryPlacement) {
 
 $prefillSponsor = $ref !== '' ? reg_lookup_sponsor($pdo, $ref) : null;
 
+$countries = reg_active_countries($pdo);
+$defaultCountryId = 0;
+foreach ($countries as $cRow) {
+    if (strcasecmp((string) ($cRow['code'] ?? ''), 'IN') === 0 || strcasecmp((string) ($cRow['name'] ?? ''), 'India') === 0) {
+        $defaultCountryId = (int) $cRow['id'];
+        break;
+    }
+}
+if ($defaultCountryId <= 0 && $countries) {
+    $defaultCountryId = (int) $countries[0]['id'];
+}
+
 $form = [
     'sponsor_id' => $prefillSponsor['member_id'] ?? $ref,
     'sponsor_name' => $prefillSponsor['full_name'] ?? '',
     'position' => $pos,
     'name_title' => $_POST['name_title'] ?? 'Mr',
     'full_name' => trim($_POST['full_name'] ?? ''),
-    'gender' => $_POST['gender'] ?? '',
     'email' => trim($_POST['email'] ?? ''),
     'phone' => trim($_POST['phone'] ?? ''),
-    'dob_y' => reg_form_dob_value($_POST['dob_y'] ?? '', 'y'),
-    'dob_m' => reg_form_dob_value($_POST['dob_m'] ?? '', 'm'),
-    'dob_d' => reg_form_dob_value($_POST['dob_d'] ?? '', 'd'),
+    'country_id' => (string) ($_POST['country_id'] ?? ($defaultCountryId > 0 ? $defaultCountryId : '')),
     'agree' => isset($_POST['agree']),
 ];
 
@@ -69,15 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $position = strtolower(trim($_POST['position'] ?? ''));
     $nameTitle = trim($_POST['name_title'] ?? 'Mr');
     $fullName = trim($_POST['full_name'] ?? '');
-    $gender = trim($_POST['gender'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
+    $countryId = (int) ($_POST['country_id'] ?? 0);
     $password = $_POST['password'] ?? '';
     $confirm = $_POST['password_confirm'] ?? '';
     $captchaIn = trim($_POST['captcha'] ?? '');
-    $dobY = (int) ($_POST['dob_y'] ?? 0);
-    $dobM = (int) ($_POST['dob_m'] ?? 0);
-    $dobD = (int) ($_POST['dob_d'] ?? 0);
 
     $form = [
         'sponsor_id' => $sponsorCode,
@@ -85,12 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'position' => in_array($position, ['left', 'right'], true) ? $position : 'left',
         'name_title' => $nameTitle,
         'full_name' => $fullName,
-        'gender' => $gender,
         'email' => $email,
         'phone' => $phone,
-        'dob_y' => reg_form_dob_value($_POST['dob_y'] ?? '', 'y'),
-        'dob_m' => reg_form_dob_value($_POST['dob_m'] ?? '', 'm'),
-        'dob_d' => reg_form_dob_value($_POST['dob_d'] ?? '', 'd'),
+        'country_id' => (string) $countryId,
         'agree' => isset($_POST['agree']),
     ];
 
@@ -110,24 +113,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fullName === '' || mb_strlen($fullName) < 2) {
         $errors[] = 'Full name is required.';
     }
-    if (!in_array($gender, ['Male', 'Female', 'Other'], true)) {
-        $errors[] = 'Select your gender.';
-    }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Enter a valid email address.';
     }
     if ($phone === '' || !preg_match('/^[0-9+\-\s]{8,20}$/', $phone)) {
         $errors[] = 'Enter a valid mobile number.';
     }
-    $dob = null;
-    if ($dobY && $dobM && $dobD && checkdate($dobM, $dobD, $dobY)) {
-        $dob = sprintf('%04d-%02d-%02d', $dobY, $dobM, $dobD);
-        $age = (int) ((new DateTime($dob))->diff(new DateTime('today'))->y);
-        if ($age < 18) {
-            $errors[] = 'You must be at least 18 years old.';
-        }
-    } else {
-        $errors[] = 'Select a valid date of birth.';
+    if ($countryId <= 0 || !reg_country_exists($pdo, $countryId)) {
+        $errors[] = 'Select your country.';
     }
     if (strlen($password) < 6) {
         $errors[] = 'Password must be at least 6 characters.';
@@ -142,16 +135,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Please agree to the E-Contract.';
     }
 
-    if (!$errors) {
-        $dup = $pdo->prepare('SELECT id FROM members WHERE email = ? LIMIT 1');
-        $dup->execute([$email]);
-        if ($dup->fetch()) {
-            $errors[] = 'This email is already registered.';
-        }
+    $email = strtolower($email);
+
+    if (!$errors && reg_email_exists($pdo, $email)) {
+        $errors[] = 'This email is already registered. Only one ID is allowed per email.';
     }
 
     if (!$errors && reg_phone_exists($pdo, $phone)) {
-        $errors[] = 'This mobile number is already registered.';
+        $errors[] = 'This mobile number is already registered. Only one ID is allowed per mobile.';
     }
 
     $placementId = null;
@@ -197,9 +188,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare('
                 INSERT INTO members (
-                    member_id, username, email, password, full_name, name_title, gender, date_of_birth, phone,
+                    member_id, username, email, password, full_name, name_title, phone, country_id,
                     sponsor_id, placement_id, position, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ');
             $stmt->execute([
                 $memberCode,
@@ -208,9 +199,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $hash,
                 $fullName,
                 $nameTitle,
-                $gender,
-                $dob,
                 $phone,
+                $countryId,
                 (int) $sponsor['id'],
                 $placementId,
                 $position,
@@ -235,7 +225,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $errors[] = 'Registration failed. Please try again.';
+            $msg = strtolower($e->getMessage());
+            if (str_contains($msg, 'duplicate') && str_contains($msg, 'email')) {
+                $errors[] = 'This email is already registered. Only one ID is allowed per email.';
+            } elseif (str_contains($msg, 'duplicate') && str_contains($msg, 'phone')) {
+                $errors[] = 'This mobile number is already registered. Only one ID is allowed per mobile.';
+            } else {
+                $errors[] = 'Registration failed. Please try again.';
+            }
         }
     }
 
@@ -243,18 +240,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $captcha = reg_captcha_code();
-$years = range((int) date('Y') - 18, (int) date('Y') - 80);
-$months = [
-    '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
-    '05' => 'May', '06' => 'Jun', '07' => 'Jul', '08' => 'Aug',
-    '09' => 'Sep', '10' => 'Oct', '11' => 'Nov', '12' => 'Dec',
-];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070b10">
     <title>Open trading ID | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -401,18 +393,6 @@ $months = [
                         </div>
                     </div>
                     <div class="ureg-field">
-                        <label for="gender">Gender</label>
-                        <div class="ureg-input-ico">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
-                            <select id="gender" name="gender" required>
-                                <option value="">Select Gender</option>
-                                <?php foreach (['Male', 'Female', 'Other'] as $g): ?>
-                                    <option value="<?= $g ?>" <?= $form['gender'] === $g ? 'selected' : '' ?>><?= $g ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="ureg-field">
                         <label for="email">Email Address</label>
                         <div class="ureg-input-ico">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -426,37 +406,17 @@ $months = [
                             <input type="tel" id="phone" name="phone" value="<?= e($form['phone']) ?>" placeholder="Mobile number" required>
                         </div>
                     </div>
-                </div>
-
-                <div class="ureg-field ureg-dob">
-                    <label>Date of Birth</label>
-                    <div class="ureg-dob-grid">
+                    <div class="ureg-field">
+                        <label for="country_id">Country</label>
                         <div class="ureg-input-ico">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                            <select name="dob_y" id="dob_y" aria-label="Year" data-reg-dob="<?= e($form['dob_y']) ?>" required>
-                                <option value="">Year</option>
-                                <?php foreach ($years as $y): ?>
-                                    <option value="<?= $y ?>" <?= reg_dob_option_selected((string) $form['dob_y'], (string) $y, 'y') ? 'selected' : '' ?>><?= $y ?></option>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/></svg>
+                            <select id="country_id" name="country_id" required>
+                                <option value="">Select Country</option>
+                                <?php foreach ($countries as $cRow): ?>
+                                    <option value="<?= (int) $cRow['id'] ?>" <?= (int) $form['country_id'] === (int) $cRow['id'] ? 'selected' : '' ?>>
+                                        <?= e((string) $cRow['name']) ?>
+                                    </option>
                                 <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="ureg-input-ico">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                            <select name="dob_m" id="dob_m" aria-label="Month" data-reg-dob="<?= e($form['dob_m']) ?>" required>
-                                <option value="">Month</option>
-                                <?php foreach ($months as $mv => $ml): ?>
-                                    <option value="<?= $mv ?>" <?= reg_dob_option_selected((string) $form['dob_m'], (string) $mv, 'm') ? 'selected' : '' ?>><?= $ml ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="ureg-input-ico">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                            <select name="dob_d" id="dob_d" aria-label="Day" data-reg-dob="<?= e($form['dob_d']) ?>" required>
-                                <option value="">Day</option>
-                                <?php for ($d = 1; $d <= 31; $d++):
-                                    $ds = sprintf('%02d', $d); ?>
-                                    <option value="<?= $ds ?>" <?= reg_dob_option_selected((string) $form['dob_d'], (string) $ds, 'd') ? 'selected' : '' ?>><?= $d ?></option>
-                                <?php endfor; ?>
                             </select>
                         </div>
                     </div>
@@ -639,13 +599,6 @@ $months = [
             if (e.target === dlg) closeContract();
         });
     }
-
-    document.querySelectorAll('[data-reg-dob]').forEach((sel) => {
-        const saved = sel.getAttribute('data-reg-dob') || '';
-        if (saved && [...sel.options].some((o) => o.value === saved)) {
-            sel.value = saved;
-        }
-    });
 
     const syncSelectVisual = (sel) => {
         sel.classList.toggle('has-value', sel.value !== '');

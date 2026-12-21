@@ -286,6 +286,10 @@ function closing_on_activation(PDO $pdo, array $user, array $pkg): void
     if ($bv > 0 && plan_uses_binary()) {
         closing_credit_bv_upline($pdo, $uid, $bv, $packageId);
     }
+    // Sniper plan pays ROI-to-ROI level income daily — skip classic package % level payout.
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        return;
+    }
     if ($amount > 0 && plan_uses_level()) {
         closing_pay_level_income($pdo, $uid, $code, $amount);
     }

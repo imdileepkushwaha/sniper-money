@@ -13,6 +13,7 @@ function ensure_member_registration_columns(PDO $pdo): void
         'name_title' => "VARCHAR(20) NULL AFTER full_name",
         'gender' => "VARCHAR(20) NULL AFTER name_title",
         'date_of_birth' => "DATE NULL AFTER gender",
+        'country_id' => "INT NULL AFTER phone",
     ];
     foreach ($cols as $name => $def) {
         try {
@@ -24,7 +25,44 @@ function ensure_member_registration_columns(PDO $pdo): void
             // ignore
         }
     }
+    try {
+        $idx = $pdo->query("SHOW INDEX FROM members WHERE Key_name = 'idx_members_country'")->fetch();
+        if (!$idx) {
+            $pdo->exec('ALTER TABLE members ADD KEY idx_members_country (country_id)');
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
     $done = true;
+}
+
+/** @return list<array{id:int,name:string,code:?string}> */
+function reg_active_countries(PDO $pdo): array
+{
+    try {
+        return $pdo->query("
+            SELECT id, name, code
+            FROM countries
+            WHERE status = 'active'
+            ORDER BY name ASC
+        ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function reg_country_exists(PDO $pdo, int $countryId): bool
+{
+    if ($countryId <= 0) {
+        return false;
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT id FROM countries WHERE id = ? AND status = 'active' LIMIT 1");
+        $stmt->execute([$countryId]);
+        return (bool) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
 }
 
 function reg_find_binary_placement(PDO $pdo, int $startId, string $position): ?int
@@ -71,11 +109,44 @@ function reg_update_upline_counts(PDO $pdo, int $placementId, string $position):
     }
 }
 
+/** Digits-only mobile key; uses last 10 digits when long enough (e.g. +91…). */
+function reg_phone_key(string $phone): string
+{
+    $digits = preg_replace('/\D+/', '', $phone) ?? '';
+    if (strlen($digits) >= 10) {
+        return substr($digits, -10);
+    }
+    return $digits;
+}
+
+/** True when another member already uses this email (case-insensitive). */
+function reg_email_exists(PDO $pdo, string $email, ?int $excludeMemberId = null): bool
+{
+    $email = strtolower(trim($email));
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $sql = 'SELECT id FROM members WHERE LOWER(TRIM(email)) = ?';
+    $params = [$email];
+    if ($excludeMemberId !== null && $excludeMemberId > 0) {
+        $sql .= ' AND id != ?';
+        $params[] = $excludeMemberId;
+    }
+    $sql .= ' LIMIT 1';
+    try {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return (bool) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 /** True when another member already uses this mobile (digit-normalized). */
 function reg_phone_exists(PDO $pdo, string $phone, ?int $excludeMemberId = null): bool
 {
-    $phoneDigits = preg_replace('/\D+/', '', $phone) ?? '';
-    if (strlen($phoneDigits) < 8) {
+    $phoneKey = reg_phone_key($phone);
+    if (strlen($phoneKey) < 8) {
         return false;
     }
     $sql = "SELECT id, phone FROM members WHERE phone IS NOT NULL AND phone != ''";
@@ -87,8 +158,8 @@ function reg_phone_exists(PDO $pdo, string $phone, ?int $excludeMemberId = null)
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     foreach ($stmt->fetchAll() as $row) {
-        $ex = preg_replace('/\D+/', '', (string) ($row['phone'] ?? '')) ?? '';
-        if ($ex !== '' && $ex === $phoneDigits) {
+        $ex = reg_phone_key((string) ($row['phone'] ?? ''));
+        if ($ex !== '' && $ex === $phoneKey) {
             return true;
         }
     }

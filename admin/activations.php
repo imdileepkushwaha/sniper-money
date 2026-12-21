@@ -290,12 +290,14 @@ require_once __DIR__ . '/../includes/header.php';
             </thead>
             <tbody>
             <?php foreach ($rows as $r):
-                $isUpg = (($r['request_type'] ?? 'activation') === 'upgrade');
+                $reqType = (string) ($r['request_type'] ?? 'activation');
+                $isUpg = ($reqType === 'upgrade');
+                $isReinvest = ($reqType === 'reinvest');
             ?>
                 <tr>
                     <td>#<?= (int) $r['id'] ?></td>
                     <td>
-                        <span class="badge badge-<?= $isUpg ? 'approved' : 'pending' ?>"><?= $isUpg ? 'Upgrade' : 'Activation' ?></span>
+                        <span class="badge badge-<?= $isUpg ? 'approved' : ($isReinvest ? 'pending' : 'pending') ?>"><?= $isUpg ? 'Upgrade' : ($isReinvest ? 'Add Invest' : 'Activation') ?></span>
                     </td>
                     <td>
                         <a href="member-view.php?id=<?= (int) $r['member_id'] ?>"><?= e($r['full_name']) ?></a><br>
@@ -306,10 +308,12 @@ require_once __DIR__ . '/../includes/header.php';
                             <small><?= e($r['from_package_name']) ?> →</small><br>
                         <?php endif; ?>
                         <?= e($r['package_name'] ?? '—') ?>
+                        <?php if ($isReinvest): ?><br><small>add to fund</small><?php endif; ?>
                     </td>
                     <td>
                         <strong><?= currency((float) $r['amount']) ?></strong>
                         <?php if ($isUpg): ?><br><small>difference</small><?php endif; ?>
+                        <?php if ($isReinvest): ?><br><small>full amount</small><?php endif; ?>
                     </td>
                     <td><?= e($r['payment_method'] ?? '—') ?></td>
                     <td>
@@ -335,8 +339,8 @@ require_once __DIR__ . '/../includes/header.php';
                         <form method="post" class="action-icons" style="flex-wrap:nowrap">
                             <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
                             <input type="text" name="admin_note" placeholder="Note" class="act-note-input" style="width:90px;padding:0.3rem;font-size:0.8rem;border:1px solid var(--border);border-radius:6px">
-                            <?= action_approve_btn($isUpg ? 'Approve upgrade and update package?' : 'Approve and activate this member?') ?>
-                            <?= action_reject_btn($isUpg ? 'Reject this upgrade request?' : 'Reject this activation request?') ?>
+                            <?= action_approve_btn($isReinvest ? 'Approve and add this invest to principal?' : ($isUpg ? 'Approve upgrade and update package?' : 'Approve and activate this member?')) ?>
+                            <?= action_reject_btn($isReinvest ? 'Reject this invest request?' : ($isUpg ? 'Reject this upgrade request?' : 'Reject this activation request?')) ?>
                         </form>
                         <?php else: ?>
                         <small><?= e($r['admin_note'] ?? '') ?></small>
