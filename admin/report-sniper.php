@@ -74,118 +74,236 @@ if ($tab === 'sponsor') {
     $repurchaseRows = $stmt->fetchAll();
 }
 
+$today = date('Y-m-d');
+$stats = [];
+if ($tab === 'sponsor') {
+    $active = 0;
+    $daily = 0.0;
+    $dueToday = 0;
+    foreach ($sponsorRows as $row) {
+        if (strtolower((string) $row['status']) === 'active') {
+            $active++;
+            $daily += (float) $row['daily_amount'];
+            if ((string) $row['next_pay_date'] !== '' && (string) $row['next_pay_date'] <= $today) {
+                $dueToday++;
+            }
+        }
+    }
+    $stats = [
+        ['Sponsor schedules', (string) count($sponsorRows), 'Matching rows', 'g-blue', 'users'],
+        ['Active', (string) $active, 'Still paying', 'g-green', 'check'],
+        ['Daily payout', currency($daily), 'Active schedules', 'g-orange', 'cash'],
+        ['Due today', (string) $dueToday, 'Next pay date reached', 'g-navy', 'clock'],
+    ];
+} elseif ($tab === 'salary') {
+    $active = 0;
+    $weekly = 0.0;
+    $dueToday = 0;
+    foreach ($salaryRows as $row) {
+        if (strtolower((string) $row['status']) === 'active') {
+            $active++;
+            $weekly += (float) $row['weekly_amount'];
+            if ((string) $row['next_pay_date'] !== '' && (string) $row['next_pay_date'] <= $today) {
+                $dueToday++;
+            }
+        }
+    }
+    $stats = [
+        ['Salary awards', (string) count($salaryRows), 'Matching rows', 'g-blue', 'users'],
+        ['Active', (string) $active, 'Still paying', 'g-green', 'check'],
+        ['Weekly payout', currency($weekly), 'Active awards', 'g-orange', 'cash'],
+        ['Due today', (string) $dueToday, 'Next pay date reached', 'g-navy', 'clock'],
+    ];
+} else {
+    $paused = 0;
+    $dueSoon = 0;
+    $principal = 0.0;
+    $soon = date('Y-m-d', strtotime('+7 days'));
+    foreach ($repurchaseRows as $row) {
+        $principal += (float) $row['principal_amount'];
+        if ((int) $row['income_paused'] === 1) {
+            $paused++;
+        }
+        $due = (string) ($row['repurchase_due_at'] ?? '');
+        if ($due !== '' && $due <= $soon) {
+            $dueSoon++;
+        }
+    }
+    $stats = [
+        ['Plan members', (string) count($repurchaseRows), 'Matching rows', 'g-blue', 'users'],
+        ['Income active', (string) (count($repurchaseRows) - $paused), 'Not paused', 'g-green', 'check'],
+        ['Paused', (string) $paused, 'Repurchase overdue', 'g-orange', 'clock'],
+        ['Due in 7 days', (string) $dueSoon, 'Principal ' . strip_tags(currency($principal)), 'g-navy', 'cash'],
+    ];
+}
+
+$icons = [
+    'users' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
+    'check' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg>',
+    'cash' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/></svg>',
+    'clock' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+];
+
+$tabMeta = [
+    'sponsor' => ['Sponsor schedule', 'Daily sponsor income from each joining', 'is-blue'],
+    'salary' => ['Salary awards', 'Weekly salary slabs and remaining weeks', 'is-gold'],
+    'repurchase' => ['Repurchase window', 'Principal, open levels, and repurchase due dates', 'is-coral'],
+];
+$head = $tabMeta[$tab];
+$queryBase = 'report-sniper.php?tab=' . rawurlencode($tab);
+
 require_once __DIR__ . '/../includes/header.php';
+
+$memberCell = static function (int $id, string $name, string $code): string {
+    $label = $name !== '' ? $name : '—';
+    $mid = $code !== '' ? $code : ('#' . $id);
+    return '<a class="rpt-member" href="member-view.php?id=' . $id . '"><strong>' . e($label) . '</strong><small>' . e($mid) . '</small></a>';
+};
+$dateCell = static function (?string $value): string {
+    $value = trim((string) $value);
+    if ($value === '' || $value === '0000-00-00' || $value === '0000-00-00 00:00:00') {
+        return '—';
+    }
+    return e(app_datetime($value, 'd M Y'));
+};
+$progressCell = static function (int $done, int $total): string {
+    $pct = $total > 0 ? max(0, min(100, (int) round(($done / $total) * 100))) : 0;
+    return '<div class="snr-progress"><span>' . $done . ' / ' . $total . '</span><b><i style="width:' . $pct . '%"></i></b></div>';
+};
 ?>
 
-<div class="panel tpin-panel">
-    <div class="panel-header">
-        <div>
-            <h2>Sniper Plan Report</h2>
-            <p class="tpin-panel-sub">Sponsor schedule, salary awards and repurchase window</p>
-        </div>
-    </div>
-    <div class="panel-body">
-        <div class="tpin-gen-grid" style="margin-bottom:1rem">
-            <a class="btn <?= $tab === 'sponsor' ? 'btn-primary' : 'btn-outline' ?>" href="report-sniper.php?tab=sponsor">Sponsor schedule</a>
-            <a class="btn <?= $tab === 'salary' ? 'btn-primary' : 'btn-outline' ?>" href="report-sniper.php?tab=salary">Salary awards</a>
-            <a class="btn <?= $tab === 'repurchase' ? 'btn-primary' : 'btn-outline' ?>" href="report-sniper.php?tab=repurchase">Repurchase due</a>
-        </div>
-        <form class="filters" method="get">
-            <input type="hidden" name="tab" value="<?= e($tab) ?>">
-            <div class="form-group">
-                <label>Search</label>
-                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member ID or name">
+<div class="snr-page">
+    <div class="rpt-stats">
+        <?php foreach ($stats as $stat): ?>
+        <article class="rpt-stat <?= e($stat[3]) ?>">
+            <span class="rpt-stat-ico"><?= $icons[$stat[4]] ?></span>
+            <div>
+                <span class="rpt-stat-label"><?= e($stat[0]) ?></span>
+                <strong class="<?= strlen(strip_tags($stat[1])) > 10 ? 'is-sm' : '' ?>"><?= $stat[1] ?></strong>
+                <small><?= e($stat[2]) ?></small>
             </div>
-            <button type="submit" class="btn btn-primary">Filter</button>
-        </form>
+        </article>
+        <?php endforeach; ?>
     </div>
 
-    <div class="table-wrap">
-        <?php if ($tab === 'sponsor'): ?>
-        <table class="data">
-            <thead>
-                <tr>
-                    <th>Sponsor</th>
-                    <th>From</th>
-                    <th>Daily</th>
-                    <th>Paid days</th>
-                    <th>Next pay</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$sponsorRows): ?>
-                <tr><td colspan="6">No sponsor schedules found.</td></tr>
-            <?php else: foreach ($sponsorRows as $r): ?>
-                <tr>
-                    <td><?= e(($r['sponsor_name'] ?: '—') . ' · ' . ($r['sponsor_code'] ?: '#' . $r['sponsor_id'])) ?></td>
-                    <td><?= e(($r['from_name'] ?: '—') . ' · ' . ($r['from_code'] ?: '#' . $r['from_member_id'])) ?></td>
-                    <td><?= currency((float) $r['daily_amount']) ?></td>
-                    <td><?= (int) $r['days_paid'] ?> / <?= (int) $r['days_total'] ?></td>
-                    <td><?= e((string) $r['next_pay_date']) ?></td>
-                    <td><?= e(ucfirst((string) $r['status'])) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-        <?php elseif ($tab === 'salary'): ?>
-        <table class="data">
-            <thead>
-                <tr>
-                    <th>Member</th>
-                    <th>Slab</th>
-                    <th>Weekly</th>
-                    <th>Weeks paid</th>
-                    <th>Next pay</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$salaryRows): ?>
-                <tr><td colspan="6">No salary awards found.</td></tr>
-            <?php else: foreach ($salaryRows as $r): ?>
-                <tr>
-                    <td><?= e(($r['full_name'] ?: '—') . ' · ' . ($r['code'] ?: '#' . $r['member_id'])) ?></td>
-                    <td><?= e((string) $r['slab_key']) ?></td>
-                    <td><?= currency((float) $r['weekly_amount']) ?></td>
-                    <td><?= (int) $r['weeks_paid'] ?> / <?= (int) $r['weeks_total'] ?></td>
-                    <td><?= e((string) $r['next_pay_date']) ?></td>
-                    <td><?= e(ucfirst((string) $r['status'])) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-        <?php else: ?>
-        <table class="data">
-            <thead>
-                <tr>
-                    <th>Member</th>
-                    <th>Principal</th>
-                    <th>Rate</th>
-                    <th>Levels open</th>
-                    <th>Due</th>
-                    <th>Valid until</th>
-                    <th>Income</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$repurchaseRows): ?>
-                <tr><td colspan="7">No plan rows found.</td></tr>
-            <?php else: foreach ($repurchaseRows as $r): ?>
-                <tr>
-                    <td><?= e(($r['full_name'] ?: '—') . ' · ' . ($r['code'] ?: '#' . $r['member_id'])) ?></td>
-                    <td><?= currency((float) $r['principal_amount']) ?></td>
-                    <td><?= e(rtrim(rtrim(number_format((float) $r['margin_rate'], 4, '.', ''), '0'), '.')) ?>%</td>
-                    <td><?= (int) $r['levels_open'] ?></td>
-                    <td><?= e((string) ($r['repurchase_due_at'] ?: '—')) ?></td>
-                    <td><?= e((string) ($r['repurchase_ok_until'] ?: '—')) ?></td>
-                    <td><?= (int) $r['income_paused'] === 1 ? 'Paused' : 'Active' ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-        <?php endif; ?>
-    </div>
+    <section class="rpt-panel">
+        <div class="rpt-panel-head <?= e($head[2]) ?>">
+            <div class="rpt-panel-main">
+                <span class="rpt-panel-ico"><?= $icons[$tab === 'repurchase' ? 'clock' : ($tab === 'salary' ? 'cash' : 'users')] ?></span>
+                <div>
+                    <span class="rpt-kicker">Sniper plan</span>
+                    <h2><?= e($head[0]) ?></h2>
+                </div>
+            </div>
+            <span class="snr-count"><?= $tab === 'sponsor' ? count($sponsorRows) : ($tab === 'salary' ? count($salaryRows) : count($repurchaseRows)) ?> rows</span>
+        </div>
+
+        <div class="snr-toolbar">
+            <nav class="snr-tabs" aria-label="Sniper report tabs">
+                <a class="<?= $tab === 'sponsor' ? 'is-on' : '' ?>" href="report-sniper.php?tab=sponsor<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Sponsor schedule</a>
+                <a class="<?= $tab === 'salary' ? 'is-on' : '' ?>" href="report-sniper.php?tab=salary<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Salary awards</a>
+                <a class="<?= $tab === 'repurchase' ? 'is-on' : '' ?>" href="report-sniper.php?tab=repurchase<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Repurchase due</a>
+            </nav>
+            <form class="snr-search" method="get">
+                <input type="hidden" name="tab" value="<?= e($tab) ?>">
+                <input type="search" name="q" value="<?= e($q) ?>" placeholder="Member ID or name" aria-label="Search member">
+                <button type="submit" class="btn btn-primary">Search</button>
+                <?php if ($q !== ''): ?>
+                    <a class="btn btn-outline" href="<?= e($queryBase) ?>">Clear</a>
+                <?php endif; ?>
+            </form>
+        </div>
+        <p class="snr-help"><?= e($head[1]) ?><?= $q !== '' ? ' · Filtered by “' . e($q) . '”' : '' ?></p>
+
+        <div class="rpt-table-wrap">
+            <?php if ($tab === 'sponsor'): ?>
+            <table class="rpt-table">
+                <thead>
+                    <tr>
+                        <th>Sponsor</th>
+                        <th>From</th>
+                        <th>Daily</th>
+                        <th>Paid days</th>
+                        <th>Next pay</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$sponsorRows): ?>
+                    <tr><td colspan="6"><div class="rpt-empty"><strong>No sponsor schedules found</strong><p>Try another member ID or name.</p></div></td></tr>
+                <?php else: foreach ($sponsorRows as $r): ?>
+                    <tr>
+                        <td><?= $memberCell((int) $r['sponsor_id'], (string) ($r['sponsor_name'] ?? ''), (string) ($r['sponsor_code'] ?? '')) ?></td>
+                        <td><?= $memberCell((int) $r['from_member_id'], (string) ($r['from_name'] ?? ''), (string) ($r['from_code'] ?? '')) ?></td>
+                        <td><strong class="rpt-amt"><?= currency((float) $r['daily_amount']) ?></strong></td>
+                        <td><?= $progressCell((int) $r['days_paid'], (int) $r['days_total']) ?></td>
+                        <td class="snr-date"><?= $dateCell((string) $r['next_pay_date']) ?></td>
+                        <td><?= status_badge((string) $r['status']) ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+            <?php elseif ($tab === 'salary'): ?>
+            <table class="rpt-table">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Slab</th>
+                        <th>Weekly</th>
+                        <th>Weeks paid</th>
+                        <th>Next pay</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$salaryRows): ?>
+                    <tr><td colspan="6"><div class="rpt-empty"><strong>No salary awards found</strong><p>Try another member ID, name, or slab.</p></div></td></tr>
+                <?php else: foreach ($salaryRows as $r): ?>
+                    <tr>
+                        <td><?= $memberCell((int) $r['member_id'], (string) ($r['full_name'] ?? ''), (string) ($r['code'] ?? '')) ?></td>
+                        <td><span class="snr-slab"><?= e((string) $r['slab_key']) ?></span></td>
+                        <td><strong class="rpt-amt"><?= currency((float) $r['weekly_amount']) ?></strong></td>
+                        <td><?= $progressCell((int) $r['weeks_paid'], (int) $r['weeks_total']) ?></td>
+                        <td class="snr-date"><?= $dateCell((string) $r['next_pay_date']) ?></td>
+                        <td><?= status_badge((string) $r['status']) ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+            <?php else: ?>
+            <table class="rpt-table">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Principal</th>
+                        <th>Rate</th>
+                        <th>Levels open</th>
+                        <th>Due</th>
+                        <th>Valid until</th>
+                        <th>Income</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$repurchaseRows): ?>
+                    <tr><td colspan="7"><div class="rpt-empty"><strong>No plan rows found</strong><p>Try another member ID or name.</p></div></td></tr>
+                <?php else: foreach ($repurchaseRows as $r):
+                    $paused = (int) $r['income_paused'] === 1;
+                ?>
+                    <tr>
+                        <td><?= $memberCell((int) $r['member_id'], (string) ($r['full_name'] ?? ''), (string) ($r['code'] ?? '')) ?></td>
+                        <td><strong class="rpt-amt"><?= currency((float) $r['principal_amount']) ?></strong></td>
+                        <td><?= e(rtrim(rtrim(number_format((float) $r['margin_rate'], 4, '.', ''), '0'), '.')) ?>%</td>
+                        <td><span class="snr-levels"><?= (int) $r['levels_open'] ?></span></td>
+                        <td class="snr-date"><?= $dateCell((string) ($r['repurchase_due_at'] ?? '')) ?></td>
+                        <td class="snr-date"><?= $dateCell((string) ($r['repurchase_ok_until'] ?? '')) ?></td>
+                        <td><?= status_badge($paused ? 'paused' : 'active') ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+            <?php endif; ?>
+        </div>
+    </section>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

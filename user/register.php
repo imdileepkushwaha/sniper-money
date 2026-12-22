@@ -623,5 +623,6 @@ $captcha = reg_captcha_code();
     }
 })();
 </script>
+<?php require __DIR__ . '/../includes/telegram_chat_widget.php'; ?>
 </body>
 </html>

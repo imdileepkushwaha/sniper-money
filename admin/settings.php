@@ -1,9 +1,10 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/telegram_chat.php';
 $pageTitle = 'Settings';
 
 $tab = $_GET['tab'] ?? 'general';
-$allowedTabs = ['general', 'withdrawal', 'contact', 'security', 'activity'];
+$allowedTabs = ['general', 'withdrawal', 'contact', 'telegram', 'security', 'activity'];
 if (!feature_module_allowed('withdrawals')) {
     $allowedTabs = array_values(array_filter($allowedTabs, static fn ($t) => $t !== 'withdrawal'));
 }
@@ -54,6 +55,68 @@ if (isset($_GET['inquiry_action'], $_GET['inquiry_id'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postTab = $_POST['tab'] ?? 'general';
     $postSub = $_POST['sub'] ?? 'binary';
+
+    if ($postTab === 'telegram') {
+        require_admin();
+        telegram_chat_ensure_schema($pdo);
+        $action = (string) ($_POST['telegram_action'] ?? 'save');
+        if ($action === 'save') {
+            $tokenIn = trim((string) ($_POST['telegram_bot_token'] ?? ''));
+            if ($tokenIn !== '') {
+                if (!preg_match('/^\d+:[A-Za-z0-9_-]+$/', $tokenIn)) {
+                    flash('error', 'Enter a valid Telegram bot token.');
+                    header('Location: settings.php?tab=telegram');
+                    exit;
+                }
+                telegram_chat_save_setting($pdo, 'telegram_bot_token', $tokenIn);
+            }
+            $username = ltrim(trim((string) ($_POST['telegram_bot_username'] ?? '')), '@');
+            $username = preg_replace('#^https?://t\.me/#i', '', $username) ?? $username;
+            telegram_chat_save_setting($pdo, 'telegram_bot_username', $username);
+            $chatId = trim((string) ($_POST['telegram_admin_chat_id'] ?? ''));
+            if ($chatId !== '' && !preg_match('/^-?\d+$/', $chatId)) {
+                flash('error', 'Admin chat ID must be a number.');
+                header('Location: settings.php?tab=telegram');
+                exit;
+            }
+            telegram_chat_save_setting($pdo, 'telegram_admin_chat_id', $chatId);
+            telegram_chat_save_setting($pdo, 'telegram_welcome_message', telegram_chat_clean_text((string) ($_POST['telegram_welcome_message'] ?? ''), 500));
+            telegram_chat_save_setting($pdo, 'telegram_auto_reply', telegram_chat_clean_text((string) ($_POST['telegram_auto_reply'] ?? ''), 500));
+            $enable = isset($_POST['telegram_chat_enabled']);
+            if ($enable && (telegram_chat_token() === '' || telegram_chat_admin_id() === '')) {
+                telegram_chat_save_setting($pdo, 'telegram_chat_enabled', '0');
+                flash('error', 'Save the bot token and admin chat ID before turning website chat on.');
+                header('Location: settings.php?tab=telegram');
+                exit;
+            }
+            telegram_chat_save_setting($pdo, 'telegram_chat_enabled', $enable ? '1' : '0');
+            if (telegram_chat_token() !== '') {
+                telegram_chat_refresh_bot();
+            }
+            log_activity('settings_telegram', 'Updated Telegram chat settings');
+            flash('success', $enable ? 'Telegram bot saved. Website chat is on.' : 'Telegram bot settings saved.');
+        } elseif ($action === 'test') {
+            $bot = telegram_chat_refresh_bot();
+            flash($bot['ok'] ? 'success' : 'error', $bot['ok'] ? ('Bot connected as @' . ($bot['username'] ?: 'bot') . '.') : $bot['error']);
+        } elseif ($action === 'detect') {
+            $found = telegram_chat_detect_admin($pdo);
+            flash($found['ok'] ? 'success' : 'error', $found['ok'] ? ('Admin chat ID saved: ' . $found['chat_id']) : $found['error']);
+        } elseif ($action === 'send_test') {
+            $sent = telegram_chat_send_admin('Sniper Money website chat is connected.');
+            flash($sent['ok'] ? 'success' : 'error', $sent['ok'] ? 'Test message sent to the admin Telegram chat.' : $sent['error']);
+        } elseif ($action === 'webhook') {
+            $hook = telegram_chat_set_webhook($pdo);
+            flash($hook['ok'] ? 'success' : 'error', $hook['ok'] ? 'Telegram webhook is active.' : $hook['error']);
+        } elseif ($action === 'pull') {
+            $pull = telegram_chat_pull_updates($pdo);
+            flash($pull['ok'] ? 'success' : 'error', $pull['ok'] ? ('Checked Telegram replies. New updates: ' . (int) $pull['count'] . '.') : $pull['error']);
+        } elseif ($action === 'reply') {
+            $reply = telegram_chat_admin_reply($pdo, (int) ($_POST['thread_id'] ?? 0), (string) ($_POST['reply_message'] ?? ''));
+            flash($reply['ok'] ? 'success' : 'error', $reply['ok'] ? 'Reply sent to the website chat.' : $reply['error']);
+        }
+        header('Location: settings.php?tab=telegram');
+        exit;
+    }
     $keysByTab = [
         'general' => [
             'company_name',
@@ -251,6 +314,12 @@ require_once __DIR__ . '/../includes/header.php';
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
                 </span>
                 Contact Setting
+            </a>
+            <a href="settings.php?tab=telegram" class="settings-nav-item <?= $tab === 'telegram' ? 'active' : '' ?>">
+                <span class="sni-ico teal">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.4 3.7 11.2c-1.2.5-1.2 1.1-.2 1.4l4.6 1.4 1.8 5.4c.2.6.1.9.8.9.4 0 .6-.2.8-.4l2.6-2.5 5.4 4c1 .5 1.7.3 1.9-.9l3.5-16.4c.3-1.4-.5-2-1.4-1.6zM9.3 13.7l8.8-5.5c.4-.3.8 0 .5.3l-7.5 6.8-.3 3.2-1.5-4.8z"/></svg>
+                </span>
+                Telegram Chat
             </a>
         </div>
 
@@ -692,6 +761,178 @@ require_once __DIR__ . '/../includes/header.php';
                 </table>
             </div>
             <?php list_pager($inqPage, $inqPages); ?>
+        </div>
+
+        <?php elseif ($tab === 'telegram'):
+            telegram_chat_ensure_schema($pdo);
+            $tgOn = telegram_chat_ready();
+            $tgToken = telegram_chat_token();
+            $tgThreads = telegram_chat_recent_threads($pdo);
+        ?>
+        <form method="post" class="settings-card">
+            <input type="hidden" name="tab" value="telegram">
+            <input type="hidden" name="telegram_action" value="save">
+            <div class="settings-card-head">
+                <div class="settings-title-block">
+                    <span class="settings-title-ico teal">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.4 3.7 11.2c-1.2.5-1.2 1.1-.2 1.4l4.6 1.4 1.8 5.4c.2.6.1.9.8.9.4 0 .6-.2.8-.4l2.6-2.5 5.4 4c1 .5 1.7.3 1.9-.9l3.5-16.4c.3-1.4-.5-2-1.4-1.6zM9.3 13.7l8.8-5.5c.4-.3.8 0 .5.3l-7.5 6.8-.3 3.2-1.5-4.8z"/></svg>
+                    </span>
+                    <div>
+                        <h2>Telegram chat</h2>
+                        <p>Add the bot once. Website visitors and members can chat here, and replies come back from Telegram.</p>
+                    </div>
+                </div>
+                <span class="status-pill <?= $tgOn ? 'online' : 'offline' ?>"><?= $tgOn ? 'Chat on' : 'Chat off' ?></span>
+            </div>
+
+            <div class="settings-section">
+                <div class="settings-section-head">
+                    <span class="ssh-ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg></span>
+                    <h3>Bot</h3>
+                </div>
+                <label class="settings-toggle">
+                    <input type="checkbox" name="telegram_chat_enabled" value="1" <?= setting('telegram_chat_enabled', '0') === '1' ? 'checked' : '' ?>>
+                    <span class="toggle-ui"></span>
+                    <span class="toggle-text">Show website chat</span>
+                </label>
+                <div class="settings-fields two">
+                    <div class="form-group">
+                        <label>Bot token</label>
+                        <input type="password" name="telegram_bot_token" value="" placeholder="<?= $tgToken !== '' ? 'Leave blank to keep current token' : '123456789:AA...' ?>" autocomplete="new-password">
+                        <?php if ($tgToken !== ''): ?>
+                        <small class="field-hint">Saved: <?= e(telegram_chat_mask_token($tgToken)) ?></small>
+                        <?php endif; ?>
+                    </div>
+                    <div class="form-group">
+                        <label>Bot username</label>
+                        <input type="text" name="telegram_bot_username" value="<?= e(setting('telegram_bot_username', '')) ?>" placeholder="SniperMoneyBot">
+                    </div>
+                    <div class="form-group">
+                        <label>Admin chat ID</label>
+                        <input type="text" name="telegram_admin_chat_id" value="<?= e(setting('telegram_admin_chat_id', '')) ?>" placeholder="Filled after /start">
+                        <small class="field-hint">Open the bot in Telegram, send /start, then use Detect chat ID.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Welcome message</label>
+                        <input type="text" name="telegram_welcome_message" value="<?= e(setting('telegram_welcome_message', 'Hi, welcome. How can we help you?')) ?>">
+                    </div>
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label>Auto reply</label>
+                        <input type="text" name="telegram_auto_reply" value="<?= e(setting('telegram_auto_reply', 'Thanks, we received your message. Support will reply here.')) ?>">
+                        <small class="field-hint">Sent automatically in the website chat after the first visitor message.</small>
+                    </div>
+                </div>
+                <div class="settings-info">
+                    <span class="si-ico">i</span>
+                    <p>Create a bot with BotFather, paste the token, save, then send /start to the bot. Reply to a website message in Telegram and the answer appears in the site chat. On localhost, replies are picked up while the chat is open.</p>
+                </div>
+            </div>
+
+            <div class="settings-card-foot">
+                <button type="submit" class="btn btn-primary">Save Telegram settings</button>
+            </div>
+        </form>
+
+        <div class="settings-card tg-settings-card">
+            <div class="settings-card-head">
+                <div class="settings-title-block">
+                    <span class="settings-title-ico teal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3"/><path d="M8 8h8"/><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M9 18v2"/><path d="M15 18v2"/><circle cx="9.5" cy="13" r="0.8" fill="currentColor"/><circle cx="14.5" cy="13" r="0.8" fill="currentColor"/></svg>
+                    </span>
+                    <div>
+                        <h2>Bot actions</h2>
+                        <p>Test the saved bot, link the admin chat, and pull replies.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="tg-action-grid">
+                <form method="post" class="tg-action">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="test">
+                    <strong>Test bot</strong>
+                    <span>Check the saved token with Telegram.</span>
+                    <button class="btn btn-outline" type="submit">Test bot</button>
+                </form>
+                <form method="post" class="tg-action">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="detect">
+                    <strong>Detect chat ID</strong>
+                    <span>Save the admin chat after /start.</span>
+                    <button class="btn btn-outline" type="submit">Detect chat ID</button>
+                </form>
+                <form method="post" class="tg-action">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="send_test">
+                    <strong>Send test message</strong>
+                    <span>Send a check message to the admin chat.</span>
+                    <button class="btn btn-outline" type="submit">Send test</button>
+                </form>
+                <form method="post" class="tg-action">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="pull">
+                    <strong>Pull replies</strong>
+                    <span>Fetch new Telegram replies now.</span>
+                    <button class="btn btn-outline" type="submit">Pull replies</button>
+                </form>
+                <form method="post" class="tg-action">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="webhook">
+                    <strong>Set webhook</strong>
+                    <span>Use this on a public HTTPS site.</span>
+                    <button class="btn btn-outline" type="submit">Set webhook</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="settings-card tg-settings-card">
+            <div class="settings-card-head">
+                <div class="settings-title-block">
+                    <span class="settings-title-ico orange">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                    </span>
+                    <div>
+                        <h2>Website chats</h2>
+                        <p>Latest visitor messages. You can also reply from here.</p>
+                    </div>
+                </div>
+                <span class="status-pill <?= $tgThreads ? 'online' : 'idle' ?>"><?= count($tgThreads) ?> chat<?= count($tgThreads) === 1 ? '' : 's' ?></span>
+            </div>
+            <?php if (!$tgThreads): ?>
+                <div class="tg-chat-empty">
+                    <span class="tg-chat-empty-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                    </span>
+                    <strong>No website chats yet</strong>
+                    <p>Visitor messages will show here after someone starts a chat.</p>
+                </div>
+            <?php else: ?>
+                <div class="tg-chat-list">
+                <?php foreach ($tgThreads as $thread):
+                    $sender = (string) ($thread['last_sender'] ?? '');
+                    $senderLabel = $sender === 'visitor' ? 'Visitor' : ($sender === 'admin' ? 'You' : 'Auto reply');
+                    $when = (string) ($thread['updated_at'] ?? '');
+                    $whenLabel = $when !== '' ? date('d M, h:i A', strtotime($when)) : '';
+                ?>
+                <form method="post" class="tg-admin-chat">
+                    <input type="hidden" name="tab" value="telegram">
+                    <input type="hidden" name="telegram_action" value="reply">
+                    <input type="hidden" name="thread_id" value="<?= (int) $thread['id'] ?>">
+                    <div class="tg-admin-chat-top">
+                        <div>
+                            <strong><?= e((string) $thread['visitor_name']) ?></strong>
+                            <small>#<?= (int) $thread['id'] ?><?= $whenLabel !== '' ? ' · ' . e($whenLabel) : '' ?></small>
+                        </div>
+                        <span class="tg-admin-chat-from"><?= e($senderLabel) ?></span>
+                    </div>
+                    <p class="tg-admin-chat-last"><?= e((string) ($thread['last_body'] ?? '')) ?></p>
+                    <div class="tg-admin-chat-reply">
+                        <input type="text" name="reply_message" maxlength="1000" placeholder="Type a reply" aria-label="Reply to chat #<?= (int) $thread['id'] ?>">
+                        <button type="submit" class="btn btn-primary">Send reply</button>
+                    </div>
+                </form>
+                <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?php elseif ($tab === 'security'): ?>

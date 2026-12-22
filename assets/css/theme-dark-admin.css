@@ -1120,7 +1120,71 @@ html[data-theme="dark"] .rpt-rank {
     color: #93c5fd !important;
 }
 html[data-theme="dark"] .rpt-member:hover strong { color: #93c5fd !important; }
+html[data-theme="dark"] .snr-tabs,
+html[data-theme="dark"] .snr-search {
+    background: rgba(15, 23, 42, 0.55) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .snr-tabs a {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--ink-soft) !important;
+}
+html[data-theme="dark"] .snr-tabs a:hover {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+}
+html[data-theme="dark"] .snr-tabs a.is-on {
+    background: linear-gradient(135deg, #d93b3b, #be123c) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+}
+html[data-theme="dark"] .snr-search input[type="search"] {
+    background-color: var(--surface) !important;
+    border-color: transparent !important;
+    color: var(--ink) !important;
+}
+html[data-theme="dark"] .snr-progress b {
+    background: rgba(148, 163, 184, 0.22) !important;
+}
+html[data-theme="dark"] .snr-help,
+html[data-theme="dark"] .snr-progress span,
+html[data-theme="dark"] .snr-date { color: var(--ink) !important; }
+html[data-theme="dark"] .snr-help { color: var(--ink-muted) !important; }
+html[data-theme="dark"] .snr-slab,
+html[data-theme="dark"] .snr-levels {
+    background: rgba(59, 130, 246, 0.16) !important;
+    color: #93c5fd !important;
+}
+html[data-theme="dark"] .badge-paused {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fdba74 !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+}
 html[data-theme="dark"] .rpt-amt { color: #34d399 !important; }
+html[data-theme="dark"] .ear-rule-grid article,
+html[data-theme="dark"] .ear-pod {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .ear-pod-1 {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.16), var(--surface-2)) !important;
+}
+html[data-theme="dark"] .ear-rule-grid strong,
+html[data-theme="dark"] .ear-pod strong { color: var(--ink) !important; }
+html[data-theme="dark"] .ear-levels span {
+    background: rgba(59, 130, 246, 0.16) !important;
+    color: #93c5fd !important;
+}
+html[data-theme="dark"] .ear-roi {
+    background: rgba(52, 211, 153, 0.14) !important;
+    color: #6ee7b7 !important;
+}
+html[data-theme="dark"] .ear-roi.is-paused {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fdba74 !important;
+}
+html[data-theme="dark"] .ear-pod b { color: #34d399 !important; }
 html[data-theme="dark"] .rpt-daily-table { border-color: var(--border) !important; }
 
 /* ---------- Binary closing schedule ---------- */
@@ -1650,6 +1714,87 @@ html[data-theme="dark"] .cfm-btn-ghost:hover {
 }
 
 /* Theme toggle icons sized in admin.css; visibility via data-theme / .is-dark */
+
+/* Admin-wide Top Earners card / filter / panel look */
+html[data-theme="dark"] .content .stat-card,
+html[data-theme="dark"] .content .stat-card[class*="g-"],
+html[data-theme="dark"] .content .stat-card.accent,
+html[data-theme="dark"] .content .stat-card:not([class*="g-"]),
+html[data-theme="dark"] .content .stat-card:not([class*="g-"]).accent,
+html[data-theme="dark"] .content .m-stat,
+html[data-theme="dark"] .content .mw-stat {
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    color: var(--ink) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32) !important;
+}
+html[data-theme="dark"] .content .stat-card .label,
+html[data-theme="dark"] .content .stat-card[class*="g-"] .label,
+html[data-theme="dark"] .content .stat-card.accent .label,
+html[data-theme="dark"] .content .stat-card .more,
+html[data-theme="dark"] .content .stat-card[class*="g-"] .more,
+html[data-theme="dark"] .content .m-stat > div > span,
+html[data-theme="dark"] .content .mw-stat-label {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="dark"] .content .stat-card .value,
+html[data-theme="dark"] .content .stat-card[class*="g-"] .value,
+html[data-theme="dark"] .content .stat-card.accent .value,
+html[data-theme="dark"] .content .m-stat strong,
+html[data-theme="dark"] .content .mw-stat strong {
+    color: var(--ink) !important;
+}
+html[data-theme="dark"] .content .filters,
+html[data-theme="dark"] .content .tpin-filters,
+html[data-theme="dark"] .content .rpt-page-filters,
+html[data-theme="dark"] .content .members-filter-form,
+html[data-theme="dark"] .content .rpt-period {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .content .filters input,
+html[data-theme="dark"] .content .filters select,
+html[data-theme="dark"] .content .tpin-filters input,
+html[data-theme="dark"] .content .tpin-filters select,
+html[data-theme="dark"] .content .members-filter-form input,
+html[data-theme="dark"] .content .members-filter-form select,
+html[data-theme="dark"] .content .search-field input,
+html[data-theme="dark"] .content .status-select {
+    background: var(--surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--ink) !important;
+}
+
+html[data-theme="dark"] .tg-action,
+html[data-theme="dark"] .tg-admin-chat {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .tg-action strong,
+html[data-theme="dark"] .tg-chat-empty strong,
+html[data-theme="dark"] .tg-admin-chat-top strong {
+    color: var(--ink) !important;
+}
+html[data-theme="dark"] .tg-action span,
+html[data-theme="dark"] .tg-chat-empty p,
+html[data-theme="dark"] .tg-admin-chat-top small {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="dark"] .tg-chat-empty-ico {
+    background: rgba(225, 29, 72, 0.16) !important;
+    color: #fb7185 !important;
+}
+html[data-theme="dark"] .tg-admin-chat-from,
+html[data-theme="dark"] .status-pill.idle {
+    background: var(--surface) !important;
+    color: var(--ink-soft) !important;
+}
+html[data-theme="dark"] .tg-admin-chat-last,
+html[data-theme="dark"] .tg-admin-chat-reply input {
+    background: var(--surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--ink) !important;
+}
 
 @media print {
     html[data-theme="dark"] body,

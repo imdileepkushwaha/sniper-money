@@ -464,7 +464,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <?php endif; ?>
 
-                <?php if (admin_can_any($websitePages)): ?>
+                <?php if ($can('website-popup')): ?>
                 <div class="nav-group <?= $websiteOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $websiteOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -474,10 +474,14 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $chevronDown ?>
                     </button>
                     <div class="nav-submenu">
+                        <?php if (false): // Add Slider hidden ?>
                         <?= $navSub('website-slider', 'Add Slider', $currentPage) ?>
+                        <?php endif; ?>
                         <?= $navSub('website-popup', 'Add Popup', $currentPage) ?>
+                        <?php if (false): // Add Gallery and Add Legal hidden ?>
                         <?= $navSub('website-gallery', 'Add Gallery', $currentPage) ?>
                         <?= $navSub('website-legal', 'Add Legal', $currentPage) ?>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>

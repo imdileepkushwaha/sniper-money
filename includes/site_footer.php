@@ -215,5 +215,6 @@ $lpHome = $lpPage === 'index.php' ? '' : 'index.php';
         }
     })();
     </script>
+<?php require __DIR__ . '/telegram_chat_widget.php'; ?>
 </body>
 </html>

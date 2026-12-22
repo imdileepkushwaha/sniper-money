@@ -319,5 +319,6 @@ if ($flash && $flash['type'] === 'error' && (
 
 <script src="assets/js/user.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/user.js') ?>"></script>
 <script src="../assets/js/process-loader.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/process-loader.js') ?>"></script>
+<?php require __DIR__ . '/../includes/telegram_chat_widget.php'; ?>
 </body>
 </html>

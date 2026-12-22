@@ -195,5 +195,6 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
     </main>
 </div>
 <script src="assets/js/user.js?v=<?= (int) @filemtime(__DIR__ . '/assets/js/user.js') ?>"></script>
+<?php require __DIR__ . '/../includes/telegram_chat_widget.php'; ?>
 </body>
 </html>

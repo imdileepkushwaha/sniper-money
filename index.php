@@ -156,5 +156,6 @@ $favUrl = company_favicon_url();
     setInterval(() => go(i + 1), 4500);
 })();
 </script>
+<?php require __DIR__ . '/includes/telegram_chat_widget.php'; ?>
 </body>
 </html>
