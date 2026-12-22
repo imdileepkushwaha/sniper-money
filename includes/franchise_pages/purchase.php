@@ -104,7 +104,7 @@ foreach ($products as $p) {
                         <textarea name="note" rows="2" placeholder="Optional remark"><?= e($_POST['note'] ?? '') ?></textarea>
                     </div>
                 </div>
-                <p class="fp-meta-hint">Company inventory se stock debit hoga aur selected franchisee ke stock mein add hoga.</p>
+                <p class="fp-meta-hint">Stock is deducted from company inventory and added to the selected franchisee stock.</p>
             </div>
 
             <div class="spi-card is-franchise" id="spiCard">
@@ -115,7 +115,7 @@ foreach ($products as $p) {
                         </span>
                         <div>
                             <h3>Line Items</h3>
-                            <p>Product select karo — rate auto-fill, company stock dikhega. Amount auto calculate hoga.</p>
+                            <p>Select a product. The rate fills automatically and company stock is shown. The amount is calculated automatically.</p>
                         </div>
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" id="spiAddRow" <?= !$products ? 'disabled' : '' ?>>+ Add Item</button>

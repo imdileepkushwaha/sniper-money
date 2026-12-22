@@ -104,7 +104,7 @@ if ($featTxnPwd) {
     $profilePages[] = 'transaction-password';
 }
 $profileOpen = in_array($currentPage, $profilePages, true);
-$kycPages = ['kyc-pan', 'kyc-bank', 'kyc-aadhar', 'kyc-upi'];
+$kycPages = ['kyc-pan', 'kyc-aadhar'];
 $kycOpen = in_array($currentPage, $kycPages, true);
 $kycIncomplete = $featKyc ? kyc_incomplete_count($pdo, (int) $user['id']) : 0;
 $kycBadge = $kycIncomplete > 0 ? $kycIncomplete : count($kycPages);
@@ -142,7 +142,7 @@ if ($featP2p) {
 }
 $walletOpen = in_array($currentPage, $walletPages, true);
 $walletBadge = count($walletPages);
-$incomePages = ['income-summary', 'income-salary', 'income-trade'];
+$incomePages = ['income-summary', 'income-salary', 'income-trade', 'salary-rank'];
 if ($featIncomeBinary) {
     $incomePages[] = 'income-binary';
 }
@@ -330,9 +330,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <div class="up-nav-sub" id="upNavSubKyc">
                         <div class="up-nav-sub-inner">
                             <a href="kyc-pan.php" class="up-nav-sublink<?= $currentPage === 'kyc-pan' ? ' is-active' : '' ?>">Pan Card</a>
-                            <a href="kyc-bank.php" class="up-nav-sublink<?= $currentPage === 'kyc-bank' ? ' is-active' : '' ?>">Bank Detail</a>
                             <a href="kyc-aadhar.php" class="up-nav-sublink<?= $currentPage === 'kyc-aadhar' ? ' is-active' : '' ?>">Address Proof/Aadhar</a>
-                            <a href="kyc-upi.php" class="up-nav-sublink<?= $currentPage === 'kyc-upi' ? ' is-active' : '' ?>">UPI Details</a>
                         </div>
                     </div>
                 </div>
@@ -389,6 +387,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <a href="income-level.php" class="up-nav-sublink<?= $currentPage === 'income-level' ? ' is-active' : '' ?>">Level Income</a>
                             <?php endif; ?>
                             <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                            <a href="salary-rank.php" class="up-nav-sublink<?= $currentPage === 'salary-rank' ? ' is-active' : '' ?>">Salary Rank</a>
                             <a href="income-salary.php" class="up-nav-sublink<?= $currentPage === 'income-salary' ? ' is-active' : '' ?>">Salary Income</a>
                             <a href="income-trade.php" class="up-nav-sublink<?= $currentPage === 'income-trade' ? ' is-active' : '' ?>">Trade Margin</a>
                             <?php endif; ?>
@@ -548,6 +547,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="income-level.php" data-search="level income">Level Income</a>
                     <?php endif; ?>
                     <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+                    <a href="salary-rank.php" data-search="salary rank achieve">Salary Rank</a>
                     <a href="income-salary.php" data-search="salary income">Salary Income</a>
                     <a href="income-trade.php" data-search="trade margin income">Trade Margin</a>
                     <?php endif; ?>
@@ -576,9 +576,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <?php endif; ?>
                     <?php if ($featKyc): ?>
                     <a href="kyc-pan.php" data-search="kyc pan card">Pan Card KYC</a>
-                    <a href="kyc-bank.php" data-search="kyc bank detail account">Bank Detail KYC</a>
                     <a href="kyc-aadhar.php" data-search="kyc aadhar address proof">Aadhaar KYC</a>
-                    <a href="kyc-upi.php" data-search="kyc upi id payment">UPI Details KYC</a>
                     <?php endif; ?>
                     <?php if ($featWithdrawals): ?>
                     <a href="withdrawal-fund.php" data-search="withdraw payout">Withdrawal Fund</a>

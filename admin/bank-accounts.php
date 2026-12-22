@@ -1,18 +1,18 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/utility.php';
-$pageTitle = 'Bank Account Add';
+require_once __DIR__ . '/../includes/wallet_topup.php';
+$pageTitle = 'Payment Details';
 
 bank_accounts_ensure_columns($pdo);
 
-$section = ($_GET['section'] ?? 'bank') === 'upi' ? 'upi' : 'bank';
+$section = 'usdt';
 
-if (isset($_GET['toggle'])) {
-    utility_toggle_status($pdo, 'bank_accounts', (int) $_GET['toggle']);
-    header('Location: bank-accounts.php?section=' . urlencode($section));
+if (isset($_GET['toggle']) || isset($_GET['delete'])) {
+    header('Location: bank-accounts.php?section=usdt');
     exit;
 }
-if (isset($_GET['delete'])) {
+if (false && isset($_GET['delete'])) {
     $delId = (int) $_GET['delete'];
     try {
         $st = $pdo->prepare('SELECT qr_code FROM bank_accounts WHERE id = ?');
@@ -34,8 +34,56 @@ $errors = [];
 $formType = 'bank';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $formType = ($_POST['form_type'] ?? 'bank') === 'upi' ? 'upi' : 'bank';
-    $section = $formType;
+    $postedType = (string) ($_POST['form_type'] ?? 'usdt');
+    if ($postedType !== 'usdt') {
+        header('Location: bank-accounts.php?section=usdt');
+        exit;
+    }
+    $formType = 'usdt';
+    $section = 'usdt';
+
+    if ($formType === 'usdt') {
+        $network = wd_normalize_usdt_network((string) ($_POST['usdt_network'] ?? 'BEP20'));
+        $address = wd_normalize_usdt_address((string) ($_POST['usdt_address'] ?? ''));
+        $removeQr = !empty($_POST['remove_qr']);
+        $oldQr = wallet_topup_deposit_qr_path();
+
+        if ($network === '') {
+            $errors[] = 'Select a USDT network.';
+        }
+        $addrError = $network !== '' ? wd_usdt_address_error($network, $address) : '';
+        if ($addrError !== '') {
+            $errors[] = $addrError;
+        }
+
+        $qrPath = $oldQr !== '' ? $oldQr : null;
+        if (!$errors) {
+            $qrUp = wallet_topup_store_deposit_qr($_FILES['qr_code'] ?? []);
+            if (!$qrUp['ok']) {
+                $errors[] = $qrUp['error'] ?? 'QR upload failed.';
+            } elseif (!empty($qrUp['path'])) {
+                if ($qrPath && $qrPath !== $qrUp['path']) {
+                    wallet_topup_delete_deposit_qr($qrPath);
+                }
+                $qrPath = $qrUp['path'];
+            } elseif ($removeQr) {
+                if ($qrPath) {
+                    wallet_topup_delete_deposit_qr($qrPath);
+                }
+                $qrPath = null;
+            }
+        }
+
+        if (!$errors) {
+            feature_save($pdo, 'usdt_deposit_network', $network);
+            feature_save($pdo, 'usdt_deposit_address', $address);
+            feature_save($pdo, 'usdt_deposit_qr', $qrPath ?: '');
+            flash('success', 'USDT deposit address saved. Members can scan this QR on Add Money.');
+            log_activity('usdt_deposit_edit', $network . ' ' . $address);
+            header('Location: bank-accounts.php?section=usdt');
+            exit;
+        }
+    }
     $id = (int) ($_POST['id'] ?? 0);
     $status = ($_POST['status'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
 
@@ -75,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: bank-accounts.php?section=bank');
             exit;
         }
-    } else {
+    } elseif ($formType === 'upi') {
         // UPI / QR only — attach to existing bank account
         $accountId = (int) ($_POST['account_id'] ?? 0);
         $upiId = trim((string) ($_POST['upi_id'] ?? ''));
@@ -138,6 +186,17 @@ if ($editId > 0) {
     }
 }
 
+$usdtNetwork = wallet_topup_deposit_network();
+$usdtAddress = (string) ($_POST['usdt_address'] ?? wallet_topup_deposit_address());
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_type'] ?? '') === 'usdt')) {
+    $postedNet = wd_normalize_usdt_network((string) ($_POST['usdt_network'] ?? ''));
+    if ($postedNet !== '') {
+        $usdtNetwork = $postedNet;
+    }
+}
+$usdtQrPath = wallet_topup_deposit_qr_path();
+$usdtQrUrl = wallet_topup_deposit_qr_url($usdtQrPath !== '' ? $usdtQrPath : null);
+
 $rows = $pdo->query('
     SELECT a.*, b.name AS bank_name
     FROM bank_accounts a
@@ -159,14 +218,73 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
     <div class="panel-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem">
         <h2>Company payment details</h2>
         <div class="ba-tabs" role="tablist">
-            <a href="bank-accounts.php?section=bank" class="btn btn-sm <?= $section === 'bank' ? 'btn-primary' : 'btn-outline' ?>">Bank Account</a>
-            <a href="bank-accounts.php?section=upi" class="btn btn-sm <?= $section === 'upi' ? 'btn-primary' : 'btn-outline' ?>">UPI / QR</a>
+            <a href="bank-accounts.php?section=usdt" class="btn btn-sm btn-primary">USDT Wallet</a>
         </div>
     </div>
     <div class="panel-body">
         <?php if ($errors): ?><div class="alert alert-error"><?= e(implode(' ', $errors)) ?></div><?php endif; ?>
 
-        <?php if ($section === 'bank'): ?>
+        <?php if ($section === 'usdt'): ?>
+        <p style="margin:0 0 1rem;color:var(--ink-muted);font-size:0.9rem">Save the company USDT wallet address. Members scan this QR on Add Money, send USDT, then submit the transaction hash.</p>
+        <form method="post" enctype="multipart/form-data">
+            <input type="hidden" name="form_type" value="usdt">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>USDT network *</label>
+                    <select name="usdt_network" required>
+                        <?php foreach (wd_usdt_networks() as $code => $label): ?>
+                            <option value="<?= e($code) ?>" <?= $usdtNetwork === $code ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column:1/-1">
+                    <label>USDT wallet address *</label>
+                    <input type="text" name="usdt_address" value="<?= e($usdtAddress) ?>" required placeholder="BEP20 / ERC20 starts with 0x, TRC20 starts with T" autocomplete="off">
+                </div>
+                <div class="form-group" style="grid-column:1/-1">
+                    <label>Custom QR (optional)</label>
+                    <div class="usdt-qr-card<?= $usdtQrUrl ? ' has-custom' : '' ?>" id="usdtQrBox" data-has-custom="<?= $usdtQrUrl ? '1' : '0' ?>">
+                        <input type="file" name="qr_code" id="usdtQrInput" class="usdt-qr-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                        <div class="usdt-qr-preview">
+                            <div class="usdt-qr-empty" id="usdtQrEmpty"<?= ($usdtQrUrl || $usdtAddress !== '') ? ' hidden' : '' ?>>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20v.01"/></svg>
+                                <em>Drop QR</em>
+                            </div>
+                            <?php if ($usdtQrUrl): ?>
+                                <img src="<?= e($usdtQrUrl) ?>" alt="Saved custom QR" class="usdt-qr-img" id="usdtQrImg">
+                            <?php else: ?>
+                                <div class="usdt-qr-generated" id="usdtQrGenerated" data-usdt-qr="<?= e($usdtAddress) ?>" data-qr-class="usdt-qr-img"<?= $usdtAddress === '' ? ' hidden' : '' ?>></div>
+                                <img src="" alt="QR preview" class="usdt-qr-img" id="usdtQrImg" hidden>
+                            <?php endif; ?>
+                        </div>
+                        <div class="usdt-qr-copy">
+                            <span class="usdt-qr-badge" id="usdtQrBadge"><?= $usdtQrUrl ? 'Custom QR active' : ($usdtAddress !== '' ? 'Auto QR from address' : 'Optional upload') ?></span>
+                            <strong id="usdtQrTitle"><?= $usdtQrUrl ? 'Custom QR uploaded' : 'Drop QR image here or browse' ?></strong>
+                            <small>Leave this empty to keep the scanner QR generated from the wallet address.</small>
+                            <div class="usdt-qr-meta">
+                                <span>JPG</span>
+                                <span>PNG</span>
+                                <span>WebP</span>
+                                <span>Max 2MB</span>
+                            </div>
+                            <div class="usdt-qr-actions">
+                                <button type="button" class="btn btn-primary btn-sm" id="usdtQrBrowse"><?= $usdtQrUrl ? 'Replace QR' : 'Upload custom QR' ?></button>
+                                <?php if ($usdtQrUrl): ?>
+                                <label class="usdt-qr-remove">
+                                    <input type="checkbox" name="remove_qr" value="1" id="usdtQrRemove"> Use generated QR
+                                </label>
+                                <?php endif; ?>
+                            </div>
+                            <p class="usdt-qr-error" id="usdtQrError" hidden></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save USDT Wallet</button>
+            </div>
+        </form>
+        <?php elseif ($section === 'bank'): ?>
         <p style="margin:0 0 1rem;color:var(--ink-muted);font-size:0.9rem">Add company bank account details only. UPI and QR are managed in the other tab.</p>
         <form method="post">
             <input type="hidden" name="form_type" value="bank">
@@ -285,6 +403,7 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
     </div>
 </div>
 
+<?php if (false): // Bank account list hidden ?>
 <div class="panel">
     <div class="panel-header"><h2>Company Bank Accounts (<?= (int) $listTotal ?>)</h2></div>
     <div class="table-wrap">
@@ -336,6 +455,7 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
         </table>
     </div>
 </div>
+<?php endif; ?>
 
 <?php if ($section === 'upi'): ?>
 <script>
@@ -412,6 +532,173 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
             if (title) title.textContent = 'Drop QR image or browse';
             if (browse) browse.textContent = 'Choose QR';
             if (box) box.classList.remove('has-file');
+        });
+    }
+})();
+</script>
+<?php endif; ?>
+<?php if ($section === 'usdt'): ?>
+<script src="../assets/js/qrcode-generator.js"></script>
+<script src="../assets/js/usdt-qr.js"></script>
+<script>
+(function () {
+    const box = document.getElementById('usdtQrBox');
+    const input = document.getElementById('usdtQrInput');
+    const browse = document.getElementById('usdtQrBrowse');
+    const img = document.getElementById('usdtQrImg');
+    const empty = document.getElementById('usdtQrEmpty');
+    const generated = document.getElementById('usdtQrGenerated');
+    const title = document.getElementById('usdtQrTitle');
+    const badge = document.getElementById('usdtQrBadge');
+    const remove = document.getElementById('usdtQrRemove');
+    const errorEl = document.getElementById('usdtQrError');
+    const addressInput = document.querySelector('input[name="usdt_address"]');
+    const savedSrc = img && img.getAttribute('src') ? img.getAttribute('src') : '';
+    const idleTitle = 'Drop QR image here or browse';
+    let objectUrl = null;
+    let lastValidFile = null;
+
+    function restoreInputFile(file) {
+        if (!input) return;
+        if (!file) {
+            input.value = '';
+            return;
+        }
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+    }
+
+    function setError(message) {
+        if (!errorEl) return;
+        errorEl.hidden = !message;
+        errorEl.textContent = message || '';
+        if (box) box.classList.toggle('has-error', !!message);
+    }
+
+    function currentAddress() {
+        return addressInput ? String(addressInput.value || '').trim() : '';
+    }
+
+    function showAddressPreview() {
+        const value = currentAddress();
+        const hasQr = !!(generated && value && window.renderUsdtQr && renderUsdtQr(generated, value));
+        if (generated) generated.hidden = !hasQr;
+        if (empty) empty.hidden = hasQr;
+        if (badge) badge.textContent = hasQr ? 'Auto QR from address' : 'Optional upload';
+        if (title) title.textContent = idleTitle;
+        if (browse) browse.textContent = 'Upload custom QR';
+        if (box) box.classList.remove('has-custom', 'has-file');
+    }
+
+    function showGenerated() {
+        if (img) {
+            img.hidden = true;
+            img.src = '';
+        }
+        if (box) box.classList.remove('has-custom', 'has-file');
+        showAddressPreview();
+        setError('');
+    }
+
+    function showFile(file) {
+        if (!file || !img) return;
+        const typeOk = /image\/(jpeg|png|webp)/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+        if (!typeOk) {
+            restoreInputFile(lastValidFile);
+            setError('Use a JPG, PNG or WebP image.');
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            restoreInputFile(lastValidFile);
+            setError('QR image must be under 2MB.');
+            return;
+        }
+        lastValidFile = file;
+        setError('');
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(file);
+        img.src = objectUrl;
+        img.hidden = false;
+        if (generated) generated.hidden = true;
+        if (empty) empty.hidden = true;
+        if (title) title.textContent = file.name;
+        if (badge) badge.textContent = 'New QR selected';
+        if (browse) browse.textContent = 'Replace QR';
+        if (box) box.classList.add('has-file');
+        if (remove) remove.checked = false;
+    }
+
+    if (browse && input) {
+        browse.addEventListener('click', function (e) {
+            e.preventDefault();
+            input.click();
+        });
+    }
+    if (box && input) {
+        box.addEventListener('click', function (e) {
+            if (e.target.closest('button, label, input')) return;
+            input.click();
+        });
+    }
+    if (input) {
+        input.addEventListener('change', function () {
+            const file = input.files && input.files[0];
+            if (file) showFile(file);
+        });
+    }
+    if (box) {
+        ['dragenter', 'dragover'].forEach(function (ev) {
+            box.addEventListener(ev, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                box.classList.add('is-drag');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+            box.addEventListener(ev, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                box.classList.remove('is-drag');
+            });
+        });
+        box.addEventListener('drop', function (e) {
+            const files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length || !input) return;
+            const dt = new DataTransfer();
+            dt.items.add(files[0]);
+            input.files = dt.files;
+            showFile(files[0]);
+        });
+    }
+    if (remove) {
+        remove.addEventListener('change', function () {
+            if (!remove.checked) {
+                if (savedSrc && img) {
+                    img.src = savedSrc;
+                    img.hidden = false;
+                    if (generated) generated.hidden = true;
+                    if (empty) empty.hidden = true;
+                    if (title) title.textContent = 'Custom QR uploaded';
+                    if (badge) badge.textContent = 'Custom QR active';
+                    if (browse) browse.textContent = 'Replace QR';
+                    if (box) box.classList.add('has-custom');
+                }
+                return;
+            }
+            lastValidFile = null;
+            if (input) input.value = '';
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+            showGenerated();
+        });
+    }
+    if (addressInput) {
+        addressInput.addEventListener('input', function () {
+            if (!box || box.classList.contains('has-file') || (box.dataset.hasCustom === '1' && !(remove && remove.checked))) return;
+            showAddressPreview();
         });
     }
 })();

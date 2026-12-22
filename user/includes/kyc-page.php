@@ -14,7 +14,11 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
     exit;
 }
 
-$types = kyc_doc_types();
+$types = kyc_visible_doc_types();
+if (!empty($kycType) && kyc_doc_type_hidden((string) $kycType)) {
+    header('Location: kyc-pan.php');
+    exit;
+}
 if (empty($kycType) || !isset($types[$kycType])) {
     header('Location: index.php');
     exit;

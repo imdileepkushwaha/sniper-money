@@ -3,6 +3,8 @@ $pageTitle = 'UPI Details';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../includes/kyc.php';
 require_user();
+header('Location: kyc-pan.php');
+exit;
 
 $user = current_user($pdo);
 if (!$user || ($user['status'] ?? '') === 'blocked') {

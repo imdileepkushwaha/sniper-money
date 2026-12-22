@@ -243,6 +243,7 @@ function income_nav_links(): array
         ['href' => 'income-level.php', 'label' => 'Level', 'page' => 'income-level'],
     ];
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        $links[] = ['href' => 'salary-rank.php', 'label' => 'Rank', 'page' => 'salary-rank'];
         $links[] = ['href' => 'income-salary.php', 'label' => 'Salary', 'page' => 'income-salary'];
         $links[] = ['href' => 'income-trade.php', 'label' => 'Trade', 'page' => 'income-trade'];
     }

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/utility.php';
+header('Location: bank-accounts.php?section=usdt');
+exit;
 $pageTitle = 'Add Bank';
 
 if (isset($_GET['toggle'])) {

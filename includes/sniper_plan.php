@@ -944,6 +944,108 @@ function sniper_plan_try_award_salary(PDO $pdo, int $memberId): void
 }
 
 /**
+ * Salary rank progress using the same team, business and award rules.
+ * @return array{
+ *   has_plan:bool,
+ *   income_paused:bool,
+ *   directs:int,
+ *   team:int,
+ *   leg_cap:float,
+ *   active:?array,
+ *   next:?array,
+ *   achieved:int,
+ *   total:int,
+ *   slabs:list<array>
+ * }
+ */
+function sniper_plan_salary_progress(PDO $pdo, int $memberId): array
+{
+    sniper_plan_ensure_schema($pdo);
+    $plan = sniper_plan_load($pdo, $memberId);
+    $directs = sniper_plan_count_directs($pdo, $memberId);
+    $team = sniper_plan_team_count($pdo, $memberId);
+    $legCap = max(1.0, min(100.0, sniper_plan_float('sniper_salary_leg_cap_percent', 50)));
+
+    $awards = [];
+    $stmt = $pdo->prepare('SELECT * FROM sniper_salary_awards WHERE member_id = ?');
+    $stmt->execute([$memberId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $awards[(string) ($row['slab_key'] ?? '')] = $row;
+    }
+
+    $slabsOut = [];
+    $active = null;
+    $next = null;
+    $achieved = 0;
+    foreach (sniper_plan_salary_slabs() as $i => $slab) {
+        $key = (string) $slab['key'];
+        $award = $awards[$key] ?? null;
+        $needCount = (int) $slab['team'];
+        $haveCount = $slab['team_mode'] === 'direct' ? $directs : $team;
+        $bizNeed = (float) $slab['business'];
+        $countable = sniper_plan_salary_countable_business($pdo, $memberId, $bizNeed);
+        $teamOk = $haveCount >= $needCount;
+        $bizOk = $countable + 0.00001 >= $bizNeed;
+        $qualified = $teamOk && $bizOk;
+
+        $status = 'upcoming';
+        if ($award) {
+            $awStatus = (string) ($award['status'] ?? '');
+            if ($awStatus === 'active') {
+                $status = 'running';
+            } elseif ($awStatus === 'cancelled') {
+                $status = 'stopped';
+            } else {
+                $status = 'achieved';
+                $achieved++;
+            }
+        } elseif ($next === null) {
+            $status = 'next';
+        }
+
+        $row = [
+            'key' => $key,
+            'rank' => $i + 1,
+            'team' => $needCount,
+            'team_mode' => (string) $slab['team_mode'],
+            'business' => $bizNeed,
+            'salary' => (float) $slab['salary'],
+            'weeks' => (int) $slab['weeks'],
+            'have_count' => $haveCount,
+            'countable' => $countable,
+            'team_ok' => $teamOk,
+            'business_ok' => $bizOk,
+            'qualified' => $qualified,
+            'status' => $status,
+            'weeks_paid' => $award ? (int) ($award['weeks_paid'] ?? 0) : 0,
+            'weeks_total' => $award ? max(1, (int) ($award['weeks_total'] ?? $slab['weeks'])) : (int) $slab['weeks'],
+            'weekly_amount' => $award ? (float) ($award['weekly_amount'] ?? $slab['salary']) : (float) $slab['salary'],
+            'next_pay_date' => $award ? (string) ($award['next_pay_date'] ?? '') : '',
+        ];
+        if ($status === 'running') {
+            $active = $row;
+        }
+        if ($status === 'next') {
+            $next = $row;
+        }
+        $slabsOut[] = $row;
+    }
+
+    return [
+        'has_plan' => (bool) $plan,
+        'income_paused' => $plan ? ((int) ($plan['income_paused'] ?? 0) === 1) : false,
+        'directs' => $directs,
+        'team' => $team,
+        'leg_cap' => $legCap,
+        'active' => $active,
+        'next' => $next,
+        'achieved' => $achieved,
+        'total' => count($slabsOut),
+        'slabs' => $slabsOut,
+    ];
+}
+
+/**
  * Credit income with working/trade caps. Returns actual credited amount.
  */
 function sniper_plan_credit(

@@ -16,21 +16,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $status = $action === 'approve' ? 'approved' : 'rejected';
 
         if ($source === 'upi') {
-            $row = kyc_upi_get($pdo, $docId);
-            if ($row) {
-                $pdo->prepare('UPDATE member_kyc_upi SET status = ?, admin_note = ?, reviewed_at = NOW() WHERE id = ?')
-                    ->execute([$status, $note !== '' ? $note : null, $docId]);
-                kyc_upi_sync_parent($pdo, (int) $row['member_id']);
-                log_activity('kyc_' . $action, "KYC $status (UPI) upi #{$docId} member #{$row['member_id']}");
-                flash('success', 'UPI Details ' . $status . ' successfully.');
-            } else {
-                flash('error', 'UPI entry not found.');
-            }
+            flash('error', 'UPI KYC is hidden.');
         } else {
             $stmt = $pdo->prepare('SELECT * FROM member_kyc_documents WHERE id = ? LIMIT 1');
             $stmt->execute([$docId]);
             $doc = $stmt->fetch();
-            if ($doc && ($doc['doc_type'] ?? '') !== 'upi') {
+            if ($doc && !kyc_doc_type_hidden((string) ($doc['doc_type'] ?? ''))) {
                 $pdo->prepare('UPDATE member_kyc_documents SET status = ?, admin_note = ?, reviewed_at = NOW() WHERE id = ?')
                     ->execute([$status, $note !== '' ? $note : null, $docId]);
                 kyc_sync_member_status($pdo, (int) $doc['member_id']);
@@ -57,11 +48,14 @@ if (!in_array($statusFilter, ['pending', 'approved', 'rejected', 'not_submitted'
     $statusFilter = 'pending';
 }
 $typeFilter = $_GET['type'] ?? 'all';
+if (in_array($typeFilter, ['bank', 'upi'], true)) {
+    $typeFilter = 'all';
+}
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
 
-$types = kyc_doc_types();
+$types = kyc_visible_doc_types();
 
 /**
  * Build UNION query parts for KYC docs + UPI rows.
@@ -69,7 +63,7 @@ $types = kyc_doc_types();
  */
 function kyc_admin_union_parts(PDO $pdo, string $statusFilter, string $typeFilter, string $q): array
 {
-    $docWhere = ["d.doc_type != 'upi'"];
+    $docWhere = ["d.doc_type NOT IN ('upi', 'bank')"];
     $docParams = [];
     $upiWhere = ['1=1'];
     $upiParams = [];
@@ -96,10 +90,10 @@ function kyc_admin_union_parts(PDO $pdo, string $statusFilter, string $typeFilte
         }
     }
 
-    $includeDocs = in_array($typeFilter, ['all', 'pan', 'bank', 'aadhar'], true);
-    $includeUpi = in_array($typeFilter, ['all', 'upi'], true);
+    $includeDocs = in_array($typeFilter, ['all', 'pan', 'aadhar'], true);
+    $includeUpi = false;
 
-    if (in_array($typeFilter, ['pan', 'bank', 'aadhar'], true)) {
+    if (in_array($typeFilter, ['pan', 'aadhar'], true)) {
         $docWhere[] = 'd.doc_type = ?';
         $docParams[] = $typeFilter;
     }
@@ -316,7 +310,7 @@ $renderKycTable = static function (array $rows, array $types, string $backStatus
     <div class="panel-header members-toolbar">
         <div>
             <h2>Approve KYC</h2>
-            <p class="members-sub">Review PAN, Bank, Aadhaar and UPI documents submitted by members</p>
+            <p class="members-sub">Review PAN and Aadhaar documents submitted by members</p>
         </div>
     </div>
 
@@ -348,7 +342,7 @@ $renderKycTable = static function (array $rows, array $types, string $backStatus
             </div>
             <div class="form-group">
                 <label>Search</label>
-                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member ID, name, PAN, Aadhaar, UPI…">
+                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member ID, name, PAN, Aadhaar…">
             </div>
             <button type="submit" class="btn btn-primary">Filter</button>
             <a href="approve-kyc.php?status=<?= e($statusFilter) ?>" class="btn btn-outline">Reset</a>

@@ -271,6 +271,19 @@ function kyc_doc_types(): array
     ];
 }
 
+/** Bank and UPI KYC stay stored, but this USDT desk no longer uses them. */
+function kyc_visible_doc_types(): array
+{
+    $types = kyc_doc_types();
+    unset($types['bank'], $types['upi']);
+    return $types;
+}
+
+function kyc_doc_type_hidden(string $type): bool
+{
+    return in_array($type, ['bank', 'upi'], true);
+}
+
 function kyc_ensure_member_rows(PDO $pdo, int $memberId): void
 {
     ensure_kyc_documents_table($pdo);
@@ -310,8 +323,11 @@ function kyc_incomplete_count(PDO $pdo, int $memberId): int
     } catch (Throwable $e) {
         // ignore
     }
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM member_kyc_documents WHERE member_id = ? AND status != 'approved'");
-    $stmt->execute([$memberId]);
+    kyc_sync_member_status($pdo, $memberId);
+    $visible = array_keys(kyc_visible_doc_types());
+    $placeholders = implode(',', array_fill(0, count($visible), '?'));
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM member_kyc_documents WHERE member_id = ? AND doc_type IN ($placeholders) AND status != 'approved'");
+    $stmt->execute(array_merge([$memberId], $visible));
     return (int) $stmt->fetchColumn();
 }
 
@@ -435,13 +451,15 @@ function kyc_delete_file(?string $path): void
 
 function kyc_sync_member_status(PDO $pdo, int $memberId): void
 {
-    $stmt = $pdo->prepare('SELECT status FROM member_kyc_documents WHERE member_id = ?');
-    $stmt->execute([$memberId]);
+    $visible = array_keys(kyc_visible_doc_types());
+    $placeholders = implode(',', array_fill(0, count($visible), '?'));
+    $stmt = $pdo->prepare("SELECT status FROM member_kyc_documents WHERE member_id = ? AND doc_type IN ($placeholders)");
+    $stmt->execute(array_merge([$memberId], $visible));
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
-    $expected = count(kyc_doc_types());
+    $expected = count($visible);
     if (count($statuses) < $expected) {
         kyc_ensure_member_rows($pdo, $memberId);
-        $stmt->execute([$memberId]);
+        $stmt->execute(array_merge([$memberId], $visible));
         $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 

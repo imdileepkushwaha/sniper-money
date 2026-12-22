@@ -501,6 +501,24 @@ function activation_pending_request(PDO $pdo, int $memberId): ?array
  */
 function activation_validate_payment(string $paymentMethod, string $utr, ?string $slipPath): array
 {
+    if (activation_sniper_amount_mode()) {
+        require_once __DIR__ . '/wallet_topup.php';
+        if (!wallet_topup_deposit_ready()) {
+            return ['ok' => false, 'error' => 'USDT deposit address is not set. Please contact support.', 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
+        }
+        $paymentMethod = wallet_topup_deposit_mode_label();
+        $network = wallet_topup_deposit_network();
+        $utr = wd_normalize_tx_hash($utr);
+        $hashError = wd_tx_hash_error($network, $utr);
+        if ($hashError !== '') {
+            return ['ok' => false, 'error' => $hashError, 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
+        }
+        if ($slipPath === null || $slipPath === '') {
+            return ['ok' => false, 'error' => 'Please upload your USDT payment screenshot.', 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
+        }
+        return ['ok' => true, 'error' => null, 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => $slipPath];
+    }
+
     $allowed = ['Bank Transfer', 'UPI', 'Cash', 'Other'];
     if (!in_array($paymentMethod, $allowed, true)) {
         $paymentMethod = 'Bank Transfer';

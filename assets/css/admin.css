@@ -8642,4 +8642,207 @@ body.cfm-open { overflow: hidden; }
     .tg-admin-chat-reply .btn { width: 100%; justify-content: center; }
 }
 
+/* USDT custom QR upload */
+.usdt-qr-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 156px minmax(0, 1fr);
+    gap: 1.15rem;
+    align-items: center;
+    padding: 1rem 1.15rem;
+    border-radius: 18px;
+    border: 1.5px dashed #fecdd3;
+    background:
+        radial-gradient(circle at 0% 0%, rgba(225, 29, 72, 0.08), transparent 46%),
+        linear-gradient(135deg, #fff7f8 0%, #fff 64%);
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.usdt-qr-card:hover,
+.usdt-qr-card.is-drag {
+    border-color: #e11d48;
+    box-shadow: 0 14px 28px rgba(225, 29, 72, 0.12);
+    transform: translateY(-1px);
+}
+.usdt-qr-card.is-drag {
+    background:
+        radial-gradient(circle at 0% 0%, rgba(225, 29, 72, 0.14), transparent 50%),
+        linear-gradient(135deg, #ffe4e8 0%, #fff 70%);
+}
+.usdt-qr-card.has-custom,
+.usdt-qr-card.has-file {
+    border-style: solid;
+    border-color: #86efac;
+    background:
+        radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.10), transparent 46%),
+        linear-gradient(135deg, #f3fdf6 0%, #fff 64%);
+}
+.usdt-qr-card.has-error {
+    border-color: #f43f5e;
+    box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.08);
+}
+.usdt-qr-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.usdt-qr-preview {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    border-radius: 18px;
+    border: 1px solid #ffe4e8;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    box-shadow: 0 12px 24px rgba(190, 18, 60, 0.08);
+}
+.usdt-qr-preview::before,
+.usdt-qr-preview::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+    z-index: 2;
+}
+.usdt-qr-preview::before {
+    top: 10px;
+    left: 10px;
+    border-top: 2px solid #e11d48;
+    border-left: 2px solid #e11d48;
+    border-radius: 4px 0 0 0;
+}
+.usdt-qr-preview::after {
+    right: 10px;
+    bottom: 10px;
+    border-right: 2px solid #e11d48;
+    border-bottom: 2px solid #e11d48;
+    border-radius: 0 0 4px 0;
+}
+.usdt-qr-empty {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.35rem;
+    color: #e11d48;
+    background:
+        linear-gradient(#fff, #fff) padding-box,
+        linear-gradient(160deg, #fff1f3, #fff);
+}
+.usdt-qr-empty svg { width: 42px; height: 42px; }
+.usdt-qr-empty em {
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #be123c;
+}
+.usdt-qr-empty[hidden],
+.usdt-qr-img[hidden],
+.usdt-qr-generated[hidden] { display: none !important; }
+.usdt-qr-generated,
+.usdt-qr-img {
+    width: 128px;
+    height: 128px;
+    object-fit: contain;
+}
+.usdt-qr-generated {
+    display: grid;
+    place-items: center;
+}
+.usdt-qr-generated img {
+    width: 128px;
+    height: 128px;
+    object-fit: contain;
+}
+.usdt-qr-copy {
+    min-width: 0;
+    display: grid;
+    gap: 0.38rem;
+}
+.usdt-qr-badge {
+    justify-self: start;
+    padding: 0.22rem 0.58rem;
+    border-radius: 999px;
+    background: #ffe4e8;
+    color: #be123c;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.usdt-qr-card.has-custom .usdt-qr-badge,
+.usdt-qr-card.has-file .usdt-qr-badge {
+    background: #dcfce7;
+    color: #15803d;
+}
+.usdt-qr-copy strong {
+    font-size: 1.02rem;
+    color: #0f172a;
+}
+.usdt-qr-copy small {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+.usdt-qr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.usdt-qr-meta span {
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid #fecdd3;
+    background: #fff;
+    color: #9f1239;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+}
+.usdt-qr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 0.2rem;
+}
+.usdt-qr-remove {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #be123c;
+    cursor: pointer;
+}
+.usdt-qr-error {
+    margin: 0;
+    color: #be123c;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.usdt-qr-error[hidden] { display: none !important; }
+@media (max-width: 640px) {
+    .usdt-qr-card {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+    }
+    .usdt-qr-copy {
+        width: 100%;
+        text-align: center;
+    }
+    .usdt-qr-badge { justify-self: center; }
+    .usdt-qr-meta,
+    .usdt-qr-actions { justify-content: center; }
+}
+
 

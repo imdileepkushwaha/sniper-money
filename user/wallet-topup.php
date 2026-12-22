@@ -1,7 +1,6 @@
 <?php
 $pageTitle = 'Topup Wallet';
 require_once __DIR__ . '/../includes/wallet_topup.php';
-require_once __DIR__ . '/../includes/utility.php';
 require_once __DIR__ . '/includes/auth.php';
 require_user();
 feature_guard_user_page('wallet-topup');
@@ -19,39 +18,38 @@ $errors = [];
 $openModal = false;
 $openAdd = isset($_GET['add']) || isset($_POST['add']);
 
+$depositNetwork = wallet_topup_deposit_network();
+$depositAddress = wallet_topup_deposit_address();
+$depositReady = wallet_topup_deposit_ready();
+$depositMode = wallet_topup_deposit_mode_label();
+$depositQrUrl = wallet_topup_deposit_qr_url();
+
 $form = [
     'amount' => $_POST['amount'] ?? '',
-    'payment_mode' => $_POST['payment_mode'] ?? 'UPI',
+    'payment_mode' => $depositMode,
     'utr_reference' => $_POST['utr_reference'] ?? '',
     'note' => $_POST['note'] ?? '',
 ];
-$modes = wallet_topup_payment_modes();
-if (!isset($modes[$form['payment_mode']])) {
-    $form['payment_mode'] = 'UPI';
-}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_money') {
     $openModal = true;
     $amount = function_exists('app_parse_money') ? app_parse_money($_POST['amount'] ?? 0) : (float) ($_POST['amount'] ?? 0);
-    $mode = (string) ($_POST['payment_mode'] ?? 'UPI');
+    $mode = $depositMode;
     $utr = trim((string) ($_POST['utr_reference'] ?? ''));
     $note = trim((string) ($_POST['note'] ?? ''));
-    $isCash = ($mode === 'Cash');
     $proofPath = null;
 
-    if (!$isCash) {
-        $up = wallet_topup_store_proof($_FILES['payment_proof'] ?? [], $uid);
-        if (!$up['ok']) {
-            $errors[] = $up['error'] ?? 'Proof upload failed.';
-        } else {
-            $proofPath = $up['path'];
-        }
+    $up = wallet_topup_store_proof($_FILES['payment_proof'] ?? [], $uid);
+    if (!$up['ok']) {
+        $errors[] = $up['error'] ?? 'Proof upload failed.';
+    } else {
+        $proofPath = $up['path'];
     }
 
     if (!$errors) {
         $res = wallet_topup_submit_request($pdo, $uid, $amount, $mode, $utr, $proofPath, $note !== '' ? $note : null);
         if ($res['ok']) {
-            flash('success', 'Topup request submitted. After admin approval, transfer Topup → Shopping Wallet, then buy products.');
+            flash('success', 'Add Money request submitted. Topup Wallet is credited after admin approval.');
             header('Location: wallet-topup.php' . (in_array(($_POST['next'] ?? $_GET['next'] ?? ''), ['shop', 'checkout'], true) ? '?next=' . rawurlencode((string) ($_POST['next'] ?? $_GET['next'])) : ''));
             exit;
         }
@@ -87,32 +85,6 @@ $lpage = list_page_clamp($lTotal, null, 'lpage');
 $ledgerRows = wallet_ledger_rows($pdo, $uid, 'topup', list_per_page(), ($lpage - 1) * list_per_page());
 $types = wallet_types();
 
-$payBanks = [];
-try {
-    bank_accounts_ensure_columns($pdo);
-    $payBanks = $pdo->query("
-        SELECT a.account_name, a.account_number, a.ifsc_code, a.branch_name, a.account_type,
-               a.upi_id, a.qr_code, b.name AS bank_name
-        FROM bank_accounts a
-        JOIN banks b ON b.id = a.bank_id
-        WHERE a.status = 'active'
-        ORDER BY a.id ASC
-        LIMIT 3
-    ")->fetchAll();
-} catch (Throwable $e) {
-    $payBanks = [];
-}
-
-$modeHints = [
-    'Online' => 'Bank transfer',
-    'UPI' => 'Scan & pay',
-    'Cash' => 'Office deposit',
-];
-$modeIcons = [
-    'Online' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
-    'UPI' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
-    'Cash' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>',
-];
 $quickIcons = [
     'income' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>',
     'topup' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
@@ -132,7 +104,7 @@ $flash = get_flash();
 <div class="up-page-head">
     <div>
         <h1>Topup Wallet</h1>
-        <p>Step 1 for shopping: request topup → admin approves → transfer to Shopping Wallet → buy.</p>
+        <p>Scan the company USDT wallet QR, send USDT, then submit the transaction hash and proof.</p>
     </div>
     <div class="up-head-actions">
         <button type="button" class="up-btn up-btn-primary" data-wal-open-add>Add Money</button>
@@ -213,7 +185,7 @@ $flash = get_flash();
             <div>
                 <span class="wal-kicker">Fund wallet</span>
                 <h2>Add money requests</h2>
-                <!-- <p>Submit Online / UPI / Cash proof — credited after admin approval</p> -->
+                <!-- <p>Scan USDT QR, send payment, submit hash — credited after admin approval</p> -->
             </div>
         </div>
         <div class="wal-banner-actions">
@@ -228,7 +200,7 @@ $flash = get_flash();
                     <th>Date</th>
                     <th>Amount</th>
                     <th>Mode</th>
-                    <th>UTR</th>
+                    <th>Tx Hash</th>
                     <th>Proof</th>
                     <th>Status</th>
                     <th>Admin note</th>
@@ -323,7 +295,7 @@ $flash = get_flash();
                     </div>
                     <div>
                         <h2>Add Money</h2>
-                        <p>Choose payment mode, pay company, then submit UTR &amp; proof.</p>
+                        <p>Scan the USDT wallet QR, send payment, then submit hash and proof.</p>
                     </div>
                 </div>
                 <button type="button" class="wal-dialog-x" data-wal-close-add aria-label="Close">&times;</button>
@@ -338,149 +310,61 @@ $flash = get_flash();
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
-            <div class="up-form-grid">
-                <div class="up-field full">
-                    <label>Payment mode</label>
-                    <div class="wal-mode-grid" data-wal-mode-grid>
-                        <?php foreach ($modes as $k => $label): ?>
-                            <label class="wal-mode-chip<?= $form['payment_mode'] === $k ? ' is-on' : '' ?>">
-                                <input type="radio" name="payment_mode" value="<?= e($k) ?>" <?= $form['payment_mode'] === $k ? 'checked' : '' ?> data-wal-mode>
-                                <span class="wal-mode-ico" aria-hidden="true"><?= $modeIcons[$k] ?? '' ?></span>
-                                <span class="wal-mode-text">
-                                    <strong><?= e($label) ?></strong>
-                                    <small><?= e($modeHints[$k] ?? '') ?></small>
-                                </span>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            </div>
+            <input type="hidden" name="payment_mode" value="<?= e($depositMode) ?>">
 
-            <div class="wal-pay-split" data-wal-pay-split>
+            <div class="wal-pay-split is-usdt" data-wal-pay-split>
                 <div class="wal-pay-side">
-                    <div class="wal-pay-online" data-wal-pay-online>
-                        <div class="wal-pay-section-title">Bank account details</div>
-                        <?php if ($payBanks): ?>
-                        <div class="wal-pay-banks">
-                            <?php foreach ($payBanks as $ba):
-                                $acctNo = trim((string) ($ba['account_number'] ?? ''));
-                                $ifsc = trim((string) ($ba['ifsc_code'] ?? ''));
-                                $holder = trim((string) ($ba['account_name'] ?? ''));
-                                $branch = trim((string) ($ba['branch_name'] ?? ''));
-                                $acctType = trim((string) ($ba['account_type'] ?? ''));
-                            ?>
-                                <article class="wal-pay-bank is-online">
-                                    <header class="wal-bank-head">
-                                        <span class="wal-bank-ico" aria-hidden="true">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8"/><path d="M3 18h18"/></svg>
-                                        </span>
-                                        <div class="wal-bank-head-copy">
-                                            <strong><?= e($ba['bank_name'] ?? 'Bank') ?></strong>
-                                            <?php if ($holder !== '' || $acctType !== ''): ?>
-                                                <span><?= e(trim($holder . ($holder !== '' && $acctType !== '' ? ' · ' : '') . $acctType)) ?></span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </header>
-                                    <dl class="wal-bank-rows">
-                                        <?php if ($acctNo !== ''): ?>
-                                        <div>
-                                            <dt>Account number</dt>
-                                            <dd>
-                                                <span><?= e($acctNo) ?></span>
-                                                <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($acctNo) ?>">Copy</button>
-                                            </dd>
-                                        </div>
-                                        <?php endif; ?>
-                                        <?php if ($ifsc !== ''): ?>
-                                        <div>
-                                            <dt>IFSC</dt>
-                                            <dd>
-                                                <span><?= e($ifsc) ?></span>
-                                                <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($ifsc) ?>">Copy</button>
-                                            </dd>
-                                        </div>
-                                        <?php endif; ?>
-                                        <?php if ($branch !== ''): ?>
-                                        <div>
-                                            <dt>Branch</dt>
-                                            <dd><span><?= e($branch) ?></span></dd>
-                                        </div>
-                                        <?php endif; ?>
-                                    </dl>
-                                </article>
-                            <?php endforeach; ?>
+                    <div class="wal-pay-section-title">USDT wallet</div>
+                    <?php if ($depositReady): ?>
+                    <div class="wal-usdt-card">
+                        <div class="wal-usdt-net">
+                            <span><?= e($depositMode) ?></span>
+                            <small>Scan QR in your USDT wallet app</small>
                         </div>
-                        <?php else: ?>
-                        <div class="wal-bank-empty">No bank details added</div>
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="wal-pay-upi" data-wal-pay-upi hidden>
-                        <div class="wal-pay-section-title">UPI payment</div>
-                        <div class="wal-upi-grid">
-                            <?php
-                            $hasUpiBlock = false;
-                            foreach ($payBanks as $ba):
-                                $qrUrl = function_exists('bank_qr_url') ? bank_qr_url($ba['qr_code'] ?? null) : null;
-                                $upiId = trim((string) ($ba['upi_id'] ?? ''));
-                                if (!$qrUrl && $upiId === '') {
-                                    continue;
-                                }
-                                $hasUpiBlock = true;
-                                ?>
-                                <div class="wal-upi-card">
-                                    <?php if ($qrUrl): ?>
-                                        <div class="wal-upi-qr-wrap">
-                                            <img src="<?= e($qrUrl) ?>" alt="UPI QR" class="wal-pay-qr">
-                                            <span>Scan to pay</span>
-                                        </div>
-                                    <?php endif; ?>
-                                    <?php if ($upiId !== ''): ?>
-                                        <div class="wal-upi-id">
-                                            <small>UPI ID</small>
-                                            <strong><?= e($upiId) ?></strong>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                            <?php if (!$hasUpiBlock): ?>
-                                <div class="wal-upi-empty"><?= $payBanks ? 'No UPI ID / QR configured. Ask admin to add UPI details.' : 'No bank details added' ?></div>
+                        <div class="wal-upi-qr-wrap">
+                            <?php if ($depositQrUrl): ?>
+                                <img src="<?= e($depositQrUrl) ?>" alt="USDT wallet QR" class="wal-pay-qr">
+                            <?php else: ?>
+                                <div class="wal-usdt-qr" data-usdt-qr="<?= e($depositAddress) ?>"></div>
                             <?php endif; ?>
+                            <span>Scan to pay</span>
                         </div>
-                    </div>
-
-                    <div class="wal-pay-cash" data-wal-pay-cash hidden>
-                        <div class="wal-cash-note">
-                            <strong>Cash deposit</strong>
-                            <p>Pay at company office / collector, then submit this request. UTR &amp; proof are optional for cash.</p>
+                        <div class="wal-usdt-addr">
+                            <small>Wallet address</small>
+                            <strong><?= e($depositAddress) ?></strong>
+                            <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($depositAddress) ?>">Copy address</button>
                         </div>
+                        <p class="wal-usdt-hint">Send only <?= e($depositMode) ?> to this address. After payment, paste the transaction hash and upload the screenshot.</p>
                     </div>
+                    <?php else: ?>
+                    <div class="wal-upi-empty">USDT wallet address is not set. Ask admin to add the company USDT address.</div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="wal-form-side">
                     <div class="wal-pay-section-title">Payment details</div>
                     <div class="up-form-grid wal-form-grid">
                         <div class="up-field full">
-                            <label for="amount">Amount</label>
-                            <input type="number" name="amount" id="amount" min="1" step="0.01" required value="<?= e((string) $form['amount']) ?>" placeholder="Enter amount">
+                            <label for="amount">Amount (USDT)</label>
+                            <input type="number" name="amount" id="amount" min="1" step="0.01" required value="<?= e((string) $form['amount']) ?>" placeholder="Enter USDT amount">
                         </div>
                         <?php
                         $utrErr = false;
                         foreach ($errors as $err) {
-                            if (stripos($err, 'UTR') !== false || stripos($err, 'reference') !== false) {
+                            if (stripos($err, 'hash') !== false || stripos($err, 'transaction') !== false || stripos($err, 'UTR') !== false) {
                                 $utrErr = true;
                                 break;
                             }
                         }
                         ?>
                         <div class="up-field full<?= $utrErr ? ' has-error' : '' ?>" data-wal-utr-wrap>
-                            <label for="utr_reference">UTR / Transaction No.</label>
-                            <input type="text" name="utr_reference" id="utr_reference" maxlength="100" value="<?= e($form['utr_reference']) ?>" placeholder="Enter UTR number"<?= $utrErr ? ' aria-invalid="true"' : '' ?>>
+                            <label for="utr_reference">USDT transaction hash</label>
+                            <input type="text" name="utr_reference" id="utr_reference" maxlength="100" required value="<?= e($form['utr_reference']) ?>" placeholder="Paste transaction hash"<?= $utrErr ? ' aria-invalid="true"' : '' ?>>
                         </div>
                         <div class="up-field full" data-wal-proof-wrap>
                             <label>Payment proof</label>
                             <label class="wal-upbox">
-                                <input type="file" name="payment_proof" id="payment_proof" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                <input type="file" name="payment_proof" id="payment_proof" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
                                 <span class="wal-upbox-ico" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                                 </span>
@@ -502,57 +386,20 @@ $flash = get_flash();
 
         <div class="wal-dialog-actions">
             <button type="button" class="up-btn up-btn-outline" data-wal-close-add>Cancel</button>
-            <button type="submit" class="up-btn up-btn-primary">Submit Request</button>
+            <button type="submit" class="up-btn up-btn-primary"<?= $depositReady ? '' : ' disabled' ?>>Submit Request</button>
         </div>
     </form>
 </dialog>
 
+<script src="../assets/js/qrcode-generator.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/qrcode-generator.js') ?>"></script>
+<script src="../assets/js/usdt-qr.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/usdt-qr.js') ?>"></script>
 <script>
 (function () {
     var dlg = document.getElementById('walAddMoneyDialog');
     if (!dlg) return;
-    var modeInputs = dlg.querySelectorAll('[data-wal-mode]');
-    var chips = dlg.querySelectorAll('.wal-mode-chip');
-    var utrWrap = dlg.querySelector('[data-wal-utr-wrap]');
-    var proofWrap = dlg.querySelector('[data-wal-proof-wrap]');
-    var onlineBox = dlg.querySelector('[data-wal-pay-online]');
-    var upiBox = dlg.querySelector('[data-wal-pay-upi]');
-    var cashBox = dlg.querySelector('[data-wal-pay-cash]');
     var utrInput = document.getElementById('utr_reference');
     var proofInput = document.getElementById('payment_proof');
     var fileName = dlg.querySelector('[data-wal-file-name]');
-
-    function currentMode() {
-        var checked = dlg.querySelector('[data-wal-mode]:checked');
-        return checked ? checked.value : 'UPI';
-    }
-
-    function syncMode() {
-        var mode = currentMode();
-        var cash = mode === 'Cash';
-        var upi = mode === 'UPI';
-        var online = mode === 'Online';
-        var split = dlg.querySelector('[data-wal-pay-split]');
-
-        chips.forEach(function (chip) {
-            var inp = chip.querySelector('input');
-            chip.classList.toggle('is-on', !!(inp && inp.checked));
-        });
-
-        if (onlineBox) onlineBox.hidden = !online;
-        if (upiBox) upiBox.hidden = !upi;
-        if (cashBox) cashBox.hidden = !cash;
-        if (split) {
-            split.classList.toggle('is-upi', upi);
-            split.classList.toggle('is-online', online);
-            split.classList.toggle('is-cash', cash);
-        }
-
-        if (utrWrap) utrWrap.style.display = cash ? 'none' : '';
-        if (proofWrap) proofWrap.style.display = cash ? 'none' : '';
-        if (utrInput) utrInput.required = !cash;
-        if (proofInput) proofInput.required = !cash;
-    }
 
     function openDlg() {
         if (typeof dlg.showModal === 'function') {
@@ -564,19 +411,13 @@ $flash = get_flash();
         } else {
             dlg.setAttribute('open', '');
         }
-        syncMode();
         var errBox = document.getElementById('walAddMoneyError');
         if (errBox) {
             try { errBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
-            if (utrInput && !cashModeActive()) {
+            if (utrInput) {
                 setTimeout(function () { try { utrInput.focus(); utrInput.select(); } catch (e2) {} }, 80);
             }
         }
-    }
-
-    function cashModeActive() {
-        var checked = dlg.querySelector('[data-wal-mode]:checked');
-        return checked && checked.value === 'Cash';
     }
 
     function closeDlg() {
@@ -592,9 +433,6 @@ $flash = get_flash();
     });
     dlg.addEventListener('click', function (e) {
         if (e.target === dlg) closeDlg();
-    });
-    modeInputs.forEach(function (el) {
-        el.addEventListener('change', syncMode);
     });
     dlg.querySelectorAll('[data-wal-copy]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -619,7 +457,6 @@ $flash = get_flash();
             if (upbox) upbox.classList.toggle('has-file', !!name);
         });
     }
-    syncMode();
     <?php if ($openModal || $errors || $openAdd): ?>
     openDlg();
     <?php endif; ?>

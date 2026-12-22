@@ -76,7 +76,7 @@ require __DIR__ . '/includes/header.php';
     <div>
         <span class="sa-hero-kicker">Platform clock</span>
         <h1>Date &amp; Time</h1>
-        <p>Galat dates yahan dikhengi. Ek button se sahi ho jayengi.</p>
+        <p>Wrong dates appear here. One button corrects them.</p>
     </div>
     <div class="sa-hero-actions">
         <a href="ops.php" class="btn btn-ghost">← Ops Center</a>
@@ -87,7 +87,7 @@ require __DIR__ . '/includes/header.php';
     <div class="sa-panel-head">
         <div>
             <h2>Wrong dates</h2>
-            <p>Page khulte hi check ho jata hai. Sahi ho chuki entry dobara nahi aati.</p>
+            <p>The page checks dates as soon as it opens. A corrected entry does not appear again.</p>
         </div>
         <span class="sa-backup-badge <?= $wrongTotal > 0 ? 'is-danger' : 'is-safe' ?>">
             <?= $wrongTotal > 0 ? number_format($wrongTotal) . ' to fix' : 'All clear' ?>
@@ -155,7 +155,7 @@ require __DIR__ . '/includes/header.php';
     <summary class="sa-panel-head">
         <div>
             <h2>Clock &amp; timezone</h2>
-            <p>Sirf tab kholo jab time match na ho raha ho.</p>
+            <p>Open this only when the time does not match.</p>
         </div>
     </summary>
     <div class="sa-panel-body">

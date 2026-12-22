@@ -13,7 +13,7 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 }
 
 $kycType = 'aadhar';
-$types = kyc_doc_types();
+$types = kyc_visible_doc_types();
 $meta = $types[$kycType];
 $memberId = (int) $user['id'];
 $errors = [];

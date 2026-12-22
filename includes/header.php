@@ -237,8 +237,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?= $navSub('countries', 'Add Country', $currentPage) ?>
                         <?= $navSub('states', 'Add State', $currentPage) ?>
                         <?= $navSub('cities', 'Add City', $currentPage) ?>
-                        <?= $navSub('banks', 'Add Bank', $currentPage) ?>
-                        <?= $navSub('bank-accounts', 'Bank Account Add', $currentPage) ?>
+                        <?= $navSub('bank-accounts', 'Payment Details', $currentPage) ?>
                         <?= $navSub('news', 'News Add', $currentPage) ?>
                         <?= $navSub('direct-member-login', 'Direct Member Login', $currentPage) ?>
                     </div>

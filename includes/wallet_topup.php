@@ -5,14 +5,114 @@
 
 require_once __DIR__ . '/wallet.php';
 require_once __DIR__ . '/payment.php';
+require_once __DIR__ . '/withdrawal.php';
 
 function wallet_topup_payment_modes(): array
 {
-    return [
-        'Online' => 'Online',
-        'UPI' => 'UPI',
-        'Cash' => 'Cash',
+    $modes = [];
+    foreach (wd_usdt_networks() as $code => $label) {
+        $modes[$label] = $label;
+    }
+    return $modes;
+}
+
+function wallet_topup_deposit_network(): string
+{
+    $network = wd_normalize_usdt_network(setting('usdt_deposit_network', 'BEP20'));
+    return $network !== '' ? $network : 'BEP20';
+}
+
+function wallet_topup_deposit_address(): string
+{
+    return wd_normalize_usdt_address(setting('usdt_deposit_address', ''));
+}
+
+function wallet_topup_deposit_qr_path(): string
+{
+    return trim(setting('usdt_deposit_qr', ''));
+}
+
+function wallet_topup_deposit_ready(): bool
+{
+    $network = wallet_topup_deposit_network();
+    $address = wallet_topup_deposit_address();
+    return $address !== '' && wd_usdt_address_error($network, $address) === '';
+}
+
+function wallet_topup_deposit_mode_label(): string
+{
+    return wd_usdt_method_label(wallet_topup_deposit_network());
+}
+
+function wallet_topup_deposit_qr_url(?string $path = null): ?string
+{
+    $path = $path ?? wallet_topup_deposit_qr_path();
+    if ($path === '') {
+        return null;
+    }
+    $path = str_replace('\\', '/', $path);
+    if (str_starts_with($path, 'uploads/')) {
+        return '../' . $path;
+    }
+    return $path;
+}
+
+/**
+ * @return array{ok:bool,error:?string,path:?string}
+ */
+function wallet_topup_store_deposit_qr(array $file): array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return ['ok' => true, 'error' => null, 'path' => null];
+    }
+    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => 'QR upload failed. Try again.', 'path' => null];
+    }
+    if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
+        return ['ok' => false, 'error' => 'QR image must be under 2MB.', 'path' => null];
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($file['tmp_name']);
+    $allowed = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
     ];
+    if (!isset($allowed[$mime])) {
+        return ['ok' => false, 'error' => 'QR must be JPG, PNG or WebP.', 'path' => null];
+    }
+    if (@getimagesize($file['tmp_name']) === false) {
+        return ['ok' => false, 'error' => 'Invalid QR image file.', 'path' => null];
+    }
+
+    $uploadDir = BASE_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'usdt-deposit';
+    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+        return ['ok' => false, 'error' => 'Could not create QR upload folder.', 'path' => null];
+    }
+
+    $name = 'usdt_qr_' . date('YmdHis') . '_' . bin2hex(random_bytes(3)) . '.' . $allowed[$mime];
+    $dest = $uploadDir . DIRECTORY_SEPARATOR . $name;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) {
+        return ['ok' => false, 'error' => 'Could not save QR image.', 'path' => null];
+    }
+
+    return ['ok' => true, 'error' => null, 'path' => 'uploads/usdt-deposit/' . $name];
+}
+
+function wallet_topup_delete_deposit_qr(?string $path): void
+{
+    if ($path === null || $path === '') {
+        return;
+    }
+    $path = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
+    if (!str_starts_with($path, 'uploads' . DIRECTORY_SEPARATOR . 'usdt-deposit')) {
+        return;
+    }
+    $full = BASE_PATH . DIRECTORY_SEPARATOR . $path;
+    if (is_file($full)) {
+        @unlink($full);
+    }
 }
 
 function wallet_topup_ensure_requests_table(PDO $pdo): void
@@ -138,31 +238,28 @@ function wallet_topup_submit_request(
     if ($hardMax > 0 && $amount > $hardMax + 0.00001) {
         return ['ok' => false, 'error' => 'Amount is too large.', 'id' => null];
     }
-    if (!isset($modes[$paymentMode])) {
-        return ['ok' => false, 'error' => 'Select a valid payment mode.', 'id' => null];
+    if (!wallet_topup_deposit_ready()) {
+        return ['ok' => false, 'error' => 'USDT deposit address is not set. Please contact support.', 'id' => null];
     }
 
-    $utr = trim($utr);
-    $isCash = ($paymentMode === 'Cash');
-    if (!$isCash && $utr === '') {
-        return ['ok' => false, 'error' => 'Enter UTR / transaction number.', 'id' => null];
+    $network = wallet_topup_deposit_network();
+    $paymentMode = wallet_topup_deposit_mode_label();
+    if (!isset($modes[$paymentMode])) {
+        return ['ok' => false, 'error' => 'USDT payment is not available right now.', 'id' => null];
     }
-    if ($utr === '') {
-        $utr = 'CASH-' . date('YmdHis');
+
+    $utr = wd_normalize_tx_hash($utr);
+    $hashError = wd_tx_hash_error($network, $utr);
+    if ($hashError !== '') {
+        return ['ok' => false, 'error' => $hashError, 'id' => null];
     }
-    if (strlen($utr) < 4) {
-        return ['ok' => false, 'error' => 'UTR / reference looks too short.', 'id' => null];
-    }
-    if (!$isCash && ($proofPath === null || $proofPath === '')) {
+    if ($proofPath === null || $proofPath === '') {
         return ['ok' => false, 'error' => 'Upload payment proof image.', 'id' => null];
     }
 
-    // Global duplicate: same UTR cannot be reused on Add Money / activation / franchise rails.
-    if (!$isCash) {
-        $uniq = payment_utr_assert_unique($pdo, $utr);
-        if (!$uniq['ok']) {
-            return ['ok' => false, 'error' => $uniq['error'], 'id' => null];
-        }
+    $uniq = payment_utr_assert_unique($pdo, $utr);
+    if (!$uniq['ok']) {
+        return ['ok' => false, 'error' => 'This transaction hash is already used. Enter a unique USDT transaction hash.', 'id' => null];
     }
 
     try {
@@ -245,7 +342,7 @@ function wallet_topup_approve_request(PDO $pdo, int $requestId, int $adminId, ?s
             ]);
             if (!$uniq['ok']) {
                 $pdo->rollBack();
-                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
+                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate transaction hash. Reject this request.'];
             }
         }
         $credit = wallet_credit(

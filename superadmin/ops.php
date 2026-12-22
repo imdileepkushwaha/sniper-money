@@ -287,7 +287,7 @@ require __DIR__ . '/includes/header.php';
     <div class="sa-panel-head">
         <div>
             <h2>Date &amp; Time</h2>
-            <p>Clock check, timezone, and stored-datetime repair ab dedicated page pe hain.</p>
+            <p>Clock check, timezone, and stored-datetime repair are now on a dedicated page.</p>
         </div>
     </div>
     <div class="sa-panel-body">

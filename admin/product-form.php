@@ -138,14 +138,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST || $_FILES)) {
 
     $wordCount = preg_match_all('/\S+/u', $name) ?: 0;
     if ($name === '' || $wordCount < 2) {
-        $errors[] = 'Product title me kam se kam 2 shabd hone chahiye.';
+        $errors[] = 'Product title must contain at least 2 words.';
     }
     if ($price < 0) $errors[] = 'Price cannot be negative.';
     if (!in_array($gstPercent, array_map('floatval', gst_rates()), true)) $errors[] = 'Select a valid GST rate.';
     if ($hsnCode !== '' && !preg_match('/^\d{4,8}$/', $hsnCode)) $errors[] = 'HSN code must be 4 to 8 digits.';
     if ($bv < 0) $errors[] = 'PV cannot be negative.';
     if ($skuMode === 'manual' && $sku === '') {
-        $errors[] = 'Manual SKU mode me SKU required hai.';
+        $errors[] = 'SKU is required in manual SKU mode.';
     }
 
     $slugBase = product_slugify($slugInput !== '' ? $slugInput : $name);
@@ -384,7 +384,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="radio" name="sku_mode" value="manual" <?= $skuMode === 'manual' ? 'checked' : '' ?>> Manual Input
                         </label>
                     </div>
-                    <p class="pf-help">Khali chhodoge to save par system SKU banayega (category + product name se).</p>
+                    <p class="pf-help">Leave this blank and the system creates the SKU on save from the category and product name.</p>
                     <div class="form-group pf-sku-manual" id="pfSkuManual" <?= $skuMode === 'manual' ? '' : 'hidden' ?>>
                         <label>Manual SKU</label>
                         <input type="text" name="sku" id="pfSkuInput" value="<?= e((string)$v('sku', '')) ?>" placeholder="e.g. GEN-SHIRT-101">
@@ -400,7 +400,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label>Product Title *</label>
                         <input type="text" name="name" id="pfTitle" value="<?= e((string)$v('name', '')) ?>" placeholder="Product title" required>
-                        <p class="pf-help">Kam se kam 2 shabd (sirf ek letter ya ek shabd se Next / Submit nahi hoga).</p>
+                        <p class="pf-help">Use at least 2 words. A single letter or one word cannot continue or submit.</p>
                     </div>
 
                     <div class="form-group">
@@ -668,7 +668,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="form-group">
                             <label>Discount % <span class="pf-auto-tag">Auto</span></label>
                             <input type="number" step="0.01" name="discount_percent" id="pfDiscount" value="<?= e((string)$v('discount_percent', '0')) ?>" readonly class="pf-readonly">
-                            <!-- <p class="pf-help">MRP aur Selling Price se auto calculate hota hai.</p> -->
+                            <!-- <p class="pf-help">This is calculated automatically from MRP and selling price.</p> -->
                         </div>
                     </div>
                 </div>

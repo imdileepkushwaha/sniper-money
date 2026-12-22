@@ -1796,6 +1796,53 @@ html[data-theme="dark"] .tg-admin-chat-reply input {
     color: var(--ink) !important;
 }
 
+html[data-theme="dark"] .usdt-qr-card {
+    border-color: #4c1d2a;
+    background: linear-gradient(135deg, #1a1013 0%, #171717 100%);
+}
+html[data-theme="dark"] .usdt-qr-card:hover,
+html[data-theme="dark"] .usdt-qr-card.is-drag {
+    border-color: #fb7185;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .usdt-qr-card.is-drag {
+    background: linear-gradient(135deg, #2a1218 0%, #171717 100%);
+}
+html[data-theme="dark"] .usdt-qr-card.has-custom,
+html[data-theme="dark"] .usdt-qr-card.has-file {
+    border-color: #166534;
+    background: linear-gradient(135deg, #102016 0%, #171717 100%);
+}
+html[data-theme="dark"] .usdt-qr-card.has-error {
+    border-color: #fb7185;
+    box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.12);
+}
+html[data-theme="dark"] .usdt-qr-preview {
+    background: #fff;
+    border-color: #3f1d27;
+}
+html[data-theme="dark"] .usdt-qr-empty {
+    background: #fff;
+    color: #e11d48;
+}
+html[data-theme="dark"] .usdt-qr-copy strong { color: #fff; }
+html[data-theme="dark"] .usdt-qr-copy small { color: #929292; }
+html[data-theme="dark"] .usdt-qr-badge {
+    background: rgba(225, 29, 72, 0.18);
+    color: #fda4af;
+}
+html[data-theme="dark"] .usdt-qr-card.has-custom .usdt-qr-badge,
+html[data-theme="dark"] .usdt-qr-card.has-file .usdt-qr-badge {
+    background: rgba(22, 163, 74, 0.18);
+    color: #86efac;
+}
+html[data-theme="dark"] .usdt-qr-meta span {
+    background: #111;
+    border-color: #3f1d27;
+    color: #fda4af;
+}
+html[data-theme="dark"] .usdt-qr-error { color: #fda4af; }
+
 @media print {
     html[data-theme="dark"] body,
     html[data-theme="dark"] .main,

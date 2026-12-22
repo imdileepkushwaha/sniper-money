@@ -133,7 +133,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </span>
                         <div>
                             <h3>Line Items</h3>
-                            <p>Product, batch number, quantity aur rate add karein. Amount auto calculate hoga.</p>
+                            <p>Add the product, batch number, quantity, and rate. The amount is calculated automatically.</p>
                         </div>
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" id="spiAddRow">+ Add Item</button>

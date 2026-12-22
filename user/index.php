@@ -38,6 +38,10 @@ if ($sniperDash) {
     $uidDash = (int) $user['id'];
     sniper_plan_ensure_schema($pdo);
     $planDash = sniper_plan_load($pdo, $uidDash);
+    if ($planDash) {
+        sniper_plan_refresh_member_state($pdo, $uidDash);
+        $planDash = sniper_plan_load($pdo, $uidDash) ?: $planDash;
+    }
     $dashPackageAmt = (float) ($planDash['principal_amount'] ?? 0);
     if ($dashPackageAmt <= 0 && !empty($user['package_id'])) {
         try {
@@ -107,6 +111,125 @@ if ($sniperDash) {
     } else {
         $dashBooster = 'Base rate';
     }
+}
+
+$dashSalary = null;
+$dashSalaryPct = static function (float $have, float $need): int {
+    if ($need <= 0) {
+        return 100;
+    }
+    return (int) max(0, min(100, floor(($have / $need) * 100)));
+};
+if ($sniperDash) {
+    $dashSalary = sniper_plan_salary_progress($pdo, (int) $user['id']);
+}
+
+$dashBoosters = [];
+$dashBoostParts = static function (int $endTs): array {
+    $left = max(0, $endTs - time());
+    return [
+        'days' => intdiv($left, 86400),
+        'hours' => intdiv($left % 86400, 3600),
+        'mins' => intdiv($left % 3600, 60),
+        'secs' => $left % 60,
+        'open' => $endTs > time(),
+    ];
+};
+if ($sniperDash) {
+    $activatedAt = (string) ($planDash['activated_at'] ?? '');
+    $activatedTs = $activatedAt !== '' ? strtotime($activatedAt) : false;
+    $b1Days = max(1, sniper_plan_int('sniper_booster1_days', 7));
+    $b1Mult = max(1.0, sniper_plan_float('sniper_booster1_direct_multiple', 2));
+    $b1Rate = sniper_plan_float('sniper_booster1_margin_percent', 1);
+    $tbDays = max(1, sniper_plan_int('sniper_team_booster_days', 15));
+    $tbDirects = max(1, sniper_plan_int('sniper_team_booster_directs', 5));
+    $tbBiz = sniper_plan_float('sniper_team_booster_team_business', 5000);
+    $tbRate = sniper_plan_float('sniper_team_booster_margin_percent', 2);
+    $principalNow = (float) ($planDash['principal_amount'] ?? $dashPackageAmt);
+    $b1Need = round($principalNow * $b1Mult, 2);
+    $b1Have = (float) $dashDirectBiz;
+    $b1End = $activatedTs ? ($activatedTs + (($b1Days + 1) * 86400)) : 0;
+    $tbEnd = $activatedTs ? ($activatedTs + (($tbDays + 1) * 86400)) : 0;
+    $b1Done = !empty($planDash['booster1_at']);
+    $tbDone = !empty($planDash['team_booster_at']);
+    $b1Parts = $dashBoostParts($b1End);
+    $tbParts = $dashBoostParts($tbEnd);
+    $hasPlanBoost = !empty($planDash) && $activatedTs;
+
+    $b1Status = 'Invest to start';
+    $b1Tone = 'locked';
+    if ($hasPlanBoost && $b1Done) {
+        $b1Status = 'Achieved';
+        $b1Tone = 'done';
+    } elseif ($hasPlanBoost && $b1Parts['open']) {
+        $b1Status = 'Time left';
+        $b1Tone = 'live';
+    } elseif ($hasPlanBoost) {
+        $b1Status = 'Window closed';
+        $b1Tone = 'closed';
+    }
+
+    $tbStatus = 'Invest to start';
+    $tbTone = 'locked';
+    if ($hasPlanBoost && $tbDone) {
+        $tbStatus = 'Achieved';
+        $tbTone = 'done';
+    } elseif ($hasPlanBoost && !$b1Done) {
+        $tbStatus = $tbParts['open'] ? 'Needs Booster 1' : 'Window closed';
+        $tbTone = $tbParts['open'] ? 'wait' : 'closed';
+    } elseif ($hasPlanBoost && $tbParts['open']) {
+        $tbStatus = 'Time left';
+        $tbTone = 'live';
+    } elseif ($hasPlanBoost) {
+        $tbStatus = 'Window closed';
+        $tbTone = 'closed';
+    }
+
+    $dashBoosters = [
+        [
+            'key' => 'b1',
+            'title' => 'Booster 1',
+            'rate' => rtrim(rtrim(number_format($b1Rate, 2, '.', ''), '0'), '.') . '%',
+            'window' => $b1Days . '-day window',
+            'status' => $b1Status,
+            'tone' => $b1Tone,
+            'end' => $b1End,
+            'parts' => $b1Parts,
+            'running' => $hasPlanBoost && $b1Parts['open'],
+            'hint' => 'Direct business ' . rtrim(rtrim(number_format($b1Mult, 2, '.', ''), '0'), '.') . '× of your fund',
+            'meters' => [
+                [
+                    'label' => 'Direct business',
+                    'value' => strip_tags(currency($b1Have)) . ' / ' . strip_tags(currency($b1Need)),
+                    'pct' => $dashSalaryPct($b1Have, $b1Need),
+                ],
+            ],
+        ],
+        [
+            'key' => 'tb',
+            'title' => 'Team booster',
+            'rate' => rtrim(rtrim(number_format($tbRate, 2, '.', ''), '0'), '.') . '%',
+            'window' => $tbDays . '-day window',
+            'status' => $tbStatus,
+            'tone' => $tbTone,
+            'end' => $tbEnd,
+            'parts' => $tbParts,
+            'running' => $hasPlanBoost && $tbParts['open'],
+            'hint' => 'Starts after Booster 1',
+            'meters' => [
+                [
+                    'label' => 'Directs',
+                    'value' => (int) $dashDirectTeam . ' / ' . $tbDirects,
+                    'pct' => $dashSalaryPct((float) $dashDirectTeam, (float) $tbDirects),
+                ],
+                [
+                    'label' => 'Team business',
+                    'value' => strip_tags(currency((float) $dashTeamBiz)) . ' / ' . strip_tags(currency($tbBiz)),
+                    'pct' => $dashSalaryPct((float) $dashTeamBiz, $tbBiz),
+                ],
+            ],
+        ],
+    ];
 }
 
 $needsActivation = empty($user['package_id']);
@@ -587,6 +710,105 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
 </section>
 <?php endif; ?>
 
+<?php if ($sniperDash && is_array($dashSalary)): ?>
+<?php
+$salActive = $dashSalary['active'] ?? null;
+$salNext = $dashSalary['next'] ?? null;
+$salHasPlan = !empty($dashSalary['has_plan']);
+$salPaused = !empty($dashSalary['income_paused']);
+$salHeroRank = 'Rank';
+$salHeroState = 'Start your salary rank';
+$salHeroPay = 'Track team, business and weekly salary';
+$salHeroPayHtml = false;
+$salWeekPct = 0;
+if ($salActive) {
+    $salHeroRank = 'Rank ' . (int) $salActive['rank'];
+    $salHeroState = $salPaused ? 'Paused' : 'Running';
+    $salHeroPay = currency((float) $salActive['weekly_amount']) . ' / week';
+    $salHeroPayHtml = true;
+    $salWeekPct = $dashSalaryPct((float) $salActive['weeks_paid'], (float) $salActive['weeks_total']);
+} elseif ($salNext && !empty($salNext['qualified']) && $salHasPlan && !$salPaused) {
+    $salHeroRank = 'Rank ' . (int) $salNext['rank'];
+    $salHeroState = 'Ready to achieve';
+    $salHeroPay = 'Salary starts on plan update';
+} elseif ($salNext) {
+    $salHeroRank = 'Rank ' . (int) $salNext['rank'];
+    $salHeroState = 'Next target';
+    $salHeroPay = currency((float) $salNext['salary']) . ' / week';
+    $salHeroPayHtml = true;
+} elseif ((int) ($dashSalary['achieved'] ?? 0) >= (int) ($dashSalary['total'] ?? 0) && (int) ($dashSalary['total'] ?? 0) > 0) {
+    $salHeroRank = 'Complete';
+    $salHeroState = 'All ranks achieved';
+    $salHeroPay = 'Every salary rank is complete';
+}
+if (!$salHasPlan) {
+    $salHeroRank = 'Locked';
+    $salHeroState = 'Invest to start';
+    $salHeroPay = 'Salary rank opens after your plan is active';
+    $salHeroPayHtml = false;
+} elseif ($salPaused && !$salActive) {
+    $salHeroState = 'Paused';
+    $salHeroPay = 'Repurchase to keep salary running';
+    $salHeroPayHtml = false;
+}
+$salTeamPct = $salNext ? $dashSalaryPct((float) $salNext['have_count'], (float) $salNext['team']) : 0;
+$salBizPct = $salNext ? $dashSalaryPct((float) $salNext['countable'], (float) $salNext['business']) : 0;
+?>
+<section class="up-salary-rank<?= $salPaused ? ' is-paused' : '' ?><?= !$salHasPlan ? ' is-locked' : '' ?>">
+    <a href="salary-rank.php" class="up-sr-card">
+        <div class="up-sr-hero">
+            <div class="up-sr-hero-top">
+                <span class="up-sr-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v4a5 5 0 01-10 0V4z"/><path d="M7 6H5a2 2 0 00-2 2 4 4 0 004 4"/><path d="M17 6h2a2 2 0 012 2 4 4 0 01-4 4"/></svg>
+                </span>
+                <div class="up-sr-hero-copy">
+                    <small>Salary Rank Achieve</small>
+                    <strong><?= e($salHeroRank) ?></strong>
+                    <em><?= e($salHeroState) ?> · <?= $salHeroPayHtml ? $salHeroPay : e($salHeroPay) ?></em>
+                </div>
+                <span class="up-sr-count"><?= (int) $dashSalary['achieved'] ?> of <?= (int) $dashSalary['total'] ?></span>
+            </div>
+            <?php if ($salActive): ?>
+            <div class="up-sr-week">
+                <div class="up-sr-week-top">
+                    <span>Weeks paid</span>
+                    <b><?= (int) $salActive['weeks_paid'] ?> / <?= (int) $salActive['weeks_total'] ?></b>
+                </div>
+                <div class="up-sr-bar is-gold"><span style="width: <?= (int) $salWeekPct ?>%"></span></div>
+            </div>
+            <?php endif; ?>
+        </div>
+        <div class="up-sr-body">
+            <?php if ($salNext && $salHasPlan): ?>
+            <div class="up-sr-next">
+                <span>Next rank</span>
+                <b>Rank <?= (int) $salNext['rank'] ?><?= !empty($salNext['qualified']) ? ' · ready' : '' ?></b>
+            </div>
+            <div class="up-sr-tiles">
+                <div class="up-sr-tile<?= $salTeamPct >= 100 ? ' is-done' : '' ?>">
+                    <span><?= $salNext['team_mode'] === 'direct' ? 'Directs' : 'Team' ?></span>
+                    <strong><?= (int) $salNext['have_count'] ?> / <?= (int) $salNext['team'] ?></strong>
+                    <div class="up-sr-bar"><span style="width: <?= (int) $salTeamPct ?>%"></span></div>
+                </div>
+                <div class="up-sr-tile<?= $salBizPct >= 100 ? ' is-done' : '' ?>">
+                    <span>Business</span>
+                    <strong><?= currency((float) $salNext['countable']) ?></strong>
+                    <small>of <?= currency((float) $salNext['business']) ?></small>
+                    <div class="up-sr-bar"><span style="width: <?= (int) $salBizPct ?>%"></span></div>
+                </div>
+            </div>
+            <?php elseif (!$salHasPlan): ?>
+            <p class="up-sr-note">Invest first, then build directs and team business to achieve salary ranks.</p>
+            <?php endif; ?>
+            <span class="up-sr-cta">
+                View all ranks
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+            </span>
+        </div>
+    </a>
+</section>
+<?php endif; ?>
+
 <a href="share.php" class="up-invite-dash" aria-label="Invite Now">
     <span class="up-invite-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -607,6 +829,99 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
         </svg>
     </span>
 </a>
+
+<?php if ($sniperDash && $dashBoosters): ?>
+<section class="up-boost" aria-label="Booster time">
+    <div class="up-boost-head">
+        <div>
+            <small>Boosters</small>
+            <strong>Booster time</strong>
+        </div>
+        <span>Live countdown</span>
+    </div>
+    <div class="up-boost-grid">
+        <?php foreach ($dashBoosters as $boost): ?>
+        <article class="up-boost-card is-<?= e($boost['key']) ?> is-<?= e($boost['tone']) ?>" data-boost-card data-boost-end="<?= (int) $boost['end'] ?>" data-boost-running="<?= !empty($boost['running']) ? '1' : '0' ?>">
+            <div class="up-boost-banner">
+                <span class="up-boost-ico" aria-hidden="true">
+                    <?php if ($boost['key'] === 'tb'): ?>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                    <?php else: ?>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z"/></svg>
+                    <?php endif; ?>
+                </span>
+                <div class="up-boost-copy">
+                    <small><?= e($boost['window']) ?></small>
+                    <strong><?= e($boost['title']) ?></strong>
+                    <em>Daily ROI <?= e($boost['rate']) ?></em>
+                </div>
+                <span class="up-boost-status"><?= e($boost['status']) ?></span>
+            </div>
+            <div class="up-boost-clock" aria-live="polite">
+                <div><b data-boost-days><?= !empty($boost['running']) ? str_pad((string) (int) $boost['parts']['days'], 2, '0', STR_PAD_LEFT) : '00' ?></b><span>Days</span></div>
+                <i>:</i>
+                <div><b data-boost-hours><?= !empty($boost['running']) ? str_pad((string) (int) $boost['parts']['hours'], 2, '0', STR_PAD_LEFT) : '00' ?></b><span>Hours</span></div>
+                <i>:</i>
+                <div><b data-boost-mins><?= !empty($boost['running']) ? str_pad((string) (int) $boost['parts']['mins'], 2, '0', STR_PAD_LEFT) : '00' ?></b><span>Min</span></div>
+                <i>:</i>
+                <div><b data-boost-secs><?= !empty($boost['running']) ? str_pad((string) (int) $boost['parts']['secs'], 2, '0', STR_PAD_LEFT) : '00' ?></b><span>Sec</span></div>
+            </div>
+            <div class="up-boost-meters">
+                <?php foreach (($boost['meters'] ?? []) as $meter): ?>
+                <div class="up-boost-meter<?= ((int) $meter['pct'] >= 100) ? ' is-done' : '' ?>">
+                    <div class="up-boost-meter-top">
+                        <span><?= e($meter['label']) ?></span>
+                        <b><?= e($meter['value']) ?></b>
+                    </div>
+                    <div class="up-boost-bar"><span style="width: <?= (int) $meter['pct'] ?>%"></span></div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <small class="up-boost-hint"><?= e($boost['hint']) ?></small>
+        </article>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php if (!empty($planDash)): ?>
+<script>
+(function () {
+    var cards = document.querySelectorAll('[data-boost-card][data-boost-running="1"]');
+    if (!cards.length) return;
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function tick() {
+        var now = Math.floor(Date.now() / 1000);
+        cards.forEach(function (card) {
+            var end = parseInt(card.getAttribute('data-boost-end') || '0', 10);
+            var left = Math.max(0, end - now);
+            var days = Math.floor(left / 86400);
+            var hours = Math.floor((left % 86400) / 3600);
+            var mins = Math.floor((left % 3600) / 60);
+            var secs = left % 60;
+            var daysEl = card.querySelector('[data-boost-days]');
+            var hoursEl = card.querySelector('[data-boost-hours]');
+            var minsEl = card.querySelector('[data-boost-mins]');
+            var secsEl = card.querySelector('[data-boost-secs]');
+            if (daysEl) daysEl.textContent = pad(days);
+            if (hoursEl) hoursEl.textContent = pad(hours);
+            if (minsEl) minsEl.textContent = pad(mins);
+            if (secsEl) secsEl.textContent = pad(secs);
+            if (left <= 0) {
+                card.setAttribute('data-boost-running', '0');
+                card.classList.remove('is-live', 'is-wait');
+                if (!card.classList.contains('is-done')) {
+                    card.classList.add('is-closed');
+                    var status = card.querySelector('.up-boost-status');
+                    if (status) status.textContent = 'Window closed';
+                }
+            }
+        });
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+<?php endif; ?>
+<?php endif; ?>
 
     <section class="up-card up-panel-card up-quick-panel">
         <div class="up-panel-head is-blue">
@@ -637,6 +952,13 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
                 <strong>My Network</strong>
                 <small>Level &amp; downline</small>
             </a>
+            <?php if ($sniperDash): ?>
+            <a href="salary-rank.php" class="up-q-tile c3">
+                <span class="up-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v4a5 5 0 01-10 0V4z"/><path d="M7 6H5a2 2 0 00-2 2 4 4 0 004 4"/><path d="M17 6h2a2 2 0 012 2 4 4 0 01-4 4"/></svg></span>
+                <strong>Salary Rank</strong>
+                <small>Achieve next rank</small>
+            </a>
+            <?php endif; ?>
             <a href="transaction-report.php" class="up-q-tile c6">
                 <span class="up-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg></span>
                 <strong>Transaction</strong>

@@ -275,7 +275,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <div class="form-group">
                 <label>Search</label>
-                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member / UTR / phone">
+                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member / Tx hash / phone">
             </div>
             <div class="form-group">
                 <label>From date</label>
@@ -321,7 +321,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th>Member</th>
                         <th>Amount</th>
                         <th>Mode</th>
-                        <th>UTR / Ref</th>
+                        <th>Tx Hash</th>
                         <th>Proof</th>
                         <th>Topup bal</th>
                         <th>Status</th>
@@ -363,7 +363,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th>Member</th>
                         <th>Amount</th>
                         <th>Mode</th>
-                        <th>UTR / Ref</th>
+                        <th>Tx Hash</th>
                         <th>Proof</th>
                         <th>Topup bal</th>
                         <th>Status</th>

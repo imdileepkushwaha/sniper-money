@@ -47,28 +47,18 @@ if (!in_array($payMode, $allowedPayModes, true)) {
 }
 
 $amountIn = (float) ($_POST['amount'] ?? 0);
+$amountMultipleOk = $amountIn <= 0 || sniper_plan_joining_ok($amountIn);
 $quickAmounts = array_values(array_unique([
     (float) $joinMult,
     (float) ($joinMult * 2),
     (float) ($joinMult * 5),
 ]));
 
-$payBanks = [];
-try {
-    require_once __DIR__ . '/../includes/utility.php';
-    bank_accounts_ensure_columns($pdo);
-    $payBanks = $pdo->query("
-        SELECT a.account_name, a.account_number, a.ifsc_code, a.branch_name, a.account_type,
-               a.upi_id, a.qr_code, b.name AS bank_name
-        FROM bank_accounts a
-        JOIN banks b ON b.id = a.bank_id
-        WHERE a.status = 'active'
-        ORDER BY a.id ASC
-        LIMIT 5
-    ")->fetchAll();
-} catch (Throwable $e) {
-    $payBanks = [];
-}
+$depositNetwork = wallet_topup_deposit_network();
+$depositAddress = wallet_topup_deposit_address();
+$depositReady = wallet_topup_deposit_ready();
+$depositMode = wallet_topup_deposit_mode_label();
+$depositQrUrl = wallet_topup_deposit_qr_url();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending) {
     $amount = round((float) ($_POST['amount'] ?? 0), 2);
@@ -95,19 +85,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending) {
             }
             $errors[] = $result['error'] ?? 'Deposit Wallet payment failed.';
         } else {
-            $method = trim((string) ($_POST['payment_method'] ?? 'Bank Transfer'));
+            $method = $depositMode;
             $utr = trim((string) ($_POST['utr_reference'] ?? ''));
             $note = trim((string) ($_POST['note'] ?? ''));
-            $isCash = ($method === 'Cash');
             $slipPath = null;
 
-            if (!$isCash) {
-                $slipUp = activation_store_slip($_FILES['payment_slip'] ?? [], (int) $user['id']);
-                if (!$slipUp['ok']) {
-                    $errors[] = $slipUp['error'] ?? 'Payment slip upload failed.';
-                } else {
-                    $slipPath = $slipUp['path'];
-                }
+            $slipUp = activation_store_slip($_FILES['payment_slip'] ?? [], (int) $user['id']);
+            if (!$slipUp['ok']) {
+                $errors[] = $slipUp['error'] ?? 'Payment screenshot upload failed.';
+            } else {
+                $slipPath = $slipUp['path'];
             }
 
             if (!$errors) {
@@ -153,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending) {
     }
 }
 
-$previewAmount = $amountIn > 0 ? $amountIn : (float) $joinMult;
+$previewAmount = ($amountIn > 0 && $amountMultipleOk) ? $amountIn : (float) $joinMult;
 $dailyPreview = round($previewAmount * $dailyPct / 100, 4);
 $afterPrincipal = $isActive ? round($currentPrincipal + $previewAmount, 2) : $previewAmount;
 
@@ -183,7 +170,7 @@ require_once __DIR__ . '/includes/header.php';
             <dl class="invf-pending-meta">
                 <div><dt>Amount</dt><dd><?= currency((float) ($pending['amount'] ?? 0)) ?></dd></div>
                 <div><dt>Method</dt><dd><?= e((string) ($pending['payment_method'] ?? '—')) ?></dd></div>
-                <div><dt>UTR / Ref</dt><dd><?= e((string) ($pending['utr_reference'] ?? '—')) ?></dd></div>
+                <div><dt>Tx Hash</dt><dd><?= e((string) ($pending['utr_reference'] ?? '—')) ?></dd></div>
             </dl>
             <a href="index.php" class="up-btn up-btn-outline invf-full">Back to Dashboard</a>
         </section>
@@ -223,15 +210,17 @@ require_once __DIR__ . '/includes/header.php';
                 <input
                     type="number"
                     inputmode="decimal"
-                    step="<?= (int) $joinMult ?>"
+                    step="any"
                     min="<?= (int) $joinMult ?>"
                     id="invfAmount"
                     name="amount"
                     placeholder="Enter amount"
                     value="<?= $amountIn > 0 ? e(rtrim(rtrim(number_format($amountIn, 2, '.', ''), '0'), '.')) : '' ?>"
                     required
+                    aria-describedby="invfAmountMsg"
                 >
             </div>
+            <p class="invf-amount-msg" id="invfAmountMsg" role="alert"<?= $amountMultipleOk ? ' hidden' : '' ?>>Enter amount in multiples of <?= (int) $joinMult ?> USDT. Example: <?= (int) $joinMult ?>, <?= (int) ($joinMult * 2) ?>, <?= (int) ($joinMult * 3) ?>.</p>
 
             <div class="invf-quick" role="group" aria-label="Quick amounts">
                 <?php foreach ($quickAmounts as $qa): ?>
@@ -269,7 +258,7 @@ require_once __DIR__ . '/includes/header.php';
             <?php if (in_array('utr', $allowedPayModes, true)): ?>
             <label class="invf-mode">
                 <input type="radio" name="pay_mode" value="utr" <?= $payMode === 'utr' ? 'checked' : '' ?>>
-                <span>UTR / Slip</span>
+                <span>USDT / QR</span>
             </label>
             <?php endif; ?>
         </div>
@@ -278,37 +267,41 @@ require_once __DIR__ . '/includes/header.php';
         <?php endif; ?>
 
         <div class="invf-utr invf-card up-match-card" id="invfUtrBlock" <?= $payMode === 'wallet' ? 'hidden' : '' ?>>
-            <?php user_panel_head('gold', 'UTR or slip', 'Payment details', 'wallet'); ?>
+            <?php user_panel_head('gold', 'USDT wallet', 'Scan and pay', 'wallet'); ?>
             <div class="up-panel-body">
-            <?php if ($payBanks): ?>
-            <div class="invf-banks">
-                <?php foreach ($payBanks as $b): ?>
-                <article class="invf-bank">
-                    <strong><?= e((string) ($b['bank_name'] ?? 'Bank')) ?></strong>
-                    <p><?= e((string) ($b['account_name'] ?? '')) ?></p>
-                    <p>A/C <?= e((string) ($b['account_number'] ?? '')) ?></p>
-                    <?php if (!empty($b['ifsc_code'])): ?><p>IFSC <?= e((string) $b['ifsc_code']) ?></p><?php endif; ?>
-                    <?php if (!empty($b['upi_id'])): ?><p>UPI <?= e((string) $b['upi_id']) ?></p><?php endif; ?>
-                </article>
-                <?php endforeach; ?>
+            <?php if ($depositReady): ?>
+            <div class="wal-usdt-card invf-usdt-card">
+                <div class="wal-usdt-net">
+                    <span><?= e($depositMode) ?></span>
+                    <small>Scan QR in your USDT wallet app</small>
+                </div>
+                <div class="wal-upi-qr-wrap">
+                    <?php if ($depositQrUrl): ?>
+                        <img src="<?= e($depositQrUrl) ?>" alt="USDT wallet QR" class="wal-pay-qr">
+                    <?php else: ?>
+                        <div class="wal-usdt-qr" data-usdt-qr="<?= e($depositAddress) ?>"></div>
+                    <?php endif; ?>
+                    <span>Scan to pay</span>
+                </div>
+                <div class="wal-usdt-addr">
+                    <small>Wallet address</small>
+                    <strong><?= e($depositAddress) ?></strong>
+                    <button type="button" class="wal-bank-copy" data-invf-copy="<?= e($depositAddress) ?>">Copy address</button>
+                </div>
+                <p class="wal-usdt-hint">Send only <?= e($depositMode) ?> to this address. Then paste the transaction hash and upload the payment screenshot.</p>
             </div>
+            <?php else: ?>
+            <div class="wal-upi-empty">USDT wallet address is not set. Ask admin to add the company USDT address.</div>
             <?php endif; ?>
 
+            <input type="hidden" name="payment_method" value="<?= e($depositMode) ?>">
             <div class="up-form-grid">
-                <div class="up-field">
-                    <label for="payment_method">Payment method</label>
-                    <select id="payment_method" name="payment_method">
-                        <?php foreach (['Bank Transfer', 'UPI', 'Cash', 'Other'] as $m): ?>
-                            <option value="<?= e($m) ?>" <?= (($_POST['payment_method'] ?? 'Bank Transfer') === $m) ? 'selected' : '' ?>><?= e($m) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="up-field" id="invfUtrWrap">
-                    <label for="utr_reference">UTR / Transaction ID</label>
-                    <input type="text" id="utr_reference" name="utr_reference" value="<?= e((string) ($_POST['utr_reference'] ?? '')) ?>" placeholder="e.g. 312345678901">
+                <div class="up-field full" id="invfUtrWrap">
+                    <label for="utr_reference">USDT transaction hash</label>
+                    <input type="text" id="utr_reference" name="utr_reference" maxlength="100" value="<?= e((string) ($_POST['utr_reference'] ?? '')) ?>" placeholder="Paste transaction hash">
                 </div>
                 <div class="up-field full" id="invfSlipWrap">
-                    <label for="payment_slip">Payment slip</label>
+                    <label for="payment_slip">Payment screenshot</label>
                     <div class="invf-upbox" id="invfSlipBox">
                         <input
                             type="file"
@@ -321,7 +314,7 @@ require_once __DIR__ . '/includes/header.php';
                             <span class="invf-upbox-ico" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V5"/><path d="M8 8.5 12 4.5 16 8.5"/><path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5"/></svg>
                             </span>
-                            <strong>Tap to upload payment slip</strong>
+                            <strong>Tap to upload payment screenshot</strong>
                             <small>JPG, PNG, WebP or PDF · max 3MB</small>
                             <span class="invf-upbox-cta">Choose file</span>
                         </div>
@@ -346,13 +339,13 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
                 <div class="up-field full">
                     <label for="note">Note (optional)</label>
-                    <input type="text" id="note" name="note" value="<?= e((string) ($_POST['note'] ?? '')) ?>" placeholder="Bank / UPI used">
+                    <input type="text" id="note" name="note" value="<?= e((string) ($_POST['note'] ?? '')) ?>" placeholder="Optional remark">
                 </div>
             </div>
             </div>
         </div>
 
-        <button type="submit" class="invf-submit">
+        <button type="submit" class="invf-submit"<?= ($payMode !== 'wallet' && !$depositReady) ? ' disabled' : '' ?>>
             Invest Now
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
         </button>
@@ -367,13 +360,13 @@ require_once __DIR__ . '/includes/header.php';
             <li>Deduction 10% (Deduction Only Working Model).</li>
             <li>Trade Margin Capping → 2X.</li>
             <li>Working Income Capping → 2X.</li>
-            <li>Dep. 20 USDT.</li>
+            <li>Bep20  USDT.</li>
             <li>Trade Margin Withdrawal → Every Saturday–Sunday.</li>
             <li>Working Withdrawal → Every Day.</li>
             <li>Withdrawal Multiple of 10$.</li>
             <li>One Time – One Salary.</li>
             <li>ROI to ROI (Level, Aff Downline &amp; Base Principal Amount).</li>
-            <li>Salary के लिए Team Business 50%-50% Count होगा।</li>
+            <li>For salary, team business is counted 50%-50%.</li>
         </ol>
         </div>
     </section>
@@ -382,6 +375,9 @@ require_once __DIR__ . '/includes/header.php';
 <script>
 (() => {
     const amount = document.getElementById('invfAmount');
+    const amountMsg = document.getElementById('invfAmountMsg');
+    const amountWrap = amount ? amount.closest('.invf-amount-wrap') : null;
+    const form = document.getElementById('invfForm');
     const sumAmount = document.getElementById('invfSumAmount');
     const sumDaily = document.getElementById('invfSumDaily');
     const sumAfter = document.getElementById('invfSumAfter');
@@ -393,9 +389,27 @@ require_once __DIR__ . '/includes/header.php';
         const v = Number(n || 0);
         return '$' + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
+    const amountIsMultiple = (raw) => {
+        const text = String(raw || '').trim();
+        if (text === '') return true;
+        const v = Number(text);
+        if (!Number.isFinite(v) || v < mult) return false;
+        const ratio = v / mult;
+        return Math.abs(ratio - Math.round(ratio)) < 0.00001;
+    };
+    const syncAmountMsg = () => {
+        const ok = amountIsMultiple(amount?.value || '');
+        if (amountMsg) amountMsg.hidden = ok;
+        if (amountWrap) amountWrap.classList.toggle('is-bad', !ok);
+        if (amount) amount.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        return ok;
+    };
+    let lastValid = mult;
     const refresh = () => {
-        let v = Number(amount?.value || 0);
-        if (!v || v < mult) v = mult;
+        const raw = String(amount?.value || '').trim();
+        const typed = Number(raw);
+        if (raw !== '' && amountIsMultiple(raw)) lastValid = typed;
+        const v = lastValid;
         const daily = v * dailyPct / 100;
         if (sumAmount) sumAmount.textContent = currency(v);
         if (sumDaily) sumDaily.textContent = currency(daily);
@@ -403,7 +417,7 @@ require_once __DIR__ . '/includes/header.php';
     };
     const syncChips = () => {
         let currentAmt = Number(amount?.value || 0);
-        if (!currentAmt) currentAmt = mult;
+        if (!currentAmt || !amountIsMultiple(amount?.value || '')) currentAmt = lastValid;
         document.querySelectorAll('[data-invf-amount]').forEach((btn) => {
             const chipAmt = Number(btn.getAttribute('data-invf-amount') || 0);
             btn.classList.toggle('is-on', Math.abs(currentAmt - chipAmt) < 0.001);
@@ -413,14 +427,23 @@ require_once __DIR__ . '/includes/header.php';
         btn.addEventListener('click', () => {
             if (!amount) return;
             amount.value = btn.getAttribute('data-invf-amount') || '';
+            syncAmountMsg();
             refresh();
             syncChips();
         });
     });
     amount?.addEventListener('input', () => {
+        syncAmountMsg();
         refresh();
         syncChips();
     });
+    form?.addEventListener('submit', (e) => {
+        if (!syncAmountMsg()) {
+            e.preventDefault();
+            amount?.focus();
+        }
+    });
+    syncAmountMsg();
     refresh();
     syncChips();
 
@@ -446,7 +469,6 @@ require_once __DIR__ . '/includes/header.php';
     const slipClear = document.getElementById('invfSlipClear');
     const slipWrap = document.getElementById('invfSlipWrap');
     const utrWrap = document.getElementById('invfUtrWrap');
-    const methodSel = document.getElementById('payment_method');
     let slipObjectUrl = null;
 
     const formatBytes = (n) => {
@@ -505,18 +527,11 @@ require_once __DIR__ . '/includes/header.php';
         if (slipInput && !slipInput.disabled) slipInput.click();
     };
     const syncCashProof = () => {
-        const isCash = methodSel?.value === 'Cash';
-        if (slipWrap) slipWrap.hidden = isCash;
-        if (utrWrap) utrWrap.hidden = isCash;
-        if (slipInput) {
-            slipInput.disabled = isCash;
-            if (isCash) {
-                slipInput.value = '';
-                resetSlipPreview();
-            }
-        }
+        if (slipWrap) slipWrap.hidden = false;
+        if (utrWrap) utrWrap.hidden = false;
+        if (slipInput) slipInput.disabled = false;
         const utrInput = document.getElementById('utr_reference');
-        if (utrInput) utrInput.disabled = isCash;
+        if (utrInput) utrInput.disabled = false;
     };
 
     slipInput?.addEventListener('change', () => {
@@ -562,8 +577,24 @@ require_once __DIR__ . '/includes/header.php';
             renderSlipFile(file);
         });
     }
-    methodSel?.addEventListener('change', syncCashProof);
     syncCashProof();
+    document.querySelectorAll('[data-invf-copy]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const value = btn.getAttribute('data-invf-copy') || '';
+            if (!value || !navigator.clipboard) return;
+            navigator.clipboard.writeText(value).then(() => {
+                const prev = btn.textContent;
+                btn.textContent = 'Copied';
+                btn.classList.add('is-copied');
+                setTimeout(() => {
+                    btn.textContent = prev;
+                    btn.classList.remove('is-copied');
+                }, 1200);
+            });
+        });
+    });
 })();
 </script>
+<script src="../assets/js/qrcode-generator.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/qrcode-generator.js') ?>"></script>
+<script src="../assets/js/usdt-qr.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/usdt-qr.js') ?>"></script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

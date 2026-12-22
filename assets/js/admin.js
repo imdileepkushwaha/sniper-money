@@ -707,7 +707,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const validateStep1 = () => {
             const words = wordCount(titleInput && titleInput.value);
             if (words < 2) {
-                alert('Product title me kam se kam 2 shabd hone chahiye.');
+                alert('Product title must contain at least 2 words.');
                 if (titleInput) titleInput.focus();
                 return false;
             }
