@@ -21,11 +21,6 @@ $modules = [
     ['T-PIN', $s['tpin']],
     ['USDT payment', $s['utr']],
     ['Wallet topup', $s['wallet_topup']],
-    ['Product shop', $s['products']],
-    ['Product → activation', $s['product_activates']],
-    ['Product Only mode', !empty($s['product_only'])],
-    ['Franchise Only mode', !empty($s['franchise_only'])],
-    ['Franchisee Master', !empty($s['franchise'])],
     ['Withdrawals', $s['withdrawals']],
     ['KYC', $s['kyc']],
 ];

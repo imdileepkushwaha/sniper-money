@@ -3,10 +3,16 @@
  * Direct Franchise Login from Admin
  */
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/features.php';
 $pageTitle = 'Direct Franchise Login';
 
 if (empty($_SESSION['admin_id'])) {
     header('Location: login.php');
+    exit;
+}
+if (!feature_module_allowed('franchise')) {
+    flash('error', 'This module is not available for your account.');
+    header('Location: index.php');
     exit;
 }
 

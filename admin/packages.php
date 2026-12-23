@@ -286,6 +286,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <?php endif; ?>
+            <?php if (false): // Product module removed ?>
             <div class="pkg-metric">
                 <span class="pkg-metric-ico purple">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
@@ -295,6 +296,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <span><?= (int) ($p['product_count'] ?? 0) === 1 ? 'Product' : 'Products' ?></span>
                 </div>
             </div>
+            <?php endif; ?>
             <div class="pkg-metric">
                 <span class="pkg-metric-ico orange">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>

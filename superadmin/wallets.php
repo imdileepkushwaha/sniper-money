@@ -66,6 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (wallet_core_keys() as $key) {
         $flag = wallet_feature_key($key);
         $on = isset($_POST['wallet_on'][$key]) ? '1' : '0';
+        if ($key === 'shopping') {
+            $on = '0';
+        }
         if ($on === '1') {
             $enabledCount++;
         }
@@ -192,6 +195,9 @@ require __DIR__ . '/includes/header.php';
     <div class="sa-panel-body">
         <div class="sa-wallet-grid">
             <?php foreach ($types as $key => $meta):
+                if ($key === 'shopping') {
+                    continue;
+                }
                 $on = wallet_enabled($key);
                 $isCore = !empty($meta['core']);
                 $customName = $isCore ? setting('wallet_name_' . $key, '') : (string) ($meta['label'] ?? '');

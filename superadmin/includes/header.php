@@ -44,8 +44,8 @@ $favUrl = company_favicon_url();
     <title><?= e($pageTitle ?? 'Super Admin') ?> | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/admin.css') ?>">
-    <link rel="stylesheet" href="../assets/css/superadmin.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/superadmin.css') ?>">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/admin.css') ?>">
+    <link rel="stylesheet" href="../assets/css/superadmin.css?v=<?= (int) @filemtime(__DIR__ . '/../../assets/css/superadmin.css') ?>">
 </head>
 <body class="sa-body">
 <div class="app sa-app">

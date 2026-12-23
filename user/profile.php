@@ -24,6 +24,7 @@ if (!empty($user['sponsor_id'])) {
 $directCount = 0;
 $teamCount = 0;
 if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
     $directCount = sniper_plan_count_directs($pdo, $uid);
     $teamCount = sniper_plan_team_count($pdo, $uid);
 } else {
@@ -205,7 +206,7 @@ $transactions = array_slice($transactions, 0, 6);
         </span>
         <span class="up-invite-copy">
             <strong>Invite Now</strong>
-            <small>Share your code and earn sponsor income</small>
+            <small>Share your code and earn direct income</small>
         </span>
         <span class="up-invite-share">
             Share
@@ -300,7 +301,9 @@ $transactions = array_slice($transactions, 0, 6);
                     <small>Retopup opens</small>
                     <strong><a href="invest-fund.php"><?php
                         $retopupProfile = sniper_plan_retopup_state($plan);
-                        echo e(!empty($retopupProfile['unlocked']) ? 'Open now' : date('d M Y', strtotime((string) $retopupProfile['unlock_date'])));
+                        echo e(!empty($retopupProfile['unlocked'])
+                            ? 'Open now'
+                            : (strip_tags(currency((float) ($retopupProfile['roi_left'] ?? 0))) . ' ROI left'));
                     ?></a></strong>
                 </span>
             </li>

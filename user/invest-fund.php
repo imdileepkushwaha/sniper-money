@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending && ($_POST['action'] ?? '
             ? 'Enter a retopup amount in multiples of ' . $joinMult . ' USDT, more than last invest. Minimum ' . (int) $investMin . '.'
             : 'Enter an amount in multiples of ' . $joinMult . ' USDT (min ' . $joinMult . ').';
     } elseif ($isActive && $retopupLocked) {
-        $errors[] = (string) ($retopup['error'] ?? 'Retopup opens after 40 days of ROI.');
+        $errors[] = (string) ($retopup['error'] ?? 'Retopup opens when Daily ROI equals your package amount.');
     }
 
     if (!$errors) {
@@ -185,7 +185,7 @@ $flash = get_flash();
             <strong class="invf-hero-amt"><?= currency($isActive ? $currentPrincipal : 0) ?></strong>
             <p class="invf-hint"><?= $isActive
                 ? ($retopupLocked
-                    ? 'Retopup opens on ' . e(date('d M Y', strtotime((string) $retopup['unlock_date']))) . ', after 40 days of ROI.'
+                    ? 'Retopup opens when Daily ROI reaches ' . strip_tags(currency((float) ($retopup['roi_target'] ?? $currentPrincipal))) . '. Received ' . strip_tags(currency((float) ($retopup['roi_earned'] ?? 0))) . ' so far.'
                     : 'Retopup must be more than last invest ' . strip_tags(currency((float) $retopup['last_amount'])) . '. Amount is added to your fund.')
                 : 'Join with any multiple of ' . (int) $joinMult . ' USDT.' ?></p>
         </div>
@@ -203,8 +203,9 @@ $flash = get_flash();
 
     <?php if ($retopupLocked): ?>
         <div class="up-alert up-alert-info">
-            Retopup is locked for <?= (int) ($retopup['days_left'] ?? 0) ?> more day<?= (int) ($retopup['days_left'] ?? 0) === 1 ? '' : 's' ?>.
-            Last invest <?= currency((float) ($retopup['last_amount'] ?? 0)) ?>. After 40 days of ROI you can retopup <?= currency($investMin) ?> or any higher multiple of <?= (int) $joinMult ?>.
+            Retopup stays locked until Daily ROI equals your package <?= currency((float) ($retopup['roi_target'] ?? $currentPrincipal)) ?>.
+            Received <?= currency((float) ($retopup['roi_earned'] ?? 0)) ?>, <?= currency((float) ($retopup['roi_left'] ?? 0)) ?> left.
+            Last invest <?= currency((float) ($retopup['last_amount'] ?? 0)) ?>. After that you can retopup <?= currency($investMin) ?> or any higher multiple of <?= (int) $joinMult ?>.
         </div>
     <?php endif; ?>
 
@@ -354,7 +355,7 @@ $flash = get_flash();
             <li>One Time – One Salary.</li>
             <li>ROI to ROI (Level, Aff Downline &amp; Base Principal Amount).</li>
             <li>For salary, team business is counted 50%-50%.</li>
-            <li>Retopup opens after 40 days of ROI, and must be more than the last invest in multiples of 100.</li>
+            <li>Retopup opens when Daily ROI equals your current package amount, and must be more than the last invest in multiples of 100.</li>
         </ol>
         </div>
     </section>

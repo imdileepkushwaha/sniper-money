@@ -47,10 +47,10 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="text" name="q" value="<?= e($search) ?>" placeholder="<?= e(member_id_prefix() . str_pad('1', member_id_pad(), '0', STR_PAD_LEFT)) ?>">
             </div>
             <div class="form-group">
-                <label>Max level</label>
+                <label>Show up to</label>
                 <select name="max">
                     <?php foreach ([5, 8, 10, 12, 15, 20] as $n): ?>
-                    <option value="<?= $n ?>" <?= $maxLevel === $n ? 'selected' : '' ?>><?= $n ?></option>
+                    <option value="<?= $n ?>" <?= $maxLevel === $n ? 'selected' : '' ?>>Up to <?= $n ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

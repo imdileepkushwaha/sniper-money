@@ -177,7 +177,7 @@ function wallet_types(): array
             'short' => 'Topup',
             'column' => 'topup_wallet_balance',
             'page' => 'wallet-topup.php',
-            'desc' => 'Add money with USDT payment proof, activate members, or transfer to Shopping.',
+            'desc' => 'Add money with USDT payment proof, then invest from Topup Wallet.',
             'tone' => 'blue',
             'feature' => 'feature_wallet_topup_enabled',
             'core' => true,
@@ -205,7 +205,7 @@ function wallet_types(): array
     unset($meta);
 
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
-        $base['income']['desc'] = 'Daily ROI, sponsor, level and salary income. Withdraw any day.';
+        $base['income']['desc'] = 'Daily ROI, direct, level and salary income. Withdraw any day.';
         $incomeName = trim((string) setting('wallet_name_income', ''));
         if ($incomeName === '' || strcasecmp($incomeName, 'Working Wallet') === 0) {
             $base['income']['label'] = 'Income Wallet';
@@ -254,6 +254,9 @@ function wallet_enabled(string $type): bool
 {
     $types = wallet_types();
     if (!isset($types[$type])) {
+        return false;
+    }
+    if ($type === 'shopping') {
         return false;
     }
     if (!empty($types[$type]['core'])) {

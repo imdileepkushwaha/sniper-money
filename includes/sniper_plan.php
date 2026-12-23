@@ -232,6 +232,7 @@ function sniper_plan_ensure_schema(PDO $pdo): void
                 level_upgrade_locked TINYINT(1) NOT NULL DEFAULT 0,
                 level_upgrade_unlocked_at DATETIME NULL,
                 trade_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
+                cycle_trade_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
                 working_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
                 repurchase_due_at DATE NULL,
                 repurchase_ok_until DATE NULL,
@@ -728,7 +729,7 @@ function sniper_plan_add_invest(PDO $pdo, array $user, float $amount): array
 
     $newPrincipal = round((float) ($plan['principal_amount'] ?? 0) + $amount, 2);
     $now = date('Y-m-d H:i:s');
-    $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ?, last_invest_amount = ?, last_invest_at = ?, income_paused = 0 WHERE member_id = ?')
+    $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ?, last_invest_amount = ?, last_invest_at = ?, cycle_trade_earned = 0, income_paused = 0 WHERE member_id = ?')
         ->execute([$newPrincipal, $amount, $now, $uid]);
 
     // Keep members.package_id aligned to total principal for display
@@ -1359,8 +1360,8 @@ function sniper_plan_credit(
     wallet_credit($pdo, $memberId, $walletKey, $amount, 'commission', $cid ?: null, $desc);
 
     if ($isTradeIncome) {
-        $pdo->prepare('UPDATE sniper_member_plan SET trade_earned = ROUND(trade_earned + ?, 2) WHERE member_id = ?')
-            ->execute([$amount, $memberId]);
+        $pdo->prepare('UPDATE sniper_member_plan SET trade_earned = ROUND(trade_earned + ?, 2), cycle_trade_earned = ROUND(cycle_trade_earned + ?, 2) WHERE member_id = ?')
+            ->execute([$amount, $amount, $memberId]);
     } elseif ($countsWorkingCap) {
         $pdo->prepare('UPDATE sniper_member_plan SET working_earned = ROUND(working_earned + ?, 2) WHERE member_id = ?')
             ->execute([$amount, $memberId]);
@@ -1506,7 +1507,7 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
                 'referral',
                 $daily,
                 $fromId,
-                "Sponsor income day " . ($paidDays + 1) . " from {$fromCode}",
+                "Direct income day " . ($paidDays + 1) . " from {$fromCode}",
                 $nextDate,
                 true
             );
@@ -1570,6 +1571,50 @@ function sniper_plan_retopup_wait_days(): int
     return 40;
 }
 
+function sniper_plan_backfill_cycle_trade(PDO $pdo): void
+{
+    $rows = $pdo->query('SELECT member_id, activated_at, last_invest_at, last_invest_amount, principal_amount, trade_earned FROM sniper_member_plan')->fetchAll(PDO::FETCH_ASSOC);
+    if (!$rows) {
+        return;
+    }
+    $sum = $pdo->prepare("
+        SELECT COALESCE(SUM(amount), 0)
+        FROM sniper_daily_log
+        WHERE member_id = ? AND income_type = 'trade_margin' AND earn_date >= ?
+    ");
+    $sumAfter = $pdo->prepare("
+        SELECT COALESCE(SUM(amount), 0)
+        FROM sniper_daily_log
+        WHERE member_id = ? AND income_type = 'trade_margin' AND earn_date > ?
+    ");
+    $upd = $pdo->prepare('UPDATE sniper_member_plan SET cycle_trade_earned = ? WHERE member_id = ?');
+    foreach ($rows as $row) {
+        $memberId = (int) ($row['member_id'] ?? 0);
+        if ($memberId <= 0) {
+            continue;
+        }
+        $activated = substr(trim((string) ($row['activated_at'] ?? '')), 0, 10);
+        $lastAt = substr(trim((string) ($row['last_invest_at'] ?? '')), 0, 10);
+        if ($lastAt === '') {
+            $lastAt = $activated;
+        }
+        $firstCycle = ($activated !== '' && $lastAt === $activated);
+        if ($firstCycle) {
+            $cycle = (float) ($row['trade_earned'] ?? 0);
+            if ($cycle <= 0 && $activated !== '') {
+                $sum->execute([$memberId, $activated]);
+                $cycle = (float) $sum->fetchColumn();
+            }
+        } elseif ($lastAt !== '') {
+            $sumAfter->execute([$memberId, $lastAt]);
+            $cycle = (float) $sumAfter->fetchColumn();
+        } else {
+            $cycle = (float) ($row['trade_earned'] ?? 0);
+        }
+        $upd->execute([round(max(0, $cycle), 2), $memberId]);
+    }
+}
+
 function sniper_plan_ensure_retopup_columns(PDO $pdo): void
 {
     try {
@@ -1581,6 +1626,11 @@ function sniper_plan_ensure_retopup_columns(PDO $pdo): void
         if (!$atCol) {
             $pdo->exec("ALTER TABLE sniper_member_plan ADD COLUMN last_invest_at DATETIME NULL AFTER last_invest_amount");
         }
+        $cycleCol = $pdo->query("SHOW COLUMNS FROM sniper_member_plan LIKE 'cycle_trade_earned'")->fetch();
+        if (!$cycleCol) {
+            $pdo->exec("ALTER TABLE sniper_member_plan ADD COLUMN cycle_trade_earned DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER trade_earned");
+            sniper_plan_backfill_cycle_trade($pdo);
+        }
         $pdo->exec("UPDATE sniper_member_plan SET last_invest_amount = principal_amount WHERE last_invest_amount <= 0 AND principal_amount > 0");
         $pdo->exec("UPDATE sniper_member_plan SET last_invest_at = activated_at WHERE last_invest_at IS NULL");
         $pdo->exec("UPDATE sniper_member_plan SET income_paused = 0 WHERE income_paused = 1");
@@ -1590,21 +1640,23 @@ function sniper_plan_ensure_retopup_columns(PDO $pdo): void
 }
 
 /**
- * @return array{ok:bool,unlocked:bool,error:?string,last_amount:float,min_amount:float,unlock_date:string,days_left:int,wait_days:int}
+ * @return array{ok:bool,unlocked:bool,error:?string,last_amount:float,min_amount:float,unlock_date:string,days_left:int,wait_days:int,roi_earned:float,roi_target:float,roi_left:float}
  */
 function sniper_plan_retopup_state(?array $plan): array
 {
-    $wait = sniper_plan_retopup_wait_days();
     $mult = max(1, sniper_plan_int('sniper_joining_multiple', 100));
     $empty = [
         'ok' => false,
         'unlocked' => false,
-        'error' => 'Invest first, then retopup opens after 40 days of ROI.',
+        'error' => 'Invest first, then retopup opens when Daily ROI equals your package amount.',
         'last_amount' => 0.0,
         'min_amount' => (float) $mult,
         'unlock_date' => '',
-        'days_left' => $wait,
-        'wait_days' => $wait,
+        'days_left' => 0,
+        'wait_days' => 0,
+        'roi_earned' => 0.0,
+        'roi_target' => 0.0,
+        'roi_left' => 0.0,
     ];
     if (!$plan) {
         return $empty;
@@ -1614,30 +1666,31 @@ function sniper_plan_retopup_state(?array $plan): array
     if ($lastAmount <= 0) {
         $lastAmount = (float) ($plan['principal_amount'] ?? 0);
     }
-    $lastAt = trim((string) ($plan['last_invest_at'] ?? ''));
-    if ($lastAt === '') {
-        $lastAt = trim((string) ($plan['activated_at'] ?? ''));
-    }
-    $start = $lastAt !== '' ? substr($lastAt, 0, 10) : date('Y-m-d');
-    $unlockTs = strtotime($start . ' +' . $wait . ' days');
-    $unlock = $unlockTs ? date('Y-m-d', $unlockTs) : $start;
-    $today = date('Y-m-d');
-    $daysLeft = (int) max(0, (int) floor((strtotime($unlock) - strtotime($today)) / 86400));
-    $unlocked = $today >= $unlock;
+    $principal = round((float) ($plan['principal_amount'] ?? 0), 2);
+    $roiEarned = round(max(0, (float) ($plan['cycle_trade_earned'] ?? 0)), 2);
+    $roiLeft = round(max(0, $principal - $roiEarned), 2);
+    $unlocked = $principal > 0 && ($roiEarned + 0.00001) >= $principal;
     $minAmount = (floor(($lastAmount + 0.00001) / $mult) + 1) * $mult;
     if ($minAmount <= $lastAmount) {
         $minAmount += $mult;
     }
 
+    $targetLabel = function_exists('currency') ? strip_tags(currency($principal)) : number_format($principal, 2);
+    $earnedLabel = function_exists('currency') ? strip_tags(currency($roiEarned)) : number_format($roiEarned, 2);
+    $leftLabel = function_exists('currency') ? strip_tags(currency($roiLeft)) : number_format($roiLeft, 2);
+
     return [
         'ok' => $unlocked,
         'unlocked' => $unlocked,
-        'error' => $unlocked ? null : ('Retopup opens on ' . date('d M Y', strtotime($unlock)) . ', after ' . $wait . ' days of ROI.'),
+        'error' => $unlocked ? null : ('Retopup opens when Daily ROI reaches ' . $targetLabel . '. Received ' . $earnedLabel . ', ' . $leftLabel . ' left.'),
         'last_amount' => round($lastAmount, 2),
         'min_amount' => round((float) $minAmount, 2),
-        'unlock_date' => $unlock,
-        'days_left' => $unlocked ? 0 : $daysLeft,
-        'wait_days' => $wait,
+        'unlock_date' => '',
+        'days_left' => 0,
+        'wait_days' => 0,
+        'roi_earned' => $roiEarned,
+        'roi_target' => $principal,
+        'roi_left' => $unlocked ? 0.0 : $roiLeft,
     ];
 }
 
@@ -1646,7 +1699,7 @@ function sniper_plan_retopup_check(?array $plan, float $amount): array
 {
     $state = sniper_plan_retopup_state($plan);
     if (!$state['unlocked']) {
-        return ['ok' => false, 'error' => $state['error'] ?: 'Retopup is locked until 40 days of ROI complete.'];
+        return ['ok' => false, 'error' => $state['error'] ?: 'Retopup is locked until Daily ROI equals your package amount.'];
     }
     $amount = round($amount, 2);
     $mult = max(1, sniper_plan_int('sniper_joining_multiple', 100));

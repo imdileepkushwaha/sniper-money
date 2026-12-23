@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+feature_block_removed_product_admin();
 require_once __DIR__ . '/../includes/product_orders.php';
 $pageTitle = 'Product Orders';
 

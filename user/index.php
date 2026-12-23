@@ -81,16 +81,17 @@ if ($sniperDash) {
     $dashLevelsOpen = (int) ($planDash['levels_open'] ?? 0);
     $dashRetopup = sniper_plan_retopup_state($planDash);
     $dashIncomePaused = false;
-    $dashDueLabel = !empty($dashRetopup['unlock_date']) ? date('d M Y', strtotime((string) $dashRetopup['unlock_date'])) : '—';
+    $dashDueLabel = !empty($dashRetopup['unlocked'])
+        ? 'Open now'
+        : (strip_tags(currency((float) ($dashRetopup['roi_left'] ?? 0))) . ' ROI left');
     $dashDaysLeftLabel = '';
     if (!empty($dashRetopup['unlocked'])) {
         $dashDaysLeftLabel = 'Retopup open';
-    } elseif ((int) ($dashRetopup['days_left'] ?? 0) > 1) {
-        $dashDaysLeftLabel = (int) $dashRetopup['days_left'] . ' days left';
-    } elseif ((int) ($dashRetopup['days_left'] ?? 0) === 1) {
-        $dashDaysLeftLabel = '1 day left';
     } else {
-        $dashDaysLeftLabel = 'Opens today';
+        $dashDaysLeftLabel = strip_tags(currency((float) ($dashRetopup['roi_earned'] ?? 0)))
+            . ' / '
+            . strip_tags(currency((float) ($dashRetopup['roi_target'] ?? 0)))
+            . ' ROI';
     }
     if (!empty($planDash['team_booster_at'])) {
         $dashBooster = 'Team booster';
@@ -646,7 +647,7 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
             </div>
         </div>
         <?php if (empty($dashRetopup['unlocked'])): ?>
-            <p>Retopup stays locked until 40 days of ROI complete. Next amount must be more than last invest, in multiples of 100.</p>
+            <p>Retopup stays locked until Daily ROI equals your package amount. Next amount must be more than last invest, in multiples of 100.</p>
         <?php endif; ?>
     </div>
 </section>
@@ -762,7 +763,7 @@ $salBizPct = $salNext ? $dashSalaryPct((float) $salNext['countable'], (float) $s
     </span>
     <span class="up-invite-copy">
         <strong>Invite Now</strong>
-        <small>Share your code and earn sponsor income</small>
+        <small>Share your code and earn direct income</small>
     </span>
     <span class="up-invite-share">
         Share

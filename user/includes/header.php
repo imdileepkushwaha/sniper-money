@@ -379,7 +379,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <a href="income-binary.php" class="up-nav-sublink<?= $currentPage === 'income-binary' ? ' is-active' : '' ?>">Binary Income</a>
                             <?php endif; ?>
                             <?php if ($featIncomeReferral): ?>
-                            <a href="income-referral.php" class="up-nav-sublink<?= $currentPage === 'income-referral' ? ' is-active' : '' ?>">Referral/Direct Income</a>
+                            <a href="income-referral.php" class="up-nav-sublink<?= $currentPage === 'income-referral' ? ' is-active' : '' ?>">Direct Income</a>
                             <?php endif; ?>
                             <?php if ($featIncomeMatching): ?>
                             <a href="income-matching.php" class="up-nav-sublink<?= $currentPage === 'income-matching' ? ' is-active' : '' ?>">Matching Income</a>
@@ -421,7 +421,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <?php if ($featWalletActivate): ?>
                             <a href="wallet-topup-activate.php" class="up-nav-sublink<?= $currentPage === 'wallet-topup-activate' ? ' is-active' : '' ?>">Activate Member</a>
                             <?php endif; ?>
-                            <?php if (count($walletEnabledTypes) >= 2): ?>
+                            <?php if (false && count($walletEnabledTypes) >= 2): // Wallet-to-wallet transfer hidden ?>
                             <a href="wallet-transfer.php" class="up-nav-sublink<?= $currentPage === 'wallet-transfer' ? ' is-active' : '' ?>">Transfer</a>
                             <?php endif; ?>
                             <?php if ($featP2p): ?>
@@ -433,7 +433,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
             </div>
             <?php endif; ?>
 
-            <?php if ($featProducts): ?>
+            <?php if (false && $featProducts): // Product module removed ?>
             <div class="up-nav-section">
                 <div class="up-nav-label">Shopping</div>
                 <div class="up-nav-group<?= $shopOpen ? ' is-open' : '' ?>" data-up-nav-group>
@@ -539,7 +539,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="income-binary.php" data-search="binary income">Binary Income</a>
                     <?php endif; ?>
                     <?php if ($featIncomeReferral): ?>
-                    <a href="income-referral.php" data-search="referral direct income">Referral/Direct Income</a>
+                    <a href="income-referral.php" data-search="referral direct income sponsor">Direct Income</a>
                     <?php endif; ?>
                     <?php if ($featIncomeMatching): ?>
                     <a href="income-matching.php" data-search="matching income">Matching Income</a>
@@ -559,14 +559,14 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <?php if ($featWalletActivate): ?>
                     <a href="wallet-topup-activate.php" data-search="activate member topup">Activate with Topup</a>
                     <?php endif; ?>
-                    <?php if ($featProducts): ?>
+                    <?php if (false && $featProducts): // Product module removed ?>
                     <a href="purchase-product.php" data-search="purchase product shop buy cart">Purchase Product</a>
                     <a href="purchase-cart.php" data-search="cart checkout">Cart / Checkout</a>
                     <a href="purchase-tracking.php" data-search="purchase tracking delivery courier shipment">Purchase Tracking</a>
                     <a href="purchase-report.php" data-search="purchase report orders history">Purchase Report</a>
                     <a href="purchase-invoice.php" data-search="purchase invoice bill">Purchase Invoice</a>
                     <?php endif; ?>
-                    <?php if (count($walletEnabledTypes) >= 2): ?>
+                    <?php if (false && count($walletEnabledTypes) >= 2): // Wallet-to-wallet transfer hidden ?>
                     <a href="wallet-transfer.php" data-search="wallet transfer fund">Wallet Transfer</a>
                     <?php endif; ?>
                     <?php if ($featP2p): ?>

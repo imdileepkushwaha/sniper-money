@@ -231,7 +231,7 @@ if ($flash && $flash['type'] === 'error' && (
 
         <footer class="ulog-foot">
             <?php
-            $showFranchiseLogin = function_exists('feature_enabled') && feature_enabled('feature_franchise_enabled');
+            $showFranchiseLogin = false;
             $regOpen = ops_registration_open();
             ?>
             <?php if ($regOpen || $showFranchiseLogin): ?>

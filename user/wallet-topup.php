@@ -154,7 +154,9 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         <a href="#wtpAdd" class="is-primary">Scan &amp; Add</a>
         <?php if ($sniperOn): ?>
         <a href="invest-fund.php">Invest Fund</a>
+        <?php if (false): // Wallet-to-wallet transfer hidden ?>
         <a href="wallet-transfer.php?to=topup">Transfer</a>
+        <?php endif; ?>
         <?php endif; ?>
         <a href="wallet.php">All wallets</a>
     </div>
@@ -281,7 +283,7 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         <?php if (!$ledgerRows): ?>
             <div class="wm-empty">
                 <strong>No ledger entries yet</strong>
-                <p>Approved add money, admin credit, transfers and invest debits will show here.</p>
+                <p>Approved add money, admin credit and invest debits will show here.</p>
             </div>
         <?php else: ?>
             <div class="wm-list">

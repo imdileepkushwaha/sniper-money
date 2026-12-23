@@ -909,6 +909,9 @@ html[data-theme="dark"] .tv-modal-body textarea {
     border-color: var(--border-strong) !important;
     color: var(--ink-soft) !important;
 }
+html[data-theme="dark"] .dml-reset-hint {
+    color: var(--ink-muted) !important;
+}
 
 /* ---------- Settings layout ---------- */
 html[data-theme="dark"] .settings-nav,
@@ -1842,6 +1845,53 @@ html[data-theme="dark"] .usdt-qr-meta span {
     color: #fda4af;
 }
 html[data-theme="dark"] .usdt-qr-error { color: #fda4af; }
+
+html[data-theme="dark"] .mv-hero,
+html[data-theme="dark"] .mv-child,
+html[data-theme="dark"] .mv-card {
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    color: var(--ink) !important;
+    box-shadow: none !important;
+}
+html[data-theme="dark"] .mv-hero {
+    background:
+        radial-gradient(ellipse 55% 140% at 100% 0%, rgba(225, 29, 72, 0.16), transparent 58%),
+        var(--surface) !important;
+}
+html[data-theme="dark"] .mv-hero-info h2,
+html[data-theme="dark"] .mv-detail strong,
+html[data-theme="dark"] .mv-empty strong,
+html[data-theme="dark"] .mv-child-body strong {
+    color: var(--ink) !important;
+}
+html[data-theme="dark"] .mv-hero-info p,
+html[data-theme="dark"] .mv-detail span,
+html[data-theme="dark"] .mv-empty span,
+html[data-theme="dark"] .mv-child-empty,
+html[data-theme="dark"] .mv-child-head small,
+html[data-theme="dark"] .mv-leg {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="dark"] .mv-id,
+html[data-theme="dark"] .mv-tag.pink {
+    background: var(--brand-soft) !important;
+    color: #fda4af !important;
+}
+html[data-theme="dark"] .mv-tag {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+    color: var(--ink-soft) !important;
+}
+html[data-theme="dark"] .mv-detail,
+html[data-theme="dark"] .mv-child-body,
+html[data-theme="dark"] .mv-child-empty {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .mv-child-body:hover {
+    background: var(--brand-soft) !important;
+}
 
 @media print {
     html[data-theme="dark"] body,

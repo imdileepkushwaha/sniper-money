@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require __DIR__ . '/includes/header.php';
 
 $presets = feature_presets();
+unset($presets['franchise_only'], $presets['product_only'], $presets['product_binary']);
 clear_setting_cache();
 $currentPreset = feature_active_preset_key();
 $presetModified = feature_preset_is_modified($currentPreset);
@@ -49,9 +50,6 @@ $flagKeys = [
     'feature_tpin_enabled' => true,
     'feature_utr_activation_enabled' => true,
     'feature_wallet_topup_enabled' => true,
-    'feature_product_shop_enabled' => true,
-    'feature_product_activates_package' => true,
-    'feature_product_only_activation' => true,
     'feature_binary_income' => true,
     'feature_level_income' => true,
     'feature_referral_income' => true,
@@ -61,20 +59,12 @@ $flagKeys = [
     'feature_withdraw_require_kyc' => false,
     'feature_utility_enabled' => true,
     'feature_reports_enabled' => true,
-    'feature_franchise_enabled' => true,
-    'feature_franchise_only' => false,
     'feature_p2p_transfer_enabled' => true,
     'feature_txn_password_enabled' => true,
     'feature_admin_roles_enabled' => false,
 ];
 $onCount = 0;
 foreach ($flagKeys as $fk => $def) {
-    if ($fk === 'feature_franchise_only') {
-        if (feature_franchise_only()) {
-            $onCount++;
-        }
-        continue;
-    }
     if (feature_enabled($fk, $def)) {
         $onCount++;
     }
@@ -110,7 +100,7 @@ $presetMeta = [
     'hybrid_full' => [
         'tone' => 'rose',
         'ico' => '<circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/><path d="M12 8v4M9 17l3-5 3 5"/>',
-        'tags' => ['Hybrid', 'Packages', 'T-PIN', 'Shop'],
+        'tags' => ['Hybrid', 'Packages', 'T-PIN'],
     ],
     'binary_package_tpin' => [
         'tone' => 'slate',
@@ -127,11 +117,6 @@ $presetMeta = [
         'ico' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4M7 13h6M15 13h2"/>',
         'tags' => ['E-Pin', 'Hybrid'],
     ],
-    'product_binary' => [
-        'tone' => 'teal',
-        'ico' => '<path d="M6 6h15l-1.5 9H8L6 6z"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M6 6L5 3H2"/>',
-        'tags' => ['Shop', 'Binary'],
-    ],
     'unilevel_only' => [
         'tone' => 'sky',
         'ico' => '<circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="14" r="2.5"/><circle cx="18" cy="14" r="2.5"/><circle cx="12" cy="20" r="2.5"/><path d="M12 7.5v4M8 14l4 4 4-4"/>',
@@ -141,16 +126,6 @@ $presetMeta = [
         'tone' => 'indigo',
         'ico' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'tags' => ['Matrix', '3×'],
-    ],
-    'product_only' => [
-        'tone' => 'emerald',
-        'ico' => '<path d="M4 7h16l-1.2 11.2A2 2 0 0116.81 20H7.19a2 2 0 01-1.99-1.8L4 7z"/><path d="M9 7V5a3 3 0 016 0v2"/>',
-        'tags' => ['Shop only'],
-    ],
-    'franchise_only' => [
-        'tone' => 'amber',
-        'ico' => '<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
-        'tags' => ['Franchise'],
     ],
 ];
 $defaultMeta = [
@@ -289,20 +264,18 @@ $defaultMeta = [
                 <?= $secIco('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4M7 13h10"/>') ?>
                 <div>
                     <h3>Activation</h3>
-                    <p>How a member ID becomes active — packages, pins, USDT payment, or shop.</p>
+                    <p>How a member ID becomes active — packages, pins, or USDT payment.</p>
                 </div>
             </div>
             <div class="sa-feat-card-body">
                 <div class="sa-switch-grid" id="saActivationSwitches">
-                    <?= $switch('feature_package_enabled', 'Packages', 'Starter / investment packages for activation (OFF in Product Only)', feature_enabled('feature_package_enabled'), ['data-sa-rail' => 'package']) ?>
-                    <?= $switch('feature_tpin_enabled', 'T-PIN / E-Pin', 'Pin generate, transfer & redeem (OFF in Product Only)', feature_enabled('feature_tpin_enabled'), ['data-sa-rail' => 'tpin']) ?>
-                    <?= $switch('feature_utr_activation_enabled', 'USDT payment', 'Manual USDT hash and screenshot requests (OFF in Product Only)', feature_enabled('feature_utr_activation_enabled'), ['data-sa-rail' => 'utr']) ?>
-                    <?= $switch('feature_wallet_topup_enabled', 'Wallet topup', 'Member topup wallet funding for shopping', feature_enabled('feature_wallet_topup_enabled')) ?>
-                    <?= $switch('feature_product_shop_enabled', 'Product shop', 'Member shopping wallet checkout', feature_enabled('feature_product_shop_enabled'), ['data-sa-rail' => 'shop']) ?>
-                    <?= $switch('feature_product_activates_package', 'Product → activation', 'Paid shop order can activate the member ID', feature_enabled('feature_product_activates_package'), ['data-sa-rail' => 'pact']) ?>
-                    <?= $switch('feature_product_only_activation', 'Product Only activation', 'No starter plans — activate by buying a product at/above the value below', feature_enabled('feature_product_only_activation'), ['data-sa-rail' => 'ponly']) ?>
+                    <?= $switch('feature_package_enabled', 'Packages', 'Starter / investment packages for activation', feature_enabled('feature_package_enabled'), ['data-sa-rail' => 'package']) ?>
+                    <?= $switch('feature_tpin_enabled', 'T-PIN / E-Pin', 'Pin generate, transfer & redeem', feature_enabled('feature_tpin_enabled'), ['data-sa-rail' => 'tpin']) ?>
+                    <?= $switch('feature_utr_activation_enabled', 'USDT payment', 'Manual USDT hash and screenshot requests', feature_enabled('feature_utr_activation_enabled'), ['data-sa-rail' => 'utr']) ?>
+                    <?= $switch('feature_wallet_topup_enabled', 'Wallet topup', 'Member topup wallet funding for invest', feature_enabled('feature_wallet_topup_enabled')) ?>
                 </div>
 
+                <?php if (false): // Product activation value removed ?>
                 <div class="sa-activate-value is-emphasis<?= $productOnlyOn ? ' is-visible' : '' ?>" id="saActivateValueCard"<?= $productOnlyOn ? '' : ' hidden' ?>>
                     <div class="sa-activate-value-head">
                         <div class="sa-activate-value-ico" aria-hidden="true">
@@ -347,6 +320,7 @@ $defaultMeta = [
                 <?php if (!$productOnlyOn): ?>
                 <input type="hidden" name="product_activate_min_amount" id="product_activate_min_amount_keep" value="<?= e(number_format($activateValue, 2, '.', '')) ?>">
                 <?php endif; ?>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -373,7 +347,7 @@ $defaultMeta = [
                 <?= $secIco('<circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>') ?>
                 <div>
                     <h3>Operations</h3>
-                    <p>Withdrawals, KYC, franchise, P2P, and admin roles.</p>
+                    <p>Withdrawals, KYC, P2P, and admin roles.</p>
                 </div>
             </div>
             <div class="sa-feat-card-body">
@@ -383,8 +357,6 @@ $defaultMeta = [
                     <?= $switch('feature_withdraw_require_kyc', 'Withdrawal requires KYC', 'Block withdrawal requests until member KYC is fully approved', feature_enabled('feature_withdraw_require_kyc', false)) ?>
                     <?= $switch('feature_utility_enabled', 'Utility management', 'Geo, banks, news & helpers', feature_enabled('feature_utility_enabled')) ?>
                     <?= $switch('feature_reports_enabled', 'Reports', 'Admin commission & activity reports', feature_enabled('feature_reports_enabled')) ?>
-                    <?= $switch('feature_franchise_enabled', 'Franchisee Master', 'Show Franchisee Master module in Client Admin', feature_enabled('feature_franchise_enabled')) ?>
-                    <?= $switch('feature_franchise_only', 'Franchise Only mode', 'Exclusive Franchise business; MLM packages/network off', feature_franchise_only()) ?>
                     <?= $switch('feature_p2p_transfer_enabled', 'Member P2P Transfer', 'Members can send Income / Topup wallet balance to another member', feature_enabled('feature_p2p_transfer_enabled')) ?>
                     <?= $switch('feature_txn_password_enabled', 'Transaction Password', 'Require a separate transaction password for every P2P transfer', feature_enabled('feature_txn_password_enabled')) ?>
                     <?= $switch('feature_admin_roles_enabled', 'Admin Roles & Sub Admins', 'Client Admin can create roles and extra admin logins with page-wise access', feature_enabled('feature_admin_roles_enabled', false)) ?>

@@ -12,6 +12,10 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
     exit;
 }
 
+// Member wallet-to-wallet transfer stays hidden.
+header('Location: wallet.php');
+exit;
+
 wallet_ensure_schema($pdo);
 if (sniper_plan_enabled()) {
     sniper_plan_ensure_schema($pdo);

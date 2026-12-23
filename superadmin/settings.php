@@ -1056,7 +1056,7 @@ require __DIR__ . '/includes/header.php';
                         <li>Super Admin + Client Admin accounts</li>
                         <li>Root member login (wallets / BV reset to 0)</li>
                         <li>Settings, branding, plan &amp; commission rates</li>
-                        <li>Packages, products, geo, banks, franchise types</li>
+                        <li>Packages, geo, banks</li>
                     </ul>
                 </div>
                 <div class="sa-wipe-panel is-clear">
@@ -1066,7 +1066,7 @@ require __DIR__ . '/includes/header.php';
                         <li>All members except root</li>
                         <li>Wallets, ledger, topups, transfers</li>
                         <li>Income / commissions / withdrawals / closing</li>
-                        <li>T-PIN, KYC, orders, stock purchases, franchisees, logs</li>
+                        <li>T-PIN, KYC, orders, stock purchases, logs</li>
                     </ul>
                 </div>
             </div>

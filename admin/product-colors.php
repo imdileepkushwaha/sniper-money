@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+feature_block_removed_product_admin();
 require_once __DIR__ . '/../includes/utility.php';
 $pageTitle = 'Add Color';
 

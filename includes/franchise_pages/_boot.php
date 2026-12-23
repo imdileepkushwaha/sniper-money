@@ -7,7 +7,13 @@ $FRANCHISE_PANEL = ($FRANCHISE_PANEL ?? 'admin') === 'superadmin' ? 'superadmin'
 $FRANCHISE_ROOT = dirname(__DIR__, 2);
 require_once $FRANCHISE_ROOT . '/config/database.php';
 require_once $FRANCHISE_ROOT . '/includes/utility.php';
+require_once $FRANCHISE_ROOT . '/includes/features.php';
 require_once $FRANCHISE_ROOT . '/includes/franchise.php';
+if (!feature_module_allowed('franchise')) {
+    flash('error', 'This module is not available for your account.');
+    header('Location: ' . ($FRANCHISE_PANEL === 'superadmin' ? '../superadmin/index.php' : 'index.php'));
+    exit;
+}
 franchise_ensure_tables($pdo);
 
 $franchise_role = $FRANCHISE_PANEL;

@@ -195,7 +195,7 @@ require_once __DIR__ . '/../includes/header.php';
                 Levels <?= (int) $levelBase + 1 ?>–<?= (int) $levelMax ?> open only if <?= (int) $levelBase ?> levels unlock within <?= (int) $levelWindow ?> days.
                 One downline can pay an upline at most that downline’s principal.
                 Team booster starts only after Booster 1.
-                Retopup opens after 40 days of ROI, and the next amount must be more than the last invest in multiples of 100.
+                Retopup opens when Daily ROI equals the current package amount, and the next amount must be more than the last invest in multiples of 100.
                 This leaderboard ranks period earnings, and the ROI column shows each member’s current daily rate.
             </p>
             <div class="ear-levels">

@@ -132,6 +132,7 @@ require_once __DIR__ . '/../includes/header.php';
 $effectiveStatus = member_effective_status($member);
 ?>
 
+<div class="mv-page">
 <div class="mv-hero">
     <div class="mv-hero-main">
         <div class="mv-avatar"><?= strtoupper(substr($member['full_name'], 0, 1)) ?></div>
@@ -145,6 +146,8 @@ $effectiveStatus = member_effective_status($member);
             <div class="mv-tags">
                 <?php if ($member['package_name']): ?>
                 <span class="mv-tag pink"><?= e($member['package_name']) ?></span>
+                <?php elseif ($sniperOn): ?>
+                <span class="mv-tag pink"><?= $sniperPlan ? 'Invested' : 'No investment yet' ?></span>
                 <?php endif; ?>
                 <?php if ($member['email']): ?>
                 <span class="mv-tag"><?= e($member['email']) ?></span>
@@ -163,12 +166,12 @@ $effectiveStatus = member_effective_status($member);
         <a href="matrix-tree.php?member=<?= e(urlencode((string) $member['member_id'])) ?>" class="btn btn-outline btn-sm">Matrix Tree</a>
         <?php endif; ?>
         <a href="direct-member-login.php?q=<?= urlencode($member['member_id']) ?>" class="btn btn-outline btn-sm">Login As</a>
-        <a href="members.php" class="btn btn-outline btn-sm">← Back</a>
+        <a href="members.php" class="btn btn-outline btn-sm">Back</a>
     </div>
 </div>
 
 <?php if ($showPackages && empty($member['package_id'])): ?>
-<div class="panel" style="margin-bottom:1rem">
+<div class="panel mv-card mv-activate">
     <div class="panel-header"><h2><?= $productOnlyMode ? 'Activate ID' : 'Activate Package' ?></h2></div>
     <div class="panel-body">
         <?php if ($productOnlyMode): ?>
@@ -225,7 +228,7 @@ $effectiveStatus = member_effective_status($member);
     <div class="mv-kpi g-purple">
         <span class="mv-kpi-label">Open Pairs</span>
         <strong><?= number_format((float)$openMatch['pairs'], 2) ?></strong>
-        <small style="display:block;font-size:0.7rem;font-weight:600;color:#8392ab;margin-top:0.2rem">Match BV <?= number_format((float)$openMatch['matched_bv'], 0) ?></small>
+        <small>Match BV <?= number_format((float)$openMatch['matched_bv'], 0) ?></small>
     </div>
     <?php endif; ?>
     <div class="mv-kpi g-red">
@@ -248,7 +251,9 @@ $effectiveStatus = member_effective_status($member);
     <div class="panel mv-card">
         <div class="panel-header"><h2>Profile Details</h2></div>
         <div class="panel-body">
-            <div class="mv-detail-list">
+            <div class="mv-detail-grid">
+                <div class="mv-detail"><span>Member ID</span><strong><?= e($member['member_id']) ?></strong></div>
+                <div class="mv-detail"><span>Status</span><strong><?= status_badge($effectiveStatus) ?></strong></div>
                 <div class="mv-detail"><span>Username</span><strong><?= e($member['username']) ?></strong></div>
                 <div class="mv-detail"><span>Email</span><strong><?= e($member['email']) ?></strong></div>
                 <div class="mv-detail"><span>Phone</span><strong><?= e($member['phone'] ?: '—') ?></strong></div>
@@ -274,7 +279,9 @@ $effectiveStatus = member_effective_status($member);
                 <div class="mv-detail"><span>Last invest</span><strong><?= currency((float) (($sniperPlan['last_invest_amount'] ?? 0) > 0 ? $sniperPlan['last_invest_amount'] : $sniperPlan['principal_amount'])) ?></strong></div>
                 <div class="mv-detail"><span>Retopup opens</span><strong><?php
                     $retopupAdmin = sniper_plan_retopup_state($sniperPlan);
-                    echo e(!empty($retopupAdmin['unlocked']) ? 'Open now' : date('d M Y', strtotime((string) $retopupAdmin['unlock_date'])));
+                    echo e(!empty($retopupAdmin['unlocked'])
+                        ? 'Open now'
+                        : (strip_tags(currency((float) ($retopupAdmin['roi_earned'] ?? 0))) . ' / ' . strip_tags(currency((float) ($retopupAdmin['roi_target'] ?? 0))) . ' ROI'));
                 ?></strong></div>
                 <div class="mv-detail"><span>Income</span><strong>Active</strong></div>
                 <?php endif; ?>
@@ -292,7 +299,7 @@ $effectiveStatus = member_effective_status($member);
                         <?php if ($member['placement_mid']): ?>
                             <a href="member-view.php?id=<?= (int)$member['placement_db_id'] ?>"><?= e($member['placement_mid'] . ' — ' . $member['placement_name']) ?></a>
                             <?php if (!empty($member['position'])): ?>
-                            <small style="display:block;margin-top:0.2rem;font-weight:600;color:var(--ink-muted)">
+                            <small class="mv-leg">
                                 <?= $showMatrix ? 'Slot ' . e((string) $member['position']) : e(ucfirst((string) $member['position'])) . ' leg' ?>
                             </small>
                             <?php endif; ?>
@@ -359,7 +366,7 @@ $effectiveStatus = member_effective_status($member);
             <?php if (!$matrixKids): ?>
                 <p class="muted">No direct matrix children yet.</p>
             <?php else: ?>
-                <div class="mv-detail-list">
+                <div class="mv-detail-grid">
                     <?php foreach ($matrixKids as $ch): ?>
                     <div class="mv-detail">
                         <span>Slot <?= e((string) ($ch['position'] ?? '—')) ?></span>
@@ -373,19 +380,23 @@ $effectiveStatus = member_effective_status($member);
     <?php endif; ?>
 </div>
 
-<div class="mv-grid">
+<div class="mv-grid mv-history-grid">
     <div class="panel mv-card">
         <div class="panel-header">
             <h2>Commission History</h2>
             <a href="commissions.php" class="btn btn-outline btn-sm">View all</a>
         </div>
+        <?php if (!$commissions): ?>
+            <div class="mv-empty">
+                <strong>No commissions yet</strong>
+                <span>Income credits for this member will show here.</span>
+            </div>
+        <?php else: ?>
         <div class="table-wrap">
             <table class="data">
                 <thead><tr><th>Type</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody>
-                <?php if (!$commissions): ?>
-                    <tr><td colspan="4"><div class="empty-state" style="padding:1.5rem"><strong>No commissions</strong></div></td></tr>
-                <?php else: foreach ($commissions as $c): ?>
+                <?php foreach ($commissions as $c): ?>
                     <tr>
                         <td>
                             <strong><?= e(ucfirst($c['type'])) ?></strong>
@@ -397,10 +408,11 @@ $effectiveStatus = member_effective_status($member);
                         <td><?= status_badge((string) $c['status']) ?></td>
                         <td><span class="muted"><?= app_datetime($c['created_at'], 'd M Y') ?></span></td>
                     </tr>
-                <?php endforeach; endif; ?>
+                <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
     </div>
 
     <div class="panel mv-card">
@@ -408,24 +420,30 @@ $effectiveStatus = member_effective_status($member);
             <h2>Withdrawals</h2>
             <a href="withdrawals.php" class="btn btn-outline btn-sm">View all</a>
         </div>
+        <?php if (!$wdList): ?>
+            <div class="mv-empty">
+                <strong>No withdrawals yet</strong>
+                <span>Withdrawal requests from this member will show here.</span>
+            </div>
+        <?php else: ?>
         <div class="table-wrap">
             <table class="data">
                 <thead><tr><th>Gross</th><th>Net</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody>
-                <?php if (!$wdList): ?>
-                    <tr><td colspan="4"><div class="empty-state" style="padding:1.5rem"><strong>No withdrawals</strong></div></td></tr>
-                <?php else: foreach ($wdList as $w): ?>
+                <?php foreach ($wdList as $w): ?>
                     <tr>
                         <td><strong><?= currency((float)$w['amount']) ?></strong></td>
                         <td><?= currency(wd_net_display($w)) ?></td>
                         <td><?= status_badge((string) $w['status']) ?></td>
                         <td><span class="muted"><?= app_datetime($w['requested_at'], 'd M Y') ?></span></td>
                     </tr>
-                <?php endforeach; endif; ?>
+                <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
     </div>
+</div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

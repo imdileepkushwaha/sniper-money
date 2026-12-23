@@ -97,8 +97,9 @@ function income_types(): array
         $out['salary'] = $all['salary'];
         if (isset($all['referral'])) {
             $out['referral'] = $all['referral'];
-            $out['referral']['label'] = 'Sponsor Income';
-            $out['referral']['short'] = 'Sponsor';
+            $out['referral']['label'] = 'Direct Income';
+            $out['referral']['short'] = 'Direct';
+            $out['referral']['kicker'] = 'Direct members';
             $out['referral']['desc'] = '0.50% daily for 40 days (20% total) from direct joining.';
         }
         if (isset($out['level'])) {
@@ -239,7 +240,7 @@ function income_nav_links(): array
 {
     $links = [
         ['href' => 'income-summary.php', 'label' => 'Summary', 'page' => 'income-summary'],
-        ['href' => 'income-referral.php', 'label' => (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Sponsor' : 'Referral', 'page' => 'income-referral'],
+        ['href' => 'income-referral.php', 'label' => (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Direct' : 'Referral', 'page' => 'income-referral'],
         ['href' => 'income-level.php', 'label' => 'Level', 'page' => 'income-level'],
     ];
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
@@ -259,7 +260,8 @@ function income_display_text(?string $text): string
     }
     $text = (string) preg_replace('/daily\s+trade\s+margin/i', 'Daily ROI', $text);
     $text = (string) preg_replace('/trade\s+margin\s+wallet/i', 'previous wallet', $text);
-    return (string) preg_replace('/trade\s+margin/i', 'Daily ROI', $text);
+    $text = (string) preg_replace('/trade\s+margin/i', 'Daily ROI', $text);
+    return (string) preg_replace('/sponsor\s+income/i', 'Direct income', $text);
 }
 
 function income_sum_types(PDO $pdo, int $memberId, array $types, ?string $status = null): float

@@ -3033,6 +3033,7 @@ html[data-theme="dark"] .tm-chip {
     color: #fda4af !important;
 }
 html[data-theme="dark"] .tm-ava { background: #3f1d24 !important; color: #fda4af !important; }
+html[data-theme="dark"] .tm-depth-hint { color: #94a3b8 !important; }
 
 html[data-theme="dark"] .txm-top h1,
 html[data-theme="dark"] .txm-stat strong,

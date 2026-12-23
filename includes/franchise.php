@@ -3,6 +3,17 @@
  * Franchisee Master — types, franchisees, purchases, stock.
  */
 
+if (PHP_SAPI !== 'cli') {
+    $franchiseScript = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    if (str_contains($franchiseScript, '/franchise/')) {
+        require_once __DIR__ . '/features.php';
+        if (!feature_module_allowed('franchise')) {
+            header('Location: ../index.php');
+            exit;
+        }
+    }
+}
+
 function franchise_ensure_tables(PDO $pdo): void
 {
     static $done = false;

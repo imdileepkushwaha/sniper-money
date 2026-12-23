@@ -81,67 +81,76 @@ $favUrl = function_exists('company_favicon_url') ? company_favicon_url() : null;
 <head>
     <meta charset="UTF-8">
     <?php csrf_boot(); ?>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#061018">
     <title>Admin Login | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/admin.css') ?>">
+    <link rel="stylesheet" href="../assets/css/admin-login.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/admin-login.css') ?>">
     <link rel="stylesheet" href="../assets/css/process-loader.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/process-loader.css') ?>">
 </head>
-<body class="auth-page">
-<div class="auth-shell">
-    <div class="auth-brand" aria-hidden="false">
-        <div class="auth-brand-orb auth-brand-orb-a"></div>
-        <div class="auth-brand-orb auth-brand-orb-b"></div>
-        <div class="auth-brand-inner">
-            <div class="auth-mark">
-                <?php if ($logoUrl): ?>
-                <img src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>" style="width:100%;height:100%;object-fit:contain;border-radius:14px">
-                <?php else: ?>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                <?php endif; ?>
-            </div>
-            <p class="auth-kicker">Admin Panel</p>
-            <h1 class="auth-company"><?= e($company) ?></h1>
-            <p class="auth-tagline">Manage members, commissions, products and payouts from one secure dashboard.</p>
-        </div>
-    </div>
+<body class="alog-body">
+<div class="alog">
+    <div class="alog-hex" aria-hidden="true"></div>
 
-    <div class="auth-panel">
-        <div class="auth-card">
-            <div class="auth-card-head">
-                <h2>Welcome back</h2>
-                <p class="auth-sub">Sign in to continue to your dashboard</p>
+    <div class="alog-shell">
+        <aside class="alog-vault">
+            <div class="alog-orbit" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+                <div class="alog-coin">₮</div>
             </div>
+            <h2>Secure admin vault</h2>
+            <p>Authorize treasury, member accounts and USDT settlement from the control console.</p>
+            <div class="alog-chain">
+                <div><small>Asset</small><strong>USDT</strong></div>
+                <div><small>Chain</small><strong>BEP20</strong></div>
+                <div><small>Access</small><strong>Admin only</strong></div>
+            </div>
+        </aside>
+
+        <main class="alog-panel">
+            <div class="alog-brand">
+                <?php if ($logoUrl): ?>
+                <img class="alog-logo" src="<?= e($logoUrl) ?>" alt="<?= e($company) ?>">
+                <?php else: ?>
+                <span class="alog-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+                </span>
+                <?php endif; ?>
+                <div>
+                    <p class="alog-kicker">Admin console</p>
+                    <h1><?= e($company) ?></h1>
+                </div>
+            </div>
+            <p class="alog-sub">Sign in to open the crypto control console.</p>
 
             <?php if (!empty($flash)): ?>
-                <div class="alert alert-<?= e($flash['type'] === 'success' ? 'success' : ($flash['type'] === 'error' ? 'error' : 'info')) ?> auth-alert"><?= e($flash['message']) ?></div>
+                <div class="alert alert-<?= e($flash['type'] === 'success' ? 'success' : ($flash['type'] === 'error' ? 'error' : 'info')) ?>"><?= e($flash['message']) ?></div>
             <?php endif; ?>
-            <?php if ($error): ?><div class="alert alert-error auth-alert"><?= e($error) ?></div><?php endif; ?>
+            <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
 
             <?php if (!empty($needsSetup)): ?>
-            <div class="alert alert-info auth-alert">
+            <div class="alert alert-info">
                 System is not ready yet. Please contact support if you cannot sign in.
             </div>
             <?php endif; ?>
 
-            <form method="post" autocomplete="off" class="auth-form" data-loader-text="Signing you in…">
-                <div class="auth-field">
+            <form method="post" autocomplete="off" class="alog-form" data-loader-text="Signing you in…">
+                <div class="alog-field">
                     <label for="username">Username</label>
-                    <div class="auth-input">
-                        <span class="auth-input-ico" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        </span>
-                        <input type="text" id="username" name="username" value="<?= e($_POST['username'] ?? '') ?>" placeholder="Enter username" required autofocus>
+                    <div class="alog-input">
+                        <input type="text" id="username" name="username" value="<?= e($_POST['username'] ?? '') ?>" placeholder="Enter username" required>
                     </div>
                 </div>
 
-                <div class="auth-field">
+                <div class="alog-field">
                     <label for="password">Password</label>
-                    <div class="auth-input password-field">
-                        <span class="auth-input-ico" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                        </span>
+                    <div class="alog-input password-field">
                         <input type="password" id="password" name="password" placeholder="Enter password" required>
                         <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
                             <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -150,13 +159,12 @@ $favUrl = function_exists('company_favicon_url') ? company_favicon_url() : null;
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-block auth-submit">
-                    <span>Sign in</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+                <button type="submit" class="alog-submit">
+                    <span>Unlock console</span>
                 </button>
             </form>
-        </div>
-        <p class="auth-foot">&copy; <?= date('Y') ?> <?= e($company) ?></p>
+            <p class="alog-foot">&copy; <?= date('Y') ?> <?= e($company) ?></p>
+        </main>
     </div>
 </div>
 <script>

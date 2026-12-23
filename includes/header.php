@@ -245,7 +245,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <?php endif; ?>
 
-                <?php if ($featProducts && admin_can_any($productPages)): ?>
+                <?php if (false && $featProducts && admin_can_any($productPages)): // Product module removed ?>
                 <div class="nav-group <?= $productOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $productOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">
@@ -271,7 +271,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <?php endif; ?>
 
-                <?php if ($featFranchise && admin_can_any($franchisePages)): ?>
+                <?php if (false && $featFranchise && admin_can_any($franchisePages)): // Franchise module removed ?>
                 <div class="nav-group <?= $franchiseOpen ? 'open' : '' ?>" data-nav-group>
                     <button type="button" class="nav-link nav-group-toggle <?= $franchiseOpen ? 'active' : '' ?>" data-nav-toggle>
                         <span class="nav-link-left">

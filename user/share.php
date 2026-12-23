@@ -38,7 +38,7 @@ $waText = $company . " — Invite & Earn\n\n"
     . "Join with my referral code: " . $memberCode . "\n"
     . "Start from " . $joinMult . " USDT\n"
     . "Daily ROI " . $dailyPct . "%\n"
-    . "Sponsor income 20% (0.50% x 40 days)\n\n"
+    . "Direct income 20% (0.50% x 40 days)\n\n"
     . $inviteUrl;
 $tgText = 'Join me on ' . $company . ' with referral code ' . $memberCode;
 $waUrl = 'https://wa.me/?text=' . rawurlencode($waText);
@@ -57,8 +57,8 @@ require_once __DIR__ . '/includes/header.php';
 
     <section class="shr-hero">
         <h2>Invite Friends to Earn</h2>
-        <p class="shr-commission">Up to <span>20% Sponsor Income</span></p>
-        <p class="shr-lead">Refer friends to <?= e($company) ?> and earn sponsor income for 40 days.</p>
+        <p class="shr-commission">Up to <span>20% Direct Income</span></p>
+        <p class="shr-lead">Refer friends to <?= e($company) ?> and earn direct income for 40 days.</p>
 
         <div class="shr-art" aria-hidden="true">
             <svg viewBox="0 0 320 220" fill="none">

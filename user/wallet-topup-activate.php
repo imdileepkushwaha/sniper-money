@@ -105,7 +105,9 @@ $flash = get_flash();
     </div>
     <div class="up-head-actions">
         <a href="wallet-topup.php" class="up-btn up-btn-outline">Topup Wallet</a>
+        <?php if (false): // Shopping wallet removed with product module ?>
         <a href="wallet-transfer.php" class="up-btn up-btn-outline">Transfer to Shopping</a>
+        <?php endif; ?>
         <a href="register.php?ref=<?= e(urlencode((string) $user['member_id'])) ?>" class="up-btn up-btn-primary" target="_blank" rel="noopener">Add new member</a>
     </div>
 </div>

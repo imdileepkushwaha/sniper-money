@@ -21,6 +21,7 @@ $transfers = wallet_transfer_rows($pdo, $uid, 5);
 $incomeAvail = wallet_income_available($pdo, $user);
 $showWithdrawUi = feature_module_allowed('withdrawals');
 $canTransfer = false;
+if (false) { // Wallet-to-wallet transfer hidden
 foreach (wallet_transfer_allowed_map() as $fromKey => $tos) {
     if (!wallet_enabled((string) $fromKey) || !$tos) {
         continue;
@@ -31,6 +32,7 @@ foreach (wallet_transfer_allowed_map() as $fromKey => $tos) {
             break 2;
         }
     }
+}
 }
 $sniperWalletOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
 $withdrawWalletKey = '';
@@ -150,17 +152,22 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
     </section>
 
     <?php
-    $activityTab = (string) ($_GET['tab'] ?? 'ledger');
-    if (!in_array($activityTab, ['ledger', 'transfers'], true)) {
-        $activityTab = 'ledger';
+    $activityTab = 'ledger';
+    if (false) { // Wallet-to-wallet transfer history hidden
+        $activityTab = (string) ($_GET['tab'] ?? 'ledger');
+        if (!in_array($activityTab, ['ledger', 'transfers'], true)) {
+            $activityTab = 'ledger';
+        }
     }
     ?>
+    <?php if (false): // Wallet-to-wallet transfer tabs hidden ?>
     <div class="wm-tabs" id="wmActivityTabs" role="tablist" aria-label="Wallet activity">
         <button type="button" class="wm-tab<?= $activityTab === 'ledger' ? ' is-on' : '' ?>" role="tab" id="wmTabLedger" aria-controls="wmPanelLedger" aria-selected="<?= $activityTab === 'ledger' ? 'true' : 'false' ?>" data-wm-tab="ledger">Recent ledger</button>
         <button type="button" class="wm-tab<?= $activityTab === 'transfers' ? ' is-on' : '' ?>" role="tab" id="wmTabTransfers" aria-controls="wmPanelTransfers" aria-selected="<?= $activityTab === 'transfers' ? 'true' : 'false' ?>" data-wm-tab="transfers">Recent transfers</button>
     </div>
+    <?php endif; ?>
 
-    <section class="wm-card up-match-card" role="tabpanel" id="wmPanelLedger" aria-labelledby="wmTabLedger"<?= $activityTab === 'ledger' ? '' : ' hidden' ?>>
+    <section class="wm-card up-match-card" role="tabpanel" id="wmPanelLedger" aria-labelledby="wmTabLedger">
         <?php user_panel_head('green', 'Activity', 'Recent ledger', 'list', '<a href="' . (wallet_enabled('income') ? 'wallet-income.php' : 'transaction-report.php') . '" class="wm-mini">' . (wallet_enabled('income') ? 'View income' : 'All transactions') . '</a>'); ?>
         <div class="up-panel-body">
         <?php if (!$recent): ?>
@@ -192,6 +199,7 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         </div>
     </section>
 
+    <?php if (false): // Wallet-to-wallet transfer history hidden ?>
     <section class="wm-card up-match-card" role="tabpanel" id="wmPanelTransfers" aria-labelledby="wmTabTransfers"<?= $activityTab === 'transfers' ? '' : ' hidden' ?>>
         <?php user_panel_head('gold', 'Moves', 'Recent transfers', 'swap', $canTransfer ? '<a href="wallet-transfer.php" class="wm-mini">New transfer</a>' : ''); ?>
         <div class="up-panel-body">
@@ -217,7 +225,9 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
         <?php endif; ?>
         </div>
     </section>
+    <?php endif; ?>
 </div>
+<?php if (false): // Wallet-to-wallet transfer tabs hidden ?>
 <script>
 (function () {
     var tabsRoot = document.getElementById('wmActivityTabs');
@@ -247,4 +257,5 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
     });
 })();
 </script>
+<?php endif; ?>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

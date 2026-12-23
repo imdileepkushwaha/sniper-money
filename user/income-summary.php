@@ -141,8 +141,8 @@ unset($incomeLink);
             <a href="income-referral.php" class="inm-link tone-green">
                 <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('referral') ?></span>
                 <span>
-                    <strong><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Sponsor income' : 'Referral income' ?></strong>
-                    <small><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Daily sponsor credits' : 'Direct sponsor credits' ?></small>
+                    <strong><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Direct income' : 'Referral income' ?></strong>
+                    <small><?= (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) ? 'Daily direct credits' : 'Direct sponsor credits' ?></small>
                 </span>
                 <b><?= currency(income_sum($pdo, $uid, 'referral', 'paid') + income_sum($pdo, $uid, 'referral', 'pending')) ?></b>
             </a>

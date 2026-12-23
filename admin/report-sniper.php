@@ -129,8 +129,8 @@ if ($tab === 'sponsor') {
     }
     $stats = [
         ['Plan members', (string) count($repurchaseRows), 'Matching rows', 'g-blue', 'users'],
-        ['Retopup open', (string) $openNow, '40-day ROI complete', 'g-green', 'check'],
-        ['Retopup locked', (string) $locked, 'Waiting for 40 days', 'g-orange', 'clock'],
+        ['Retopup open', (string) $openNow, 'Package ROI complete', 'g-green', 'check'],
+        ['Retopup locked', (string) $locked, 'Waiting for package ROI', 'g-orange', 'clock'],
         ['Principal', strip_tags(currency($principal)), 'Active fund total', 'g-navy', 'cash'],
     ];
 }
@@ -145,7 +145,7 @@ $icons = [
 $tabMeta = [
     'sponsor' => ['Sponsor schedule', 'Daily sponsor income from each joining', 'is-blue'],
     'salary' => ['Salary awards', 'Weekly salary slabs and remaining weeks', 'is-gold'],
-    'repurchase' => ['Retopup window', 'Last invest, principal, and retopup open date', 'is-coral'],
+    'repurchase' => ['Retopup window', 'Last invest, principal, and Daily ROI progress', 'is-coral'],
 ];
 $head = $tabMeta[$tab];
 $queryBase = 'report-sniper.php?tab=' . rawurlencode($tab);
@@ -277,7 +277,7 @@ $progressCell = static function (int $done, int $total): string {
                         <th>Rate</th>
                         <th>Levels open</th>
                         <th>Last invest</th>
-                        <th>Retopup opens</th>
+                        <th>ROI progress</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -294,7 +294,9 @@ $progressCell = static function (int $done, int $total): string {
                         <td><?= e(rtrim(rtrim(number_format((float) $r['margin_rate'], 4, '.', ''), '0'), '.')) ?>%</td>
                         <td><span class="snr-levels"><?= (int) $r['levels_open'] ?></span></td>
                         <td class="snr-date"><?= currency($lastInvest) ?></td>
-                        <td class="snr-date"><?= $dateCell((string) ($retopupRow['unlock_date'] ?? '')) ?></td>
+                        <td class="snr-date"><?= !empty($retopupRow['unlocked'])
+                            ? 'Open now'
+                            : (currency((float) ($retopupRow['roi_earned'] ?? 0)) . ' / ' . currency((float) ($retopupRow['roi_target'] ?? 0))) ?></td>
                         <td><?= status_badge(!empty($retopupRow['unlocked']) ? 'active' : 'pending') ?></td>
                     </tr>
                 <?php endforeach; endif; ?>

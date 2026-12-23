@@ -83,13 +83,14 @@ $activeCount = count(array_filter($downline, static fn ($m) => member_is_active(
     </nav>
 
     <section class="tm-card up-match-card">
-        <?php user_panel_head('blue', 'Depth', 'Show levels', 'levels'); ?>
+        <?php user_panel_head('blue', 'Depth', 'Show up to', 'levels'); ?>
         <div class="up-panel-body">
         <form method="get" class="tm-levels">
             <?php foreach ([5, 8, 10, 12, 15, 20] as $n): ?>
-                <button type="submit" name="max" value="<?= $n ?>" class="<?= $maxLevel === $n ? 'is-on' : '' ?>">L<?= $n ?></button>
+                <button type="submit" name="max" value="<?= $n ?>" class="<?= $maxLevel === $n ? 'is-on' : '' ?>">Up to <?= $n ?></button>
             <?php endforeach; ?>
         </form>
+        <p class="tm-depth-hint">All levels up to the selected number are shown.</p>
         </div>
     </section>
 

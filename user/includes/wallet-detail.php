@@ -77,11 +77,13 @@ if ($canWithdraw) {
 
 $transferMap = wallet_transfer_allowed_map();
 $canTransfer = false;
+if (false) { // Wallet-to-wallet transfer hidden
 foreach ($transferMap[$walletKey] ?? [] as $dest) {
     if (isset($enabled[$dest])) {
         $canTransfer = true;
         break;
     }
+}
 }
 
 $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>';
@@ -177,7 +179,7 @@ $heroTitle = (string) $meta['label'];
         <?php if (!$incomeRows): ?>
             <div class="wm-empty">
                 <strong>No income yet</strong>
-                <p>Daily ROI, sponsor, level and salary credits will show here.</p>
+                <p>Daily ROI, direct, level and salary credits will show here.</p>
             </div>
         <?php else: ?>
             <div class="wm-list">

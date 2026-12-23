@@ -91,7 +91,7 @@ function feature_presets(): array
     return [
         'hybrid_full' => [
             'label' => 'Hybrid Full',
-            'description' => 'Binary + Level, Package, T-PIN, Products, USDT payment, Wallet — everything on.',
+            'description' => 'Binary + Level, Package, T-PIN, USDT payment, Wallet — everything on.',
             'settings' => [
                 'plan_mode' => 'hybrid',
                 'feature_package_enabled' => '1',
@@ -114,7 +114,7 @@ function feature_presets(): array
         ],
         'binary_package_tpin' => [
             'label' => 'Binary + Package + T-PIN',
-            'description' => 'Classic binary MLM. No product shop. Activate via package / T-PIN.',
+            'description' => 'Classic binary MLM. Activate via package / T-PIN.',
             'settings' => [
                 'plan_mode' => 'binary',
                 'feature_package_enabled' => '1',
@@ -158,7 +158,7 @@ function feature_presets(): array
         ],
         'epin_company' => [
             'label' => 'E-Pin / T-PIN Company',
-            'description' => 'Hybrid income. T-PIN required style; product shop off.',
+            'description' => 'Hybrid income. T-PIN required style.',
             'settings' => [
                 'plan_mode' => 'hybrid',
                 'feature_package_enabled' => '1',
@@ -323,26 +323,7 @@ function feature_ensure_defaults(PDO $pdo): void
     // Do NOT rewrite flags just because the checkbox was left on — that was wiping
     // ON/OFF saves after switching to another plan.
     try {
-        if (setting('feature_preset', '') === 'product_only') {
-            feature_save($pdo, 'feature_product_only_activation', '1');
-            feature_save($pdo, 'feature_product_shop_enabled', '1');
-            feature_save($pdo, 'feature_product_activates_package', '1');
-            feature_save($pdo, 'feature_package_enabled', '0');
-            feature_save($pdo, 'feature_tpin_enabled', '0');
-            feature_save($pdo, 'feature_utr_activation_enabled', '0');
-        } elseif (setting('feature_preset', '') === 'franchise_only') {
-            feature_save($pdo, 'feature_franchise_only', '1');
-            feature_save($pdo, 'feature_franchise_enabled', '1');
-            feature_save($pdo, 'feature_package_enabled', '0');
-            feature_save($pdo, 'feature_tpin_enabled', '0');
-            feature_save($pdo, 'feature_utr_activation_enabled', '0');
-            feature_save($pdo, 'feature_wallet_topup_enabled', '0');
-            feature_save($pdo, 'feature_product_shop_enabled', '1');
-            feature_save($pdo, 'feature_binary_income', '0');
-            feature_save($pdo, 'feature_level_income', '0');
-            feature_save($pdo, 'feature_referral_income', '0');
-            feature_save($pdo, 'feature_matching_income', '0');
-        }
+        // Product system stays off for this install.
     } catch (Throwable $e) {
         // ignore
     }
@@ -350,6 +331,14 @@ function feature_ensure_defaults(PDO $pdo): void
 
 function feature_enabled(string $key, bool $default = true): bool
 {
+    if (in_array($key, [
+        'feature_product_shop_enabled',
+        'feature_product_activates_package',
+        'feature_product_only_activation',
+        'feature_wallet_shopping_enabled',
+    ], true)) {
+        return false;
+    }
     $defaults = feature_defaults();
     $fallback = array_key_exists($key, $defaults) ? $defaults[$key] : ($default ? '1' : '0');
     $val = strtolower(trim((string) setting($key, $fallback)));
@@ -394,7 +383,7 @@ function client_packages_locked(): bool
 function feature_apply_preset(PDO $pdo, string $presetKey, ?array $overrides = null): bool
 {
     $presets = feature_presets();
-    if (!isset($presets[$presetKey])) {
+    if (in_array($presetKey, ['franchise_only', 'product_only', 'product_binary'], true) || !isset($presets[$presetKey])) {
         return false;
     }
 
@@ -414,6 +403,7 @@ function feature_apply_preset(PDO $pdo, string $presetKey, ?array $overrides = n
     // Keep legacy closing/income settings aligned
     feature_save($pdo, 'binary_income_enabled', ($settings['feature_binary_income'] ?? '0') === '1' ? '1' : '0');
     feature_save($pdo, 'level_income_enabled', ($settings['feature_level_income'] ?? '0') === '1' ? '1' : '0');
+    feature_force_product_off($pdo);
 
     clear_setting_cache();
     return true;
@@ -521,8 +511,8 @@ function feature_save_from_post(PDO $pdo, array $post): void
         feature_save($pdo, $key, isset($post[$key]) ? '1' : '0');
     }
 
-    $productOnly = isset($post['feature_product_only_activation']);
-    $franchiseOnly = isset($post['feature_franchise_only']);
+    $productOnly = false;
+    $franchiseOnly = false;
 
     if ($franchiseOnly) {
         feature_save($pdo, 'feature_franchise_only', '1');
@@ -608,6 +598,7 @@ function feature_save_from_post(PDO $pdo, array $post): void
         feature_save($pdo, 'feature_preset', 'custom');
     }
 
+    feature_force_product_off($pdo);
     clear_setting_cache();
 }
 
@@ -622,7 +613,7 @@ function feature_admin_page_map(): array
         'binary-closing' => 'binary_closing',
         'report-binary-closing' => 'binary_closing',
         'packages' => 'packages',
-        'package-assign-products' => 'packages',
+        'package-assign-products' => 'products',
         'activations' => 'activations',
         'tpin' => 'tpin',
         'tpin-transfer' => 'tpin',
@@ -665,6 +656,8 @@ function feature_admin_page_map(): array
         'franchisee-purchase' => 'franchise',
         'franchisee-purchase-report' => 'franchise',
         'franchisee-stock' => 'franchise',
+        'franchisee-wallet' => 'franchise',
+        'direct-franchise-login' => 'franchise',
     ];
 }
 
@@ -749,7 +742,7 @@ function feature_module_allowed(string $module): bool
             // Hide completely in Product Only; respect Super Admin T-PIN switch otherwise
             return feature_enabled('feature_tpin_enabled') && !feature_product_only_activation();
         case 'products':
-            return feature_enabled('feature_product_shop_enabled');
+            return false;
         case 'wallet_income':
             if (feature_enabled('feature_wallet_income_enabled')) {
                 return true;
@@ -764,7 +757,7 @@ function feature_module_allowed(string $module): bool
         case 'wallet_topup':
             return feature_enabled('feature_wallet_topup_enabled');
         case 'wallet_shopping':
-            return feature_enabled('feature_wallet_shopping_enabled');
+            return false;
         case 'wallet_activate':
             return feature_enabled('feature_wallet_topup_enabled')
                 && (
@@ -782,7 +775,7 @@ function feature_module_allowed(string $module): bool
         case 'reports':
             return feature_enabled('feature_reports_enabled');
         case 'franchise':
-            return feature_enabled('feature_franchise_enabled');
+            return false;
         case 'p2p':
             return feature_enabled('feature_p2p_transfer_enabled');
         case 'txn_password':
@@ -841,12 +834,12 @@ function feature_summary(): array
         'utr' => feature_enabled('feature_utr_activation_enabled'),
         'wallet_income' => feature_enabled('feature_wallet_income_enabled'),
         'wallet_topup' => feature_enabled('feature_wallet_topup_enabled'),
-        'wallet_shopping' => feature_enabled('feature_wallet_shopping_enabled'),
-        'products' => feature_enabled('feature_product_shop_enabled'),
-        'franchise' => feature_enabled('feature_franchise_enabled'),
-        'franchise_only' => feature_franchise_only(),
-        'product_activates' => feature_enabled('feature_product_activates_package'),
-        'product_only' => feature_product_only_activation(),
+        'wallet_shopping' => false,
+        'products' => false,
+        'franchise' => false,
+        'franchise_only' => false,
+        'product_activates' => false,
+        'product_only' => false,
         'product_min_amount' => product_activate_min_amount(),
         'referral' => feature_enabled('feature_referral_income'),
         'matching' => feature_enabled('feature_matching_income'),
@@ -1038,9 +1031,27 @@ function feature_activation_pay_modes(): array
 /** True when ID activates only via product purchase (no package/UTR/T-PIN/wallet activate). */
 function feature_product_only_activation(): bool
 {
-    return feature_enabled('feature_product_only_activation')
-        && feature_enabled('feature_product_activates_package')
-        && feature_enabled('feature_product_shop_enabled');
+    return false;
+}
+
+/** Keep product shop and shopping wallet flags off. */
+function feature_force_product_off(PDO $pdo): void
+{
+    foreach ([
+        'feature_product_shop_enabled',
+        'feature_product_activates_package',
+        'feature_product_only_activation',
+        'feature_wallet_shopping_enabled',
+    ] as $key) {
+        feature_save($pdo, $key, '0');
+    }
+}
+
+/** Stop admin product pages before they change catalog data. */
+function feature_block_removed_product_admin(): void
+{
+    require_admin();
+    feature_guard_admin_page();
 }
 
 /**
@@ -1049,7 +1060,7 @@ function feature_product_only_activation(): bool
  */
 function feature_admin_member_add_shows_package(): bool
 {
-    if (feature_product_only_activation() || feature_enabled('feature_product_activates_package')) {
+    if (feature_product_only_activation()) {
         return false;
     }
     return feature_module_allowed('packages');
@@ -1058,8 +1069,7 @@ function feature_admin_member_add_shows_package(): bool
 /** True when install is configured for Franchise Only mode. */
 function feature_franchise_only(): bool
 {
-    return feature_enabled('feature_franchise_only', false)
-        || setting('feature_preset', '') === 'franchise_only';
+    return false;
 }
 
 /** Minimum product unit price required to activate (0 = any linked product). */

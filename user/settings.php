@@ -107,7 +107,7 @@ $teamHref = 'my-direct.php';
             </span>
             <span class="stg-copy">
                 <strong>Share to friends</strong>
-                <small>Invite friends and earn sponsor income</small>
+                <small>Invite friends and earn direct income</small>
             </span>
             <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </a>
@@ -118,7 +118,7 @@ $teamHref = 'my-direct.php';
             </span>
             <span class="stg-copy">
                 <strong>Retopup</strong>
-                <small>Opens after 40 days of ROI</small>
+                <small>Opens when Daily ROI equals package</small>
             </span>
             <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </a>
