@@ -177,7 +177,7 @@ function wallet_types(): array
             'short' => 'Topup',
             'column' => 'topup_wallet_balance',
             'page' => 'wallet-topup.php',
-            'desc' => 'Add money (UTR proof), activate members, or transfer to Shopping.',
+            'desc' => 'Add money with USDT payment proof, activate members, or transfer to Shopping.',
             'tone' => 'blue',
             'feature' => 'feature_wallet_topup_enabled',
             'core' => true,
@@ -205,10 +205,16 @@ function wallet_types(): array
     unset($meta);
 
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
-        $base['income']['desc'] = 'Sponsor, level and salary income. Withdraw any day.';
-        if (trim((string) setting('wallet_name_income', '')) === '') {
-            $base['income']['label'] = 'Working Wallet';
-            $base['income']['short'] = 'Working';
+        $base['income']['desc'] = 'Daily ROI, sponsor, level and salary income. Withdraw any day.';
+        $incomeName = trim((string) setting('wallet_name_income', ''));
+        if ($incomeName === '' || strcasecmp($incomeName, 'Working Wallet') === 0) {
+            $base['income']['label'] = 'Income Wallet';
+            $base['income']['short'] = 'Income';
+        }
+        $base['topup']['desc'] = 'Add money by USDT scan or admin credit. Use only for invest. This balance cannot be withdrawn.';
+        if (trim((string) setting('wallet_name_topup', '')) === '') {
+            $base['topup']['label'] = 'Topup Wallet';
+            $base['topup']['short'] = 'Topup';
         }
     }
 
@@ -273,6 +279,16 @@ function wallet_enabled(string $type): bool
         }
         return $on;
     }
+    $sniperFile = __DIR__ . '/sniper_plan.php';
+    if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+        require_once $sniperFile;
+    }
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()
+        && function_exists('sniper_plan_trade_wallet')
+        && $type === sniper_plan_trade_wallet()
+    ) {
+        return false;
+    }
     return ($types[$type]['custom_enabled'] ?? '0') === '1';
 }
 
@@ -311,7 +327,7 @@ function wallet_schema_widen_varchar(PDO $pdo, string $table, string $column, st
 function wallet_ensure_schema(PDO $pdo): void
 {
     static $done = false;
-    if ($done) {
+    if ($done || $pdo->inTransaction()) {
         return;
     }
 
@@ -623,12 +639,26 @@ function wallet_transfer_allowed_map(): array
     foreach ($customKeys as $ck) {
         $map[$ck] = ['shopping'];
     }
+    $sniperFile = __DIR__ . '/sniper_plan.php';
+    if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+        require_once $sniperFile;
+    }
+    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+        // Income can move to Topup for invest. Topup cannot move out.
+        $map['income'] = wallet_enabled('topup') ? ['topup'] : [];
+        $map['topup'] = [];
+        $map['shopping'] = [];
+        foreach ($customKeys as $ck) {
+            $map[$ck] = [];
+        }
+    }
     return $map;
 }
 
 /**
  * Transfer between own wallets.
  * Core: income → topup/shopping/custom, topup → shopping/custom, custom → shopping.
+ * Sniper: income → topup only; topup cannot transfer out.
  * @return array{ok:bool,error:?string,transfer_id:?int}
  */
 function wallet_transfer(PDO $pdo, int $memberId, string $from, string $to, float $amount, ?string $note = null): array
@@ -739,7 +769,12 @@ function wallet_p2p_source_types(): array
     if (wallet_enabled('income')) {
         $out[] = 'income';
     }
-    if (wallet_enabled('topup')) {
+    $sniperFile = __DIR__ . '/sniper_plan.php';
+    if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
+        require_once $sniperFile;
+    }
+    $sniperOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
+    if (!$sniperOn && wallet_enabled('topup')) {
         $out[] = 'topup';
     }
     return $out;
@@ -1045,6 +1080,10 @@ function wallet_ref_label(string $refType): string
         'p2p_reversal' => 'P2P Reversal',
         'admin_credit' => 'Admin Credit',
         'admin_debit' => 'Admin Debit',
+        'admin_shift_in' => 'Moved to Topup',
+        'admin_shift_out' => 'Moved from Income',
+        'trade_merge_out' => 'Moved to Income',
+        'trade_merge_in' => 'Daily ROI moved in',
         'activation' => 'Activation',
         'activation_refund' => 'Activation Refund',
         'topup_request' => 'Topup Request',

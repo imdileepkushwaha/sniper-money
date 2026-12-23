@@ -208,7 +208,7 @@ $backupCfg = ops_backup_config();
 $token = ops_backup_ensure_token($pdo);
 $backupCfg = ops_backup_config();
 $nextBackup = ops_backup_next_run($backupCfg);
-$cronUrl = rtrim(APP_URL, '/') . '/cron/auto-backup.php?token=' . urlencode($token);
+$cronUrl = rtrim(APP_URL, '/') . '/cron/auto-backup.php';
 $backupFiles = ops_backup_list();
 $currencySym = currency_symbol();
 $subCount = ops_sub_admin_count($pdo);
@@ -482,7 +482,7 @@ require __DIR__ . '/includes/header.php';
         <div class="form-group">
             <label>Cron URL</label>
             <input type="text" readonly value="<?= e($cronUrl) ?>" onclick="this.select()">
-            <span class="sa-field-hint">Example crontab: <code>58 23 * * * curl -fsS "<?= e($cronUrl) ?>"</code></span>
+            <span class="sa-field-hint">Example crontab: <code>58 23 * * * curl -fsS -X POST -H "X-Cron-Token: <?= e($token) ?>" "<?= e($cronUrl) ?>"</code></span>
         </div>
         <div class="sa-form-actions">
             <button type="submit" class="btn btn-primary">Save backup schedule</button>

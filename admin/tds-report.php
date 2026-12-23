@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+header('Location: reports.php');
+exit;
 require_once __DIR__ . '/../includes/withdrawal.php';
 require_once __DIR__ . '/../includes/report_helpers.php';
 $pageTitle = 'TDS Report';

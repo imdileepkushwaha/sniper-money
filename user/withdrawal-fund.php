@@ -17,14 +17,14 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 $uid = (int) $user['id'];
 $errors = [];
 $sniperOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
+if ($sniperOn) {
+    sniper_plan_ensure_schema($pdo);
+}
 $workingKey = $sniperOn ? sniper_plan_working_wallet() : 'income';
 $tradeKey = $sniperOn ? sniper_plan_trade_wallet() : '';
 $walletChoices = [];
 if (wallet_enabled($workingKey)) {
-    $walletChoices[$workingKey] = $sniperOn ? 'Working Wallet' : 'Income Wallet';
-}
-if ($sniperOn && $tradeKey !== '' && $tradeKey !== $workingKey && wallet_enabled($tradeKey)) {
-    $walletChoices[$tradeKey] = 'Trade Margin Wallet';
+    $walletChoices[$workingKey] = 'Income Wallet';
 }
 if (!$walletChoices) {
     flash('error', 'No wallet is available for withdrawal.');
@@ -56,7 +56,6 @@ foreach (array_keys($walletChoices) as $choiceKey) {
     $choiceBalances[$choiceKey] = (float) wallet_balance($pdo, $uid, $choiceKey);
 }
 $lastPayout = wd_last_usdt_payout($pdo, $uid);
-$tdsPct = wd_tds_percent();
 $feePct = wd_fee_percent($selectedWallet);
 $sampleBreak = wd_calc_breakdown($pdo, max($minAmt, 1000), $selectedWallet);
 $kycGate = wd_kyc_gate_check($pdo, $uid);
@@ -66,12 +65,12 @@ $dayOk = !$sniperOn || sniper_plan_withdraw_day_ok($selectedWallet);
 $allowedMethods = array_keys(wd_usdt_networks());
 $form = [
     'amount' => $_POST['amount'] ?? '',
-    'payment_method' => wd_normalize_usdt_network((string) ($_POST['payment_method'] ?? ($lastPayout['network'] ?? 'TRC20'))),
+    'payment_method' => 'BEP20',
     'account_details' => wd_normalize_usdt_address((string) ($_POST['wallet_address'] ?? ($lastPayout['address'] ?? ''))),
     'wallet_type' => $selectedWallet,
 ];
 if (!in_array($form['payment_method'], $allowedMethods, true)) {
-    $form['payment_method'] = 'TRC20';
+    $form['payment_method'] = 'BEP20';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -83,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = $kycGate['message'];
     } else {
         $amount = function_exists('app_parse_money') ? app_parse_money($_POST['amount'] ?? 0) : (float) ($_POST['amount'] ?? 0);
-        $method = wd_normalize_usdt_network((string) ($_POST['payment_method'] ?? ''));
+        $method = 'BEP20';
         $details = wd_normalize_usdt_address((string) ($_POST['wallet_address'] ?? ''));
         $form['payment_method'] = $method !== '' ? $method : $form['payment_method'];
         $form['account_details'] = $details;
@@ -113,9 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$dayOk) {
-            $errors[] = $selectedWallet === $tradeKey
-                ? 'Trade Margin Wallet can be withdrawn only on Saturday and Sunday.'
-                : 'This wallet cannot be withdrawn today.';
+            $errors[] = 'This wallet cannot be withdrawn today.';
         }
         if ($amount <= 0) {
             $errors[] = 'Enter a valid withdrawal amount.';
@@ -185,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $form = [
             'amount' => (string) ($_POST['amount'] ?? ''),
-            'payment_method' => $method !== '' ? $method : 'TRC20',
+            'payment_method' => 'BEP20',
             'account_details' => $details,
             'wallet_type' => $selectedWallet,
         ];
@@ -218,7 +215,7 @@ require_once __DIR__ . '/includes/header.php';
             <div class="wdf-hero-copy">
                 <small>Available to withdraw</small>
                 <strong><?= currency($available) ?></strong>
-                <p><?= e($walletChoices[$selectedWallet] ?? 'Wallet') ?> · <?= $selectedWallet === $tradeKey ? 'Sat–Sun, no fee' : ('Every day, ' . e($feeLabel) . '% fee') ?></p>
+                <p><?= e($walletChoices[$selectedWallet] ?? 'Wallet') ?> · Every day, <?= e($feeLabel) ?>% fee</p>
             </div>
         </div>
         <div class="wdf-hero-meta">
@@ -266,9 +263,7 @@ require_once __DIR__ . '/includes/header.php';
 
     <?php if (!$dayOk): ?>
         <div class="up-alert up-alert-err">
-            <?= $selectedWallet === $tradeKey
-                ? 'Trade Margin withdraw is open Saturday–Sunday only.'
-                : 'This wallet cannot be withdrawn today.' ?>
+            This wallet cannot be withdrawn today.
         </div>
     <?php elseif ($maxPayable + 0.00001 < $minAmt): ?>
         <div class="up-alert up-alert-info">Available balance is below the minimum withdrawal of <?= currency($minAmt) ?>.</div>
@@ -325,23 +320,12 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="wdf-field">
                     <span class="wdf-label">USDT network</span>
                     <div class="wdf-methods" role="radiogroup" aria-label="USDT network">
-                        <?php
-                        $methods = [
-                            'TRC20' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/></svg>',
-                            'BEP20' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/></svg>',
-                            'ERC20' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 9-7 9-7-9 7-9z"/></svg>',
-                        ];
-                        foreach ($methods as $opt => $ico):
-                            $checked = $form['payment_method'] === $opt;
-                        ?>
-                            <label class="wdf-method<?= $checked ? ' is-on' : '' ?>">
-                                <input type="radio" name="payment_method" value="<?= e($opt) ?>"
-                                       <?= $checked ? 'checked' : '' ?>
-                                       <?= $formLocked ? 'disabled' : '' ?> required>
-                                <span class="wdf-method-ico" aria-hidden="true"><?= $ico ?></span>
-                                <span><?= e($opt) ?></span>
-                            </label>
-                        <?php endforeach; ?>
+                        <label class="wdf-method is-on">
+                            <input type="radio" name="payment_method" value="BEP20" checked
+                                   <?= $formLocked ? 'disabled' : '' ?> required>
+                            <span class="wdf-method-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/></svg></span>
+                            <span>BEP20</span>
+                        </label>
                     </div>
                 </div>
 
@@ -352,14 +336,13 @@ require_once __DIR__ . '/includes/header.php';
                     </label>
                     <input class="wdf-address" type="text" id="wallet_address" name="wallet_address"
                            value="<?= e($form['account_details']) ?>"
-                           placeholder="<?= $form['payment_method'] === 'TRC20' ? 'T…' : '0x…' ?>"
+                           placeholder="0x…"
                            autocomplete="off" spellcheck="false" required <?= $formLocked ? 'disabled' : '' ?>>
-                    <small class="wdf-hint" id="wdAddrHint"><?= $form['payment_method'] === 'TRC20' ? 'TRC20 address starts with T.' : 'BEP20 and ERC20 addresses start with 0x.' ?></small>
+                    <small class="wdf-hint" id="wdAddrHint">BEP20 address starts with 0x.</small>
                 </div>
 
                 <div class="wdf-break" id="wdBreak">
                     <div><span>Gross request</span><strong id="wdGross">—</strong></div>
-                    <div><span>TDS (<?= e(rtrim(rtrim(number_format($tdsPct, 2, '.', ''), '0'), '.')) ?>%)</span><strong id="wdTds">—</strong></div>
                     <div><span>Admin charges (<?= e($feeLabel) ?>%)</span><strong id="wdFee">—</strong></div>
                     <div><span>Other deductions</span><strong id="wdOther">—</strong></div>
                     <div class="is-net"><span>You receive</span><strong id="wdNet">—</strong></div>
@@ -391,7 +374,7 @@ require_once __DIR__ . '/includes/header.php';
         <div class="up-panel-body">
             <div class="wdf-tips">
                 <div><strong>Pending locks balance</strong><small>Open requests reduce the available amount</small></div>
-                <div><strong>Match the network</strong><small>TRC20, BEP20, and ERC20 addresses are different</small></div>
+                <div><strong>Use BEP20</strong><small>Send and receive only on the BEP20 network</small></div>
                 <div><strong>Track every request</strong><small>Tx hash appears in Withdrawal Report after payout</small></div>
             </div>
             <a href="withdrawal-report.php" class="wdf-kyc">
@@ -405,7 +388,6 @@ require_once __DIR__ . '/includes/header.php';
 (function () {
     var maxBtn = document.getElementById('wdMaxBtn');
     var amount = document.getElementById('amount');
-    var tdsPct = <?= json_encode($tdsPct) ?>;
     var feePct = <?= json_encode($feePct) ?>;
     var otherPct = <?= json_encode((float) ($sampleBreak['other_percent'] ?? 0)) ?>;
     var otherFixed = <?= json_encode((float) ($sampleBreak['other_fixed'] ?? 0)) ?>;
@@ -416,15 +398,12 @@ require_once __DIR__ . '/includes/header.php';
     }
     function refreshBreak() {
         var g = parseFloat(amount && amount.value ? amount.value : '0') || 0;
-        var tds = Math.round(g * tdsPct * 100) / 10000;
-        tds = Math.round(tds * 100) / 100;
         var fee = Math.round(g * feePct * 100) / 10000;
         fee = Math.round(fee * 100) / 100;
         var other = Math.round((g * otherPct / 100 + otherFixed) * 100) / 100;
-        var net = Math.round((g - tds - fee - other) * 100) / 100;
+        var net = Math.round((g - fee - other) * 100) / 100;
         var el = function (id) { return document.getElementById(id); };
         if (el('wdGross')) el('wdGross').textContent = fmt(g);
-        if (el('wdTds')) el('wdTds').textContent = fmt(tds);
         if (el('wdFee')) el('wdFee').textContent = fmt(fee);
         if (el('wdOther')) el('wdOther').textContent = fmt(other);
         if (el('wdNet')) el('wdNet').textContent = fmt(Math.max(0, net));
@@ -442,25 +421,9 @@ require_once __DIR__ . '/includes/header.php';
         refreshBreak();
     }
     var address = document.getElementById('wallet_address');
-    var hint = document.getElementById('wdAddrHint');
-    function syncNetwork(network) {
-        if (address && !address.disabled) {
-            address.placeholder = network === 'TRC20' ? 'T…' : '0x…';
-        }
-        if (hint) {
-            hint.textContent = network === 'TRC20'
-                ? 'TRC20 address starts with T.'
-                : 'BEP20 and ERC20 addresses start with 0x.';
-        }
+    if (address && !address.disabled) {
+        address.placeholder = '0x…';
     }
-    document.querySelectorAll('.wdf-method input[type="radio"]').forEach(function (radio) {
-        radio.addEventListener('change', function () {
-            document.querySelectorAll('.wdf-method').forEach(function (el) {
-                el.classList.toggle('is-on', el.querySelector('input') === radio && radio.checked);
-            });
-            syncNetwork(radio.value);
-        });
-    });
 })();
 </script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

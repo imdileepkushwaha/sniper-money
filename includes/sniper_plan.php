@@ -1,7 +1,7 @@
 <?php
 /**
  * Sniper Money compensation plan engine.
- * Daily trade margin, boosters, sponsor (0.5% × 40 days), ROI-to-ROI levels, salary, caps, repurchase.
+ * Daily trade margin, boosters, sponsor (0.5% × 40 days), ROI-to-ROI levels, salary, caps, retopup.
  */
 
 require_once __DIR__ . '/wallet.php';
@@ -156,7 +156,7 @@ function sniper_plan_income_type_label(string $type): string
         'referral' => 'Sponsor',
         'level' => 'Level',
         'salary' => 'Salary',
-        'trade_margin' => 'Trade Margin',
+        'trade_margin' => 'Daily ROI',
         'other' => 'Other',
         default => ucfirst(str_replace('_', ' ', $type)),
     };
@@ -192,7 +192,7 @@ function sniper_plan_ensure_defaults(PDO $pdo): void
 function sniper_plan_ensure_schema(PDO $pdo): void
 {
     static $done = false;
-    if ($done) {
+    if ($done || $pdo->inTransaction()) {
         return;
     }
 
@@ -235,6 +235,8 @@ function sniper_plan_ensure_schema(PDO $pdo): void
                 working_earned DECIMAL(18,2) NOT NULL DEFAULT 0,
                 repurchase_due_at DATE NULL,
                 repurchase_ok_until DATE NULL,
+                last_invest_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+                last_invest_at DATETIME NULL,
                 income_paused TINYINT(1) NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -349,14 +351,217 @@ function sniper_plan_ensure_schema(PDO $pdo): void
 
     // Friendly working wallet label
     try {
-        if (trim((string) setting('wallet_name_income', '')) === '') {
-            feature_save($pdo, 'wallet_name_income', 'Working Wallet');
+        $incomeName = trim((string) setting('wallet_name_income', ''));
+        if ($incomeName === '' || strcasecmp($incomeName, 'Working Wallet') === 0) {
+            feature_save($pdo, 'wallet_name_income', 'Income Wallet');
+        }
+    } catch (Throwable $e) {
+        // ignore
+    }
+
+    // Admin fund lives in Deposit/Topup and is used only for invest.
+    try {
+        if (sniper_plan_enabled()) {
+            if (setting('feature_wallet_topup_enabled', '0') !== '1') {
+                feature_save($pdo, 'feature_wallet_topup_enabled', '1');
+            }
+            $topupName = trim((string) setting('wallet_name_topup', ''));
+            if ($topupName === '' || strcasecmp($topupName, 'Deposit Wallet') === 0) {
+                feature_save($pdo, 'wallet_name_topup', 'Topup Wallet');
+            }
+            sniper_plan_shift_admin_fund_to_deposit($pdo);
+            sniper_plan_merge_trade_into_income($pdo);
+            sniper_plan_ensure_retopup_columns($pdo);
+            if (setting('sniper_members_active_before_invest', '0') !== '1') {
+                $pdo->exec("UPDATE members SET status = 'active' WHERE status = 'inactive' AND (package_id IS NULL OR package_id = 0)");
+                feature_save($pdo, 'sniper_members_active_before_invest', '1');
+            }
         }
     } catch (Throwable $e) {
         // ignore
     }
 
     $done = true;
+}
+
+/**
+ * Move leftover admin wallet credits from Income Wallet into Topup Wallet.
+ * Income already earned stays in Income Wallet and can still be withdrawn.
+ */
+function sniper_plan_shift_admin_fund_to_deposit(PDO $pdo): void
+{
+    if (setting('sniper_admin_fund_shifted_to_deposit', '0') === '1') {
+        return;
+    }
+    if (!wallet_enabled('topup')) {
+        return;
+    }
+
+    $work = sniper_plan_working_wallet();
+    $failed = false;
+    try {
+        $memberIds = $pdo->query('SELECT id FROM members')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    } catch (Throwable $e) {
+        return;
+    }
+
+    $creditStmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(amount), 0) FROM wallet_ledger
+         WHERE member_id = ? AND wallet_type = ? AND direction = 'credit' AND ref_type = 'admin_credit'"
+    );
+    $shiftStmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(amount), 0) FROM wallet_ledger
+         WHERE member_id = ? AND wallet_type = ? AND direction = 'debit' AND ref_type = 'admin_shift_out'"
+    );
+
+    foreach ($memberIds as $memberId) {
+        $memberId = (int) $memberId;
+        if ($memberId <= 0) {
+            continue;
+        }
+        try {
+            $pdo->beginTransaction();
+            wallet_lock_members($pdo, [$memberId]);
+            $creditStmt->execute([$memberId, $work]);
+            $shiftStmt->execute([$memberId, $work]);
+            $credited = round((float) $creditStmt->fetchColumn(), 2);
+            $shifted = round((float) $shiftStmt->fetchColumn(), 2);
+            $workingBal = round(wallet_balance($pdo, $memberId, $work), 2);
+            $move = round(min(max(0, $credited - $shifted), $workingBal), 2);
+            if ($move > 0) {
+                $debit = wallet_debit(
+                    $pdo,
+                    $memberId,
+                    $work,
+                    $move,
+                    'admin_shift_out',
+                    null,
+                    'Admin fund moved to Topup Wallet'
+                );
+                if (!$debit['ok']) {
+                    $pdo->rollBack();
+                    $failed = true;
+                    continue;
+                }
+                $credit = wallet_credit(
+                    $pdo,
+                    $memberId,
+                    'topup',
+                    $move,
+                    'admin_shift_in',
+                    null,
+                    'Admin fund moved from Income Wallet to Topup Wallet',
+                    null,
+                    false
+                );
+                if (!$credit['ok']) {
+                    $pdo->rollBack();
+                    $failed = true;
+                    continue;
+                }
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $failed = true;
+        }
+    }
+
+    if (!$failed) {
+        feature_save($pdo, 'sniper_admin_fund_shifted_to_deposit', '1');
+    }
+}
+
+/**
+ * Move leftover Trade Margin balances into Income Wallet.
+ * Daily ROI now credits Income Wallet, and withdraw uses Income Wallet only.
+ */
+function sniper_plan_merge_trade_into_income(PDO $pdo): void
+{
+    if (setting('sniper_trade_merged_into_income', '0') === '1') {
+        return;
+    }
+
+    $trade = sniper_plan_trade_wallet();
+    $income = sniper_plan_working_wallet();
+    if ($trade === '' || $income === '' || $trade === $income) {
+        feature_save($pdo, 'sniper_trade_merged_into_income', '1');
+        return;
+    }
+
+    $failed = false;
+    try {
+        $rows = $pdo->prepare('SELECT member_id, balance FROM member_wallet_balances WHERE wallet_key = ? AND balance > 0');
+        $rows->execute([$trade]);
+        $holders = $rows->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return;
+    }
+
+    foreach ($holders as $row) {
+        $memberId = (int) ($row['member_id'] ?? 0);
+        $move = round((float) ($row['balance'] ?? 0), 2);
+        if ($memberId <= 0 || $move <= 0) {
+            continue;
+        }
+        try {
+            $pdo->beginTransaction();
+            wallet_lock_members($pdo, [$memberId]);
+            $live = round(wallet_balance($pdo, $memberId, $trade), 2);
+            $move = min($move, $live);
+            if ($move > 0) {
+                $debit = wallet_debit(
+                    $pdo,
+                    $memberId,
+                    $trade,
+                    $move,
+                    'trade_merge_out',
+                    null,
+                    'Daily ROI moved to Income Wallet'
+                );
+                if (!$debit['ok']) {
+                    $pdo->rollBack();
+                    $failed = true;
+                    continue;
+                }
+                $credit = wallet_credit(
+                    $pdo,
+                    $memberId,
+                    $income,
+                    $move,
+                    'trade_merge_in',
+                    null,
+                    'Daily ROI moved from Trade Margin Wallet',
+                    null,
+                    false
+                );
+                if (!$credit['ok']) {
+                    $pdo->rollBack();
+                    $failed = true;
+                    continue;
+                }
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $failed = true;
+        }
+    }
+
+    try {
+        $pdo->prepare("UPDATE withdrawals SET wallet_type = ? WHERE wallet_type = ? AND status = 'pending'")
+            ->execute([$income, $trade]);
+    } catch (Throwable $e) {
+        $failed = true;
+    }
+
+    if (!$failed) {
+        feature_save($pdo, 'sniper_trade_merged_into_income', '1');
+    }
 }
 
 function sniper_plan_apply_install_settings(PDO $pdo): void
@@ -376,7 +581,7 @@ function sniper_plan_apply_install_settings(PDO $pdo): void
         'level_income_levels' => '20',
         'currency' => 'USDT',
         'currency_symbol' => '$',
-        'wallet_name_income' => 'Working Wallet',
+        'wallet_name_income' => 'Income Wallet',
         'min_withdrawal' => '10',
         'processing_fee_percent' => '0',
     ];
@@ -447,9 +652,6 @@ function sniper_plan_on_activation(PDO $pdo, array $user, array $pkg): array
     }
 
     $now = date('Y-m-d H:i:s');
-    $today = date('Y-m-d');
-    $repDays = max(1, sniper_plan_int('sniper_repurchase_days', 30));
-    $due = date('Y-m-d', strtotime($today . ' +' . $repDays . ' days'));
     $baseRate = sniper_plan_float('sniper_daily_margin_percent', 0.50);
 
     $exists = $pdo->prepare('SELECT member_id FROM sniper_member_plan WHERE member_id = ? LIMIT 1');
@@ -457,9 +659,9 @@ function sniper_plan_on_activation(PDO $pdo, array $user, array $pkg): array
     if (!$exists->fetchColumn()) {
         $pdo->prepare("
             INSERT INTO sniper_member_plan
-                (member_id, principal_amount, activated_at, margin_rate, levels_open, repurchase_due_at, repurchase_ok_until, income_paused)
+                (member_id, principal_amount, activated_at, margin_rate, levels_open, last_invest_amount, last_invest_at, income_paused)
             VALUES (?, ?, ?, ?, 0, ?, ?, 0)
-        ")->execute([$uid, $amount, $now, $baseRate, $due, $due]);
+        ")->execute([$uid, $amount, $now, $baseRate, $amount, $now]);
     }
 
     // Sponsor 20% as 0.50% × 40 days
@@ -519,9 +721,15 @@ function sniper_plan_add_invest(PDO $pdo, array $user, float $amount): array
         return ['ok' => false, 'error' => 'Invest plan not found.', 'principal' => 0.0, 'added' => 0.0];
     }
 
+    $retopup = sniper_plan_retopup_check($plan, $amount);
+    if (!$retopup['ok']) {
+        return ['ok' => false, 'error' => $retopup['error'], 'principal' => 0.0, 'added' => 0.0];
+    }
+
     $newPrincipal = round((float) ($plan['principal_amount'] ?? 0) + $amount, 2);
-    $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ?, income_paused = 0 WHERE member_id = ?')
-        ->execute([$newPrincipal, $uid]);
+    $now = date('Y-m-d H:i:s');
+    $pdo->prepare('UPDATE sniper_member_plan SET principal_amount = ?, last_invest_amount = ?, last_invest_at = ?, income_paused = 0 WHERE member_id = ?')
+        ->execute([$newPrincipal, $amount, $now, $uid]);
 
     // Keep members.package_id aligned to total principal for display
     if (function_exists('activation_package_for_amount')) {
@@ -553,7 +761,7 @@ function sniper_plan_wallet_invest(PDO $pdo, array $user, float $amount): array
     require_once __DIR__ . '/activation.php';
 
     if (!feature_enabled('feature_wallet_topup_enabled')) {
-        return ['ok' => false, 'error' => 'Deposit wallet is disabled.', 'mode' => null, 'principal' => 0.0];
+        return ['ok' => false, 'error' => 'Topup wallet is disabled.', 'mode' => null, 'principal' => 0.0];
     }
     $uid = (int) ($user['id'] ?? 0);
     $amount = round($amount, 2);
@@ -561,48 +769,70 @@ function sniper_plan_wallet_invest(PDO $pdo, array $user, float $amount): array
         return ['ok' => false, 'error' => 'Enter a valid invest amount.', 'mode' => null, 'principal' => 0.0];
     }
 
-    $bal = wallet_balance($pdo, $uid, 'topup');
-    if ($bal + 0.00001 < $amount) {
-        return [
-            'ok' => false,
-            'error' => 'Insufficient Deposit Wallet. Need ' . strip_tags(currency($amount)) . ', available ' . strip_tags(currency($bal)) . '.',
-            'mode' => null,
-            'principal' => 0.0,
-        ];
-    }
+    wallet_ensure_schema($pdo);
+    sniper_plan_ensure_schema($pdo);
 
-    $isFirst = empty($user['package_id']);
     $pkg = activation_package_for_amount($pdo, $amount);
     if (!$pkg) {
         return ['ok' => false, 'error' => 'Could not prepare invest amount.', 'mode' => null, 'principal' => 0.0];
     }
 
-    $debit = wallet_debit($pdo, $uid, 'topup', $amount, 'invest', (int) $pkg['id'], 'Invest Fund ' . $amount);
-    if (!$debit['ok']) {
-        return ['ok' => false, 'error' => $debit['error'] ?: 'Could not debit Deposit Wallet.', 'mode' => null, 'principal' => 0.0];
-    }
-
-    if ($isFirst) {
-        $result = activation_apply($pdo, $user, (int) $pkg['id']);
-        if (!$result['ok']) {
-            wallet_credit($pdo, $uid, 'topup', $amount, 'invest_refund', null, 'Invest refund (failed activate)');
-            return ['ok' => false, 'error' => $result['error'] ?: 'Activation failed.', 'mode' => null, 'principal' => 0.0];
+    try {
+        $pdo->beginTransaction();
+        $locked = wallet_lock_members($pdo, [$uid]);
+        $row = $locked[$uid] ?? null;
+        if (!$row) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Member not found.', 'mode' => null, 'principal' => 0.0];
         }
-        $plan = sniper_plan_load($pdo, $uid);
-        return [
-            'ok' => true,
-            'error' => null,
-            'mode' => 'activation',
-            'principal' => (float) ($plan['principal_amount'] ?? $amount),
-        ];
-    }
+        $user = array_merge($user, $row);
+        $bal = wallet_balance($pdo, $uid, 'topup');
+        if ($bal + 0.00001 < $amount) {
+            $pdo->rollBack();
+            return [
+                'ok' => false,
+                'error' => 'Insufficient Topup Wallet. Need ' . strip_tags(currency($amount)) . ', available ' . strip_tags(currency($bal)) . '.',
+                'mode' => null,
+                'principal' => 0.0,
+            ];
+        }
 
-    $add = sniper_plan_add_invest($pdo, $user, $amount);
-    if (!$add['ok']) {
-        wallet_credit($pdo, $uid, 'topup', $amount, 'invest_refund', null, 'Invest refund (failed add)');
-        return ['ok' => false, 'error' => $add['error'] ?: 'Invest failed.', 'mode' => null, 'principal' => 0.0];
+        $isFirst = empty($user['package_id']);
+        $debit = wallet_debit($pdo, $uid, 'topup', $amount, 'invest', (int) $pkg['id'], 'Invest Fund ' . $amount);
+        if (!$debit['ok']) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => $debit['error'] ?: 'Could not debit Topup Wallet.', 'mode' => null, 'principal' => 0.0];
+        }
+
+        if ($isFirst) {
+            $result = activation_apply($pdo, $user, (int) $pkg['id']);
+            if (!$result['ok']) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => $result['error'] ?: 'Activation failed.', 'mode' => null, 'principal' => 0.0];
+            }
+            $plan = sniper_plan_load($pdo, $uid);
+            $pdo->commit();
+            return [
+                'ok' => true,
+                'error' => null,
+                'mode' => 'activation',
+                'principal' => (float) ($plan['principal_amount'] ?? $amount),
+            ];
+        }
+
+        $add = sniper_plan_add_invest($pdo, $user, $amount);
+        if (!$add['ok']) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => $add['error'] ?: 'Invest failed.', 'mode' => null, 'principal' => 0.0];
+        }
+        $pdo->commit();
+        return ['ok' => true, 'error' => null, 'mode' => 'reinvest', 'principal' => (float) $add['principal']];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => 'Invest failed. Please try again.', 'mode' => null, 'principal' => 0.0];
     }
-    return ['ok' => true, 'error' => null, 'mode' => 'reinvest', 'principal' => (float) $add['principal']];
 }
 
 function sniper_plan_schedule_sponsor(PDO $pdo, int $sponsorId, int $fromMemberId, float $principal, string $startDate): void
@@ -1068,24 +1298,14 @@ function sniper_plan_credit(
     if (!$plan) {
         return 0.0;
     }
-    if ((int) ($plan['income_paused'] ?? 0) === 1) {
-        return 0.0;
-    }
-
-    // Repurchase gate
-    $okUntil = (string) ($plan['repurchase_ok_until'] ?? '');
-    if ($okUntil !== '' && $earnDate > $okUntil) {
-        $pdo->prepare('UPDATE sniper_member_plan SET income_paused = 1 WHERE member_id = ?')->execute([$memberId]);
-        return 0.0;
-    }
-
     $principal = (float) ($plan['principal_amount'] ?? 0);
     $tradeCapMult = max(1.0, sniper_plan_float('sniper_trade_cap_multiple', 2));
     $workCapMult = max(1.0, sniper_plan_float('sniper_working_cap_multiple', 2));
     $tradeCap = round($principal * $tradeCapMult, 2);
     $workCap = round($principal * $workCapMult, 2);
 
-    if ($walletKey === sniper_plan_trade_wallet()) {
+    $isTradeIncome = ($incomeType === 'trade_margin');
+    if ($isTradeIncome) {
         $earned = (float) ($plan['trade_earned'] ?? 0);
         $room = max(0, round($tradeCap - $earned, 2));
         if ($room <= 0) {
@@ -1138,7 +1358,7 @@ function sniper_plan_credit(
     $cid = (int) $pdo->lastInsertId();
     wallet_credit($pdo, $memberId, $walletKey, $amount, 'commission', $cid ?: null, $desc);
 
-    if ($walletKey === sniper_plan_trade_wallet()) {
+    if ($isTradeIncome) {
         $pdo->prepare('UPDATE sniper_member_plan SET trade_earned = ROUND(trade_earned + ?, 2) WHERE member_id = ?')
             ->execute([$amount, $memberId]);
     } elseif ($countsWorkingCap) {
@@ -1216,15 +1436,6 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         return $stats;
     }
 
-    // Pause overdue repurchase
-    $pdo->prepare("
-        UPDATE sniper_member_plan
-        SET income_paused = 1
-        WHERE income_paused = 0
-          AND repurchase_ok_until IS NOT NULL
-          AND repurchase_ok_until < ?
-    ")->execute([$earnDate]);
-
     $rows = $pdo->query("
         SELECT sp.*, m.member_id AS member_code, m.status
         FROM sniper_member_plan sp
@@ -1249,11 +1460,11 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
             $paid = sniper_plan_credit(
                 $pdo,
                 $mid,
-                sniper_plan_trade_wallet(),
+                sniper_plan_working_wallet(),
                 'trade_margin',
                 $margin,
                 null,
-                'Daily trade margin ' . rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.') . '%',
+                'Daily ROI ' . rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.') . '%',
                 $earnDate,
                 false
             );
@@ -1354,34 +1565,108 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
     return $stats;
 }
 
+function sniper_plan_retopup_wait_days(): int
+{
+    return 40;
+}
+
+function sniper_plan_ensure_retopup_columns(PDO $pdo): void
+{
+    try {
+        $amountCol = $pdo->query("SHOW COLUMNS FROM sniper_member_plan LIKE 'last_invest_amount'")->fetch();
+        if (!$amountCol) {
+            $pdo->exec("ALTER TABLE sniper_member_plan ADD COLUMN last_invest_amount DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER principal_amount");
+        }
+        $atCol = $pdo->query("SHOW COLUMNS FROM sniper_member_plan LIKE 'last_invest_at'")->fetch();
+        if (!$atCol) {
+            $pdo->exec("ALTER TABLE sniper_member_plan ADD COLUMN last_invest_at DATETIME NULL AFTER last_invest_amount");
+        }
+        $pdo->exec("UPDATE sniper_member_plan SET last_invest_amount = principal_amount WHERE last_invest_amount <= 0 AND principal_amount > 0");
+        $pdo->exec("UPDATE sniper_member_plan SET last_invest_at = activated_at WHERE last_invest_at IS NULL");
+        $pdo->exec("UPDATE sniper_member_plan SET income_paused = 0 WHERE income_paused = 1");
+    } catch (Throwable $e) {
+        // ignore
+    }
+}
+
+/**
+ * @return array{ok:bool,unlocked:bool,error:?string,last_amount:float,min_amount:float,unlock_date:string,days_left:int,wait_days:int}
+ */
+function sniper_plan_retopup_state(?array $plan): array
+{
+    $wait = sniper_plan_retopup_wait_days();
+    $mult = max(1, sniper_plan_int('sniper_joining_multiple', 100));
+    $empty = [
+        'ok' => false,
+        'unlocked' => false,
+        'error' => 'Invest first, then retopup opens after 40 days of ROI.',
+        'last_amount' => 0.0,
+        'min_amount' => (float) $mult,
+        'unlock_date' => '',
+        'days_left' => $wait,
+        'wait_days' => $wait,
+    ];
+    if (!$plan) {
+        return $empty;
+    }
+
+    $lastAmount = (float) ($plan['last_invest_amount'] ?? 0);
+    if ($lastAmount <= 0) {
+        $lastAmount = (float) ($plan['principal_amount'] ?? 0);
+    }
+    $lastAt = trim((string) ($plan['last_invest_at'] ?? ''));
+    if ($lastAt === '') {
+        $lastAt = trim((string) ($plan['activated_at'] ?? ''));
+    }
+    $start = $lastAt !== '' ? substr($lastAt, 0, 10) : date('Y-m-d');
+    $unlockTs = strtotime($start . ' +' . $wait . ' days');
+    $unlock = $unlockTs ? date('Y-m-d', $unlockTs) : $start;
+    $today = date('Y-m-d');
+    $daysLeft = (int) max(0, (int) floor((strtotime($unlock) - strtotime($today)) / 86400));
+    $unlocked = $today >= $unlock;
+    $minAmount = (floor(($lastAmount + 0.00001) / $mult) + 1) * $mult;
+    if ($minAmount <= $lastAmount) {
+        $minAmount += $mult;
+    }
+
+    return [
+        'ok' => $unlocked,
+        'unlocked' => $unlocked,
+        'error' => $unlocked ? null : ('Retopup opens on ' . date('d M Y', strtotime($unlock)) . ', after ' . $wait . ' days of ROI.'),
+        'last_amount' => round($lastAmount, 2),
+        'min_amount' => round((float) $minAmount, 2),
+        'unlock_date' => $unlock,
+        'days_left' => $unlocked ? 0 : $daysLeft,
+        'wait_days' => $wait,
+    ];
+}
+
+/** @return array{ok:bool,error:?string} */
+function sniper_plan_retopup_check(?array $plan, float $amount): array
+{
+    $state = sniper_plan_retopup_state($plan);
+    if (!$state['unlocked']) {
+        return ['ok' => false, 'error' => $state['error'] ?: 'Retopup is locked until 40 days of ROI complete.'];
+    }
+    $amount = round($amount, 2);
+    $mult = max(1, sniper_plan_int('sniper_joining_multiple', 100));
+    if (!sniper_plan_joining_ok($amount)) {
+        return ['ok' => false, 'error' => 'Retopup amount must be a multiple of ' . $mult . '.'];
+    }
+    if ($amount + 0.00001 < (float) $state['min_amount']) {
+        return [
+            'ok' => false,
+            'error' => 'Retopup must be more than last invest ' . strip_tags(currency((float) $state['last_amount']))
+                . '. Minimum is ' . strip_tags(currency((float) $state['min_amount'])) . '.',
+        ];
+    }
+    return ['ok' => true, 'error' => null];
+}
+
 /** @return array{ok:bool,error:?string} */
 function sniper_plan_do_repurchase(PDO $pdo, int $memberId, string $payWallet = 'topup'): array
 {
-    sniper_plan_ensure_schema($pdo);
-    $plan = sniper_plan_load($pdo, $memberId);
-    if (!$plan) {
-        return ['ok' => false, 'error' => 'Activate your ID before repurchase.'];
-    }
-    $amount = round(sniper_plan_float('sniper_repurchase_amount', 20), 2);
-    if ($amount <= 0) {
-        return ['ok' => false, 'error' => 'Repurchase amount is not configured.'];
-    }
-    $payWallet = wallet_normalize_key($payWallet);
-    if ($payWallet === '') {
-        $payWallet = 'topup';
-    }
-    $ded = wallet_debit($pdo, $memberId, $payWallet, $amount, 'repurchase', null, 'Plan repurchase ' . $amount);
-    if (!$ded['ok']) {
-        return ['ok' => false, 'error' => $ded['error'] ?: 'Insufficient wallet balance for repurchase.'];
-    }
-    $days = max(1, sniper_plan_int('sniper_repurchase_days', 30));
-    $until = date('Y-m-d', strtotime('+' . $days . ' days'));
-    $pdo->prepare("
-        UPDATE sniper_member_plan
-        SET repurchase_ok_until = ?, repurchase_due_at = ?, income_paused = 0
-        WHERE member_id = ?
-    ")->execute([$until, $until, $memberId]);
-    return ['ok' => true, 'error' => null];
+    return ['ok' => false, 'error' => 'Repurchase is closed. Use Retopup from Invest Fund.'];
 }
 
 /** @return list<int> */

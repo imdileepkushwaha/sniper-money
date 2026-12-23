@@ -55,7 +55,7 @@ $history = $histStmt->fetchAll();
 $cannedReplies = [
     'Thank you for contacting us. We are checking your issue and will update you shortly.',
     'Your issue has been resolved. Please check and let us know if you need anything else.',
-    'Please share the UTR / transaction screenshot so we can verify the payment.',
+    'Please share the USDT transaction hash and payment screenshot so we can verify the payment.',
     'Your withdrawal has been processed. It may take 24–48 working hours to reflect in your bank account.',
     'Please complete your KYC (PAN, Aadhaar and bank details) from the KYC section to continue.',
     'We are closing this ticket as there has been no response. Feel free to reply to reopen it.',

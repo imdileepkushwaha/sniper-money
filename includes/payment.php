@@ -292,8 +292,8 @@ function payment_utr_assert_unique(PDO $pdo, string $utr, array $opts = []): arr
     }
     $where = $dup['label'] ?: 'another payment request';
     $id = (int) ($dup['id'] ?? 0);
-    $msg = 'This UTR / reference is already used on ' . $where
+    $msg = 'This transaction hash is already used on ' . $where
         . ($id > 0 ? ' (#' . $id . ')' : '')
-        . '. Use a unique transaction ID.';
+        . '. Use a unique USDT transaction hash.';
     return ['ok' => false, 'error' => $msg];
 }

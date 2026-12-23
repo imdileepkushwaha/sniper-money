@@ -35,6 +35,9 @@ $errors = [];
 $success = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formEnabled) {
+    if (!csrf_verify()) {
+        $errors[] = 'Your session expired. Please reload the page and try again.';
+    }
     $name = trim((string) ($_POST['name'] ?? ''));
     $email = trim((string) ($_POST['email'] ?? ''));
     $phone = trim((string) ($_POST['phone'] ?? ''));
@@ -169,6 +172,7 @@ require __DIR__ . '/includes/site_header.php';
                             <div class="lp-alert lp-alert-err"><?= e(implode(' ', $errors)) ?></div>
                             <?php endif; ?>
                             <form method="post" class="lp-contact-form">
+                                <?= csrf_field() ?>
                                 <div class="lp-contact-form-grid">
                                     <label class="lp-field">
                                         <span>Your name *</span>

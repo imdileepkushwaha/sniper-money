@@ -38,7 +38,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
     fputcsv($out, [
-        'ID', 'Member ID', 'Name', 'Email', 'Phone', 'Gross', 'TDS', 'Fee', 'Other Deduction',
+        'ID', 'Member ID', 'Name', 'Email', 'Phone', 'Gross', 'Fee', 'Other Deduction',
         'Net Payout', 'Network', 'USDT Address', 'Tx Hash', 'Status', 'Requested', 'Processed', 'Admin Note',
     ]);
     foreach ($rows as $r) {
@@ -49,7 +49,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             $r['email'] ?? '',
             $r['phone'] ?? '',
             number_format((float) $r['amount'], 2, '.', ''),
-            number_format((float) ($r['tds_amount'] ?? 0), 2, '.', ''),
             number_format((float) ($r['fee_amount'] ?? 0), 2, '.', ''),
             number_format((float) ($r['other_deduction'] ?? 0), 2, '.', ''),
             number_format(wd_net_display($r), 2, '.', ''),
@@ -148,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Only approved → paid (never pending → paid)
     if ($wd && $wd['status'] === 'approved' && $action === 'paid') {
         $network = wd_normalize_usdt_network((string) ($wd['payment_method'] ?? ''));
-        $hashError = wd_tx_hash_error($network !== '' ? $network : 'TRC20', $payoutRef);
+        $hashError = wd_tx_hash_error($network !== '' ? $network : 'BEP20', $payoutRef);
         if ($hashError !== '') {
             flash('error', $hashError);
         } else {
@@ -205,7 +204,6 @@ $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM withdrawals WHERE status
 $pendingSum = (float) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM withdrawals WHERE status = 'pending'")->fetchColumn();
 $approvedCount = (int) $pdo->query("SELECT COUNT(*) FROM withdrawals WHERE status = 'approved'")->fetchColumn();
 $approvedNet = (float) $pdo->query("SELECT COALESCE(SUM(COALESCE(net_amount, amount)),0) FROM withdrawals WHERE status = 'approved'")->fetchColumn();
-$tdsTotal = (float) $pdo->query("SELECT COALESCE(SUM(tds_amount),0) FROM withdrawals WHERE status IN ('approved','paid')")->fetchColumn();
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -214,14 +212,12 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="stat-card accent"><div class="label">Pending Requests</div><div class="value"><?= $pendingCount ?></div></div>
     <div class="stat-card"><div class="label">Pending Gross</div><div class="value"><?= currency($pendingSum) ?></div></div>
     <div class="stat-card"><div class="label">Approved (pay net)</div><div class="value"><?= currency($approvedNet) ?> <small style="font-size:0.7rem;font-weight:600;color:#8392ab"><?= $approvedCount ?> req</small></div></div>
-    <div class="stat-card"><div class="label">TDS Collected</div><div class="value"><?= currency($tdsTotal) ?></div></div>
 </div>
 
 <div class="panel">
     <div class="panel-header" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between">
         <h2>Withdrawals (<?= $total ?>)</h2>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
-            <a class="btn btn-outline btn-sm" href="tds-report.php">TDS Report</a>
             <a class="btn btn-outline btn-sm" href="?export=csv&status=payout">Export payout CSV</a>
             <a class="btn btn-primary btn-sm" href="?export=csv&status=<?= urlencode($statusFilter !== '' ? $statusFilter : 'approved') ?>">Export filtered CSV</a>
         </div>
@@ -248,7 +244,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>ID</th>
                     <th>Member</th>
                     <th>Gross</th>
-                    <th>TDS / Fee</th>
+                    <th>Fee</th>
                     <th>Net payout</th>
                     <th>Network</th>
                     <th>USDT address</th>
@@ -270,8 +266,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><strong><?= currency((float)$r['amount']) ?></strong></td>
                     <td>
                         <small>
-                            TDS <?= currency((float)($r['tds_amount'] ?? 0)) ?><br>
-                            Fee <?= currency((float)($r['fee_amount'] ?? 0) + (float)($r['other_deduction'] ?? 0)) ?>
+                            Fee <?= currency((float)($r['fee_amount'] ?? 0) + (float)($r['other_deduction'] ?? 0) + (float)($r['tds_amount'] ?? 0)) ?>
                         </small>
                     </td>
                     <td><strong class="rpt-amt"><?= currency(wd_net_display($r)) ?></strong></td>

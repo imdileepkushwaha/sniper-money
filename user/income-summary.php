@@ -3,6 +3,10 @@ $pageTitle = 'My Income';
 require_once __DIR__ . '/../includes/income.php';
 require_once __DIR__ . '/includes/header.php';
 
+if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
+}
+
 $uid = (int) $user['id'];
 $types = income_types();
 $showWithdrawUi = feature_module_allowed('withdrawals');
@@ -112,8 +116,7 @@ unset($incomeLink);
                 $incomeWalletShow = (float) $user['wallet_balance'];
                 if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
                     require_once __DIR__ . '/../includes/wallet.php';
-                    $incomeWalletShow = wallet_balance($pdo, $uid, sniper_plan_working_wallet())
-                        + wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
+                    $incomeWalletShow = wallet_balance($pdo, $uid, sniper_plan_working_wallet());
                 }
                 echo currency($incomeWalletShow);
             ?></strong>
@@ -162,8 +165,8 @@ unset($incomeLink);
             <a href="income-trade.php" class="inm-link tone-blue">
                 <span class="inm-link-ico" aria-hidden="true"><?= income_type_icon('trade_margin') ?></span>
                 <span>
-                    <strong>Trade margin</strong>
-                    <small>Daily trade margin credits</small>
+                    <strong>Daily ROI</strong>
+                    <small>Daily ROI credits</small>
                 </span>
                 <b><?= currency(income_sum($pdo, $uid, 'trade_margin', 'paid') + income_sum($pdo, $uid, 'trade_margin', 'pending')) ?></b>
             </a>

@@ -2,7 +2,7 @@
 /**
  * Daily Sniper plan payouts (trade margin, sponsor, level ROI, salary).
  *
- * HTTP:  /cron/daily-sniper.php?token=YOUR_TOKEN
+ * HTTP:  POST /cron/daily-sniper.php with header X-Cron-Token
  * CLI:   php cron/daily-sniper.php
  *        php cron/daily-sniper.php --date=2026-12-21
  */
@@ -38,8 +38,7 @@ if ($isCli) {
     if ($expected === '') {
         $expected = setting('sniper_cron_token', '');
     }
-    $given = (string) ($_GET['token'] ?? $_POST['token'] ?? '');
-    if ($expected !== '' && hash_equals($expected, $given)) {
+    if (cron_token_ok($expected)) {
         $tokenOk = true;
     }
     $cand = (string) ($_GET['date'] ?? $_POST['date'] ?? '');

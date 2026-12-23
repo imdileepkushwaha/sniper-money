@@ -1156,7 +1156,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
                 <div class="settings-info">
                     <span class="si-ico">i</span>
-                    <p>Minimum 8 characters. Don’t reuse the default <code>superadmin123</code>. Logout on shared devices after changing.</p>
+                    <p>Minimum 8 characters. Use a unique password. Logout on shared devices after changing.</p>
                 </div>
             </div>
 

@@ -41,15 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Enter a valid email address.';
     }
     if (!$edit) {
-        if ($password === '' || strlen($password) < 6) {
-            $errors[] = 'Password must be at least 6 characters.';
+        if ($password === '' || strlen($password) < 8) {
+            $errors[] = 'Password must be at least 8 characters.';
         }
         if ($password !== $password2) {
             $errors[] = 'Password and confirm password do not match.';
         }
     } elseif ($password !== '') {
-        if (strlen($password) < 6) {
-            $errors[] = 'Password must be at least 6 characters.';
+        if (strlen($password) < 8) {
+            $errors[] = 'Password must be at least 8 characters.';
         }
         if ($password !== $password2) {
             $errors[] = 'Password and confirm password do not match.';
@@ -187,11 +187,11 @@ franchise_header();
                 </div>
                 <div class="form-group">
                     <label><?= $edit ? 'New Password' : 'Password *' ?></label>
-                    <input type="password" name="password" autocomplete="new-password" <?= $edit ? '' : 'required minlength="6"' ?>>
+                    <input type="password" name="password" autocomplete="new-password" <?= $edit ? '' : 'required minlength="8"' ?>>
                 </div>
                 <div class="form-group">
                     <label><?= $edit ? 'Confirm New Password' : 'Confirm Password *' ?></label>
-                    <input type="password" name="password_confirm" autocomplete="new-password" <?= $edit ? '' : 'required minlength="6"' ?>>
+                    <input type="password" name="password_confirm" autocomplete="new-password" <?= $edit ? '' : 'required minlength="8"' ?>>
                 </div>
                 <div class="form-group">
                     <label>Status</label>

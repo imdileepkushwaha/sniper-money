@@ -67,6 +67,7 @@ $favUrl = company_favicon_url();
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Franchise Terminal Login | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>

@@ -5,8 +5,12 @@
 require_once __DIR__ . '/../includes/activation.php';
 require_once __DIR__ . '/../includes/wallet.php';
 require_once __DIR__ . '/../includes/wallet_topup.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 require_once __DIR__ . '/includes/auth.php';
 require_user();
+if (sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
+}
 feature_guard_user_page('invest-fund');
 
 $user = current_user($pdo);
@@ -34,25 +38,36 @@ $joinMult = max(1, sniper_plan_int('sniper_joining_multiple', 100));
 $dailyPct = sniper_plan_float('sniper_daily_margin_percent', 0.50);
 $topupBal = wallet_balance($pdo, (int) $user['id'], 'topup');
 
-$allowedPayModes = feature_activation_pay_modes();
-if ($allowedPayModes === []) {
-    flash('error', 'No investment method is enabled. Please contact support.');
+if (!feature_enabled('feature_wallet_topup_enabled')) {
+    flash('error', 'Topup Wallet is disabled. Please contact support.');
     header('Location: index.php');
     exit;
 }
 
-$payMode = (string) ($_POST['pay_mode'] ?? feature_activation_default_pay_mode());
-if (!in_array($payMode, $allowedPayModes, true)) {
-    $payMode = feature_activation_default_pay_mode();
-}
+$payMode = 'wallet';
+$addErrors = [];
+$addForm = [
+    'amount' => $_POST['add_amount'] ?? '',
+    'utr_reference' => $_POST['add_utr'] ?? '',
+    'note' => $_POST['add_note'] ?? '',
+];
 
+$retopup = $isActive ? sniper_plan_retopup_state($planRow) : null;
+$retopupLocked = $isActive && empty($retopup['unlocked']);
+$investMin = $isActive ? (float) ($retopup['min_amount'] ?? ($joinMult * 2)) : (float) $joinMult;
 $amountIn = (float) ($_POST['amount'] ?? 0);
-$amountMultipleOk = $amountIn <= 0 || sniper_plan_joining_ok($amountIn);
-$quickAmounts = array_values(array_unique([
-    (float) $joinMult,
-    (float) ($joinMult * 2),
-    (float) ($joinMult * 5),
-]));
+$amountMultipleOk = $amountIn <= 0 || (sniper_plan_joining_ok($amountIn) && $amountIn + 0.00001 >= $investMin);
+$quickAmounts = $isActive
+    ? array_values(array_unique([
+        $investMin,
+        $investMin + $joinMult,
+        $investMin + ($joinMult * 4),
+    ]))
+    : array_values(array_unique([
+        (float) $joinMult,
+        (float) ($joinMult * 2),
+        (float) ($joinMult * 5),
+    ]));
 
 $depositNetwork = wallet_topup_deposit_network();
 $depositAddress = wallet_topup_deposit_address();
@@ -60,91 +75,74 @@ $depositReady = wallet_topup_deposit_ready();
 $depositMode = wallet_topup_deposit_mode_label();
 $depositQrUrl = wallet_topup_deposit_qr_url();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_money') {
+    $amount = function_exists('app_parse_money') ? app_parse_money($_POST['add_amount'] ?? 0) : (float) ($_POST['add_amount'] ?? 0);
+    $utr = trim((string) ($_POST['add_utr'] ?? ''));
+    $note = trim((string) ($_POST['add_note'] ?? ''));
+    $proofPath = null;
+
+    $up = wallet_topup_store_proof($_FILES['add_proof'] ?? [], (int) $user['id']);
+    if (!$up['ok']) {
+        $addErrors[] = $up['error'] ?? 'Proof upload failed.';
+    } else {
+        $proofPath = $up['path'];
+    }
+
+    if (!$addErrors) {
+        $res = wallet_topup_submit_request($pdo, (int) $user['id'], $amount, $depositMode, $utr, $proofPath, $note !== '' ? $note : null);
+        if ($res['ok']) {
+            flash('success', 'Add Money request submitted. Amount shows in Topup Wallet after admin approval. Then you can invest.');
+            header('Location: invest-fund.php');
+            exit;
+        }
+        if ($proofPath) {
+            $orphan = BASE_PATH . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $proofPath);
+            if (is_file($orphan)) {
+                @unlink($orphan);
+            }
+        }
+        $addErrors[] = $res['error'] ?? 'Could not submit request.';
+    }
+
+    $addForm['amount'] = $_POST['add_amount'] ?? '';
+    $addForm['utr_reference'] = $_POST['add_utr'] ?? '';
+    $addForm['note'] = $_POST['add_note'] ?? '';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$pending && ($_POST['action'] ?? '') !== 'add_money') {
     $amount = round((float) ($_POST['amount'] ?? 0), 2);
     $amountIn = $amount;
 
-    if (!sniper_plan_joining_ok($amount)) {
-        $errors[] = 'Enter an amount in multiples of ' . $joinMult . ' USDT (min ' . $joinMult . ').';
+    if (!sniper_plan_joining_ok($amount) || ($isActive && $amount + 0.00001 < $investMin)) {
+        $errors[] = $isActive
+            ? 'Enter a retopup amount in multiples of ' . $joinMult . ' USDT, more than last invest. Minimum ' . (int) $investMin . '.'
+            : 'Enter an amount in multiples of ' . $joinMult . ' USDT (min ' . $joinMult . ').';
+    } elseif ($isActive && $retopupLocked) {
+        $errors[] = (string) ($retopup['error'] ?? 'Retopup opens after 40 days of ROI.');
     }
 
     if (!$errors) {
-        if (!in_array($payMode, $allowedPayModes, true)) {
-            $errors[] = 'Selected payment mode is not available.';
-        } elseif ($payMode === 'wallet') {
-            $result = sniper_plan_wallet_invest($pdo, $user, $amount);
-            if ($result['ok']) {
-                flash(
-                    'success',
-                    ($result['mode'] === 'reinvest')
-                        ? 'Invest added. New fund total ' . strip_tags(currency((float) $result['principal'])) . '.'
-                        : 'Invest successful — your fund is now active.'
-                );
-                header('Location: invest-fund.php');
-                exit;
-            }
-            $errors[] = $result['error'] ?? 'Deposit Wallet payment failed.';
-        } else {
-            $method = $depositMode;
-            $utr = trim((string) ($_POST['utr_reference'] ?? ''));
-            $note = trim((string) ($_POST['note'] ?? ''));
-            $slipPath = null;
-
-            $slipUp = activation_store_slip($_FILES['payment_slip'] ?? [], (int) $user['id']);
-            if (!$slipUp['ok']) {
-                $errors[] = $slipUp['error'] ?? 'Payment screenshot upload failed.';
-            } else {
-                $slipPath = $slipUp['path'];
-            }
-
-            if (!$errors) {
-                if ($isActive) {
-                    $result = activation_submit_reinvest_request($pdo, $user, $amount, $method, $utr, $note, $slipPath);
-                } else {
-                    $pkg = activation_package_for_amount($pdo, $amount);
-                    if (!$pkg) {
-                        $errors[] = 'Could not prepare this invest amount.';
-                    } else {
-                        $result = activation_submit_request(
-                            $pdo,
-                            $user,
-                            (int) $pkg['id'],
-                            $method,
-                            $utr,
-                            $note,
-                            $slipPath
-                        );
-                    }
-                }
-                if (empty($errors) && !empty($result['ok'])) {
-                    flash(
-                        'success',
-                        $isActive
-                            ? 'Additional invest request submitted. Admin will verify and add to your fund.'
-                            : 'Invest request submitted. Admin will verify payment and activate your fund.'
-                    );
-                    header('Location: invest-fund.php');
-                    exit;
-                }
-                if (!empty($slipPath) && (empty($result['ok']))) {
-                    $orphan = BASE_PATH . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $slipPath);
-                    if (is_file($orphan)) {
-                        @unlink($orphan);
-                    }
-                }
-                if (empty($errors)) {
-                    $errors[] = $result['error'] ?? 'Could not submit request.';
-                }
-            }
+        $result = sniper_plan_wallet_invest($pdo, $user, $amount);
+        if ($result['ok']) {
+            flash(
+                'success',
+                ($result['mode'] === 'reinvest')
+                    ? 'Invest added. New fund total ' . strip_tags(currency((float) $result['principal'])) . '.'
+                    : 'Invest successful — your fund is now active.'
+            );
+            header('Location: invest-fund.php');
+            exit;
         }
+        $errors[] = $result['error'] ?? 'Topup Wallet payment failed.';
     }
 }
 
-$previewAmount = ($amountIn > 0 && $amountMultipleOk) ? $amountIn : (float) $joinMult;
+$previewAmount = ($amountIn > 0 && $amountMultipleOk) ? $amountIn : $investMin;
 $dailyPreview = round($previewAmount * $dailyPct / 100, 4);
 $afterPrincipal = $isActive ? round($currentPrincipal + $previewAmount, 2) : $previewAmount;
 
 require_once __DIR__ . '/includes/header.php';
+$flash = get_flash();
 ?>
 <div class="invf">
     <div class="invf-top">
@@ -155,6 +153,9 @@ require_once __DIR__ . '/includes/header.php';
         <span class="invf-top-spacer" aria-hidden="true"></span>
     </div>
 
+    <?php if ($flash): ?>
+        <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
+    <?php endif; ?>
     <?php foreach ($errors as $err): ?>
         <div class="up-alert up-alert-err"><?= e($err) ?></div>
     <?php endforeach; ?>
@@ -183,7 +184,9 @@ require_once __DIR__ . '/includes/header.php';
             <span class="invf-label">Current fund</span>
             <strong class="invf-hero-amt"><?= currency($isActive ? $currentPrincipal : 0) ?></strong>
             <p class="invf-hint"><?= $isActive
-                ? 'Invest more to add capital. Full amount is added to your fund.'
+                ? ($retopupLocked
+                    ? 'Retopup opens on ' . e(date('d M Y', strtotime((string) $retopup['unlock_date']))) . ', after 40 days of ROI.'
+                    : 'Retopup must be more than last invest ' . strip_tags(currency((float) $retopup['last_amount'])) . '. Amount is added to your fund.')
                 : 'Join with any multiple of ' . (int) $joinMult . ' USDT.' ?></p>
         </div>
         <div class="invf-bal-box">
@@ -191,40 +194,48 @@ require_once __DIR__ . '/includes/header.php';
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2H6"/><circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
             </span>
             <div>
-                <span class="invf-bal-label">Deposit Balance</span>
+                <span class="invf-bal-label">Topup Balance</span>
                 <strong class="invf-bal-val"><?= currency($topupBal) ?></strong>
             </div>
-            <?php if (feature_enabled('feature_wallet_topup_enabled')): ?>
-                <a href="wallet-topup.php" class="invf-bal-link">Add</a>
-            <?php endif; ?>
+            <a href="#invfAddMoney" class="invf-bal-link">Add</a>
         </div>
     </section>
 
+    <?php if ($retopupLocked): ?>
+        <div class="up-alert up-alert-info">
+            Retopup is locked for <?= (int) ($retopup['days_left'] ?? 0) ?> more day<?= (int) ($retopup['days_left'] ?? 0) === 1 ? '' : 's' ?>.
+            Last invest <?= currency((float) ($retopup['last_amount'] ?? 0)) ?>. After 40 days of ROI you can retopup <?= currency($investMin) ?> or any higher multiple of <?= (int) $joinMult ?>.
+        </div>
+    <?php endif; ?>
+
     <form method="post" enctype="multipart/form-data" class="invf-form" id="invfForm" autocomplete="off">
         <section class="invf-card up-match-card">
-            <?php user_panel_head('blue', 'Multiples of $' . (int) $joinMult, 'Enter amount', 'income'); ?>
+            <?php user_panel_head('blue', 'Multiples of $' . (int) $joinMult, $isActive ? 'Retopup amount' : 'Enter amount', 'income'); ?>
             <div class="up-panel-body">
-            <label class="invf-field-label" for="invfAmount">Invest Fund ($)</label>
+            <label class="invf-field-label" for="invfAmount"><?= $isActive ? 'Retopup ($)' : 'Invest Fund ($)' ?></label>
             <div class="invf-amount-wrap">
                 <span class="invf-currency">$</span>
                 <input
                     type="number"
                     inputmode="decimal"
                     step="any"
-                    min="<?= (int) $joinMult ?>"
+                    min="<?= (int) $investMin ?>"
                     id="invfAmount"
                     name="amount"
                     placeholder="Enter amount"
                     value="<?= $amountIn > 0 ? e(rtrim(rtrim(number_format($amountIn, 2, '.', ''), '0'), '.')) : '' ?>"
                     required
                     aria-describedby="invfAmountMsg"
+                    <?= $retopupLocked ? 'disabled' : '' ?>
                 >
             </div>
-            <p class="invf-amount-msg" id="invfAmountMsg" role="alert"<?= $amountMultipleOk ? ' hidden' : '' ?>>Enter amount in multiples of <?= (int) $joinMult ?> USDT. Example: <?= (int) $joinMult ?>, <?= (int) ($joinMult * 2) ?>, <?= (int) ($joinMult * 3) ?>.</p>
+            <p class="invf-amount-msg" id="invfAmountMsg" role="alert"<?= $amountMultipleOk ? ' hidden' : '' ?>><?= $isActive
+                ? 'Enter a multiple of ' . (int) $joinMult . ' USDT above last invest. Example: ' . (int) $investMin . ', ' . (int) ($investMin + $joinMult) . ', ' . (int) ($investMin + ($joinMult * 2)) . '.'
+                : 'Enter amount in multiples of ' . (int) $joinMult . ' USDT. Example: ' . (int) $joinMult . ', ' . (int) ($joinMult * 2) . ', ' . (int) ($joinMult * 3) . '.' ?></p>
 
             <div class="invf-quick" role="group" aria-label="Quick amounts">
                 <?php foreach ($quickAmounts as $qa): ?>
-                    <button type="button" class="invf-chip<?= abs($amountIn - (float) $qa) < 0.001 || ($amountIn <= 0 && (float) $qa === (float) $joinMult) ? ' is-on' : '' ?>" data-invf-amount="<?= (float) $qa ?>">$<?= (int) $qa ?></button>
+                    <button type="button" class="invf-chip<?= abs($amountIn - (float) $qa) < 0.001 || ($amountIn <= 0 && abs((float) $qa - $investMin) < 0.001) ? ' is-on' : '' ?>" data-invf-amount="<?= (float) $qa ?>"<?= $retopupLocked ? ' disabled' : '' ?>>$<?= (int) $qa ?></button>
                 <?php endforeach; ?>
             </div>
 
@@ -247,28 +258,35 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </section>
 
-        <?php if (count($allowedPayModes) > 1): ?>
-        <div class="invf-modes">
-            <?php if (in_array('wallet', $allowedPayModes, true)): ?>
-            <label class="invf-mode">
-                <input type="radio" name="pay_mode" value="wallet" <?= $payMode === 'wallet' ? 'checked' : '' ?>>
-                <span>Deposit Wallet</span>
-            </label>
-            <?php endif; ?>
-            <?php if (in_array('utr', $allowedPayModes, true)): ?>
-            <label class="invf-mode">
-                <input type="radio" name="pay_mode" value="utr" <?= $payMode === 'utr' ? 'checked' : '' ?>>
-                <span>USDT / QR</span>
-            </label>
-            <?php endif; ?>
-        </div>
-        <?php else: ?>
-            <input type="hidden" name="pay_mode" value="<?= e($allowedPayModes[0]) ?>">
-        <?php endif; ?>
-
-        <div class="invf-utr invf-card up-match-card" id="invfUtrBlock" <?= $payMode === 'wallet' ? 'hidden' : '' ?>>
-            <?php user_panel_head('gold', 'USDT wallet', 'Scan and pay', 'wallet'); ?>
+        <div class="invf-card up-match-card" id="invfWalletBlock">
+            <?php user_panel_head('blue', 'Topup Wallet', 'Pay from topup', 'wallet'); ?>
             <div class="up-panel-body">
+                <p class="invf-hint">This invest will be deducted from Topup Balance <?= currency($topupBal) ?>. Scan and add money first. After approval the amount shows in Topup Wallet, then invest.</p>
+                <?php if ($topupBal + 0.00001 < $investMin): ?>
+                <p class="invf-hint">Topup balance is low. Scan USDT below and wait for approval before investing.</p>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <button type="submit" class="invf-submit" id="invfSubmit"<?= $retopupLocked ? ' disabled' : '' ?>>
+            <?= $isActive ? 'Retopup Now' : 'Invest Now' ?>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+    </form>
+
+    <?php endif; ?>
+
+    <section class="invf-card up-match-card" id="invfAddMoney">
+        <?php user_panel_head('gold', 'USDT scan', 'Scan & Add Money', 'wallet'); ?>
+        <div class="up-panel-body">
+            <p class="invf-hint">Scan the QR, send USDT, then submit hash and screenshot. The amount is added to Topup Wallet after admin approval. Invest only after that credit.</p>
+            <?php if ($addErrors): ?>
+                <div class="up-alert up-alert-err">
+                    <?php foreach ($addErrors as $err): ?>
+                        <div><?= e($err) ?></div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
             <?php if ($depositReady): ?>
             <div class="wal-usdt-card invf-usdt-card">
                 <div class="wal-usdt-net">
@@ -294,79 +312,49 @@ require_once __DIR__ . '/includes/header.php';
             <div class="wal-upi-empty">USDT wallet address is not set. Ask admin to add the company USDT address.</div>
             <?php endif; ?>
 
-            <input type="hidden" name="payment_method" value="<?= e($depositMode) ?>">
-            <div class="up-form-grid">
-                <div class="up-field full" id="invfUtrWrap">
-                    <label for="utr_reference">USDT transaction hash</label>
-                    <input type="text" id="utr_reference" name="utr_reference" maxlength="100" value="<?= e((string) ($_POST['utr_reference'] ?? '')) ?>" placeholder="Paste transaction hash">
-                </div>
-                <div class="up-field full" id="invfSlipWrap">
-                    <label for="payment_slip">Payment screenshot</label>
-                    <div class="invf-upbox" id="invfSlipBox">
-                        <input
-                            type="file"
-                            id="payment_slip"
-                            name="payment_slip"
-                            class="invf-upbox-input"
-                            accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                        >
-                        <div class="invf-upbox-idle" id="invfSlipIdle">
-                            <span class="invf-upbox-ico" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V5"/><path d="M8 8.5 12 4.5 16 8.5"/><path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5"/></svg>
-                            </span>
-                            <strong>Tap to upload payment screenshot</strong>
-                            <small>JPG, PNG, WebP or PDF · max 3MB</small>
-                            <span class="invf-upbox-cta">Choose file</span>
-                        </div>
-                        <div class="invf-upbox-picked" id="invfSlipPicked" hidden>
-                            <div class="invf-upbox-thumb">
-                                <img src="" alt="Payment slip preview" id="invfSlipImg" hidden>
-                                <div class="invf-upbox-pdf" id="invfSlipPdf" hidden>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                                    <span>PDF</span>
-                                </div>
-                            </div>
-                            <div class="invf-upbox-meta">
-                                <strong id="invfSlipName">—</strong>
-                                <small id="invfSlipSize"></small>
-                            </div>
-                            <div class="invf-upbox-actions">
-                                <button type="button" class="invf-upbox-btn" id="invfSlipChange">Change</button>
-                                <button type="button" class="invf-upbox-btn is-clear" id="invfSlipClear">Remove</button>
-                            </div>
-                        </div>
+            <form method="post" enctype="multipart/form-data" class="invf-form" id="invfAddForm">
+                <input type="hidden" name="action" value="add_money">
+                <div class="up-form-grid">
+                    <div class="up-field full">
+                        <label for="add_amount">Amount (USDT)</label>
+                        <input type="number" name="add_amount" id="add_amount" min="1" step="0.01" required value="<?= e((string) $addForm['amount']) ?>" placeholder="Enter USDT amount">
+                    </div>
+                    <div class="up-field full">
+                        <label for="add_utr">USDT transaction hash</label>
+                        <input type="text" name="add_utr" id="add_utr" maxlength="100" required value="<?= e((string) $addForm['utr_reference']) ?>" placeholder="Paste transaction hash">
+                    </div>
+                    <div class="up-field full">
+                        <label for="add_proof">Payment screenshot</label>
+                        <input class="invf-add-file" type="file" name="add_proof" id="add_proof" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+                    </div>
+                    <div class="up-field full">
+                        <label for="add_note">Note (optional)</label>
+                        <input type="text" name="add_note" id="add_note" maxlength="200" value="<?= e((string) $addForm['note']) ?>" placeholder="Optional remark">
                     </div>
                 </div>
-                <div class="up-field full">
-                    <label for="note">Note (optional)</label>
-                    <input type="text" id="note" name="note" value="<?= e((string) ($_POST['note'] ?? '')) ?>" placeholder="Optional remark">
-                </div>
-            </div>
-            </div>
+                <button type="submit" class="invf-submit"<?= $depositReady ? '' : ' disabled' ?>>
+                    Submit Add Money
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+                </button>
+            </form>
         </div>
-
-        <button type="submit" class="invf-submit"<?= ($payMode !== 'wallet' && !$depositReady) ? ' disabled' : '' ?>>
-            Invest Now
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-        </button>
-    </form>
-
-    <?php endif; ?>
+    </section>
 
     <section class="invf-terms up-match-card">
         <?php user_panel_head('coral', 'Plan', 'Basic Terms', 'news'); ?>
         <div class="up-panel-body">
         <ol>
-            <li>Deduction 10% (Deduction Only Working Model).</li>
-            <li>Trade Margin Capping → 2X.</li>
-            <li>Working Income Capping → 2X.</li>
+            <li>Deduction 10% on Income Wallet withdrawal.</li>
+            <li>Daily ROI Capping → 2X.</li>
+            <li>Other Income Capping → 2X.</li>
             <li>Bep20  USDT.</li>
-            <li>Trade Margin Withdrawal → Every Saturday–Sunday.</li>
-            <li>Working Withdrawal → Every Day.</li>
+            <li>Withdrawal only from Income Wallet.</li>
+            <li>Income Wallet Withdrawal → Every Day.</li>
             <li>Withdrawal Multiple of 10$.</li>
             <li>One Time – One Salary.</li>
             <li>ROI to ROI (Level, Aff Downline &amp; Base Principal Amount).</li>
             <li>For salary, team business is counted 50%-50%.</li>
+            <li>Retopup opens after 40 days of ROI, and must be more than the last invest in multiples of 100.</li>
         </ol>
         </div>
     </section>
@@ -382,6 +370,7 @@ require_once __DIR__ . '/includes/header.php';
     const sumDaily = document.getElementById('invfSumDaily');
     const sumAfter = document.getElementById('invfSumAfter');
     const mult = <?= (int) $joinMult ?>;
+    const minAmt = <?= json_encode($investMin) ?>;
     const dailyPct = <?= json_encode($dailyPct) ?>;
     const current = <?= json_encode($currentPrincipal) ?>;
     const isActive = <?= $isActive ? 'true' : 'false' ?>;
@@ -393,7 +382,7 @@ require_once __DIR__ . '/includes/header.php';
         const text = String(raw || '').trim();
         if (text === '') return true;
         const v = Number(text);
-        if (!Number.isFinite(v) || v < mult) return false;
+        if (!Number.isFinite(v) || v < minAmt) return false;
         const ratio = v / mult;
         return Math.abs(ratio - Math.round(ratio)) < 0.00001;
     };
@@ -404,7 +393,7 @@ require_once __DIR__ . '/includes/header.php';
         if (amount) amount.setAttribute('aria-invalid', ok ? 'false' : 'true');
         return ok;
     };
-    let lastValid = mult;
+    let lastValid = minAmt;
     const refresh = () => {
         const raw = String(amount?.value || '').trim();
         const typed = Number(raw);
@@ -446,16 +435,6 @@ require_once __DIR__ . '/includes/header.php';
     syncAmountMsg();
     refresh();
     syncChips();
-
-    const utrBlock = document.getElementById('invfUtrBlock');
-    document.querySelectorAll('input[name="pay_mode"]').forEach((r) => {
-        r.addEventListener('change', () => {
-            if (!utrBlock) return;
-            utrBlock.hidden = document.querySelector('input[name="pay_mode"]:checked')?.value === 'wallet';
-        });
-    });
-    const checked = document.querySelector('input[name="pay_mode"]:checked');
-    if (utrBlock && checked) utrBlock.hidden = checked.value === 'wallet';
 
     const slipInput = document.getElementById('payment_slip');
     const slipBox = document.getElementById('invfSlipBox');

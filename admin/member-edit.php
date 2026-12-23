@@ -26,8 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'password') {
         $pass = (string) ($_POST['new_password'] ?? '');
         $confirm = (string) ($_POST['confirm_password'] ?? '');
-        if (strlen($pass) < 6) {
-            $pwdErrors[] = 'Password must be at least 6 characters.';
+        if (strlen($pass) < 8) {
+            $pwdErrors[] = 'Password must be at least 8 characters.';
         } elseif ($pass !== $confirm) {
             $pwdErrors[] = 'Passwords do not match.';
         } else {
@@ -224,11 +224,11 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="id" value="<?= $id ?>">
             <div class="form-group">
                 <label>New Password *</label>
-                <input type="password" name="new_password" required minlength="6" autocomplete="new-password">
+                <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
             </div>
             <div class="form-group">
                 <label>Confirm Password *</label>
-                <input type="password" name="confirm_password" required minlength="6" autocomplete="new-password">
+                <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
             </div>
             <div class="form-actions" style="grid-column:1 / -1">
                 <button type="submit" class="btn btn-primary" data-confirm="Reset this member’s password?">Update password</button>

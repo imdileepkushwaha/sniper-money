@@ -214,20 +214,27 @@ function activation_apply(PDO $pdo, array $user, int $packageId): array
         ];
     }
 
+    $ownTx = !$pdo->inTransaction();
     try {
-        $pdo->beginTransaction();
+        if ($ownTx) {
+            $pdo->beginTransaction();
+        }
         $upd = $pdo->prepare("UPDATE members SET package_id = ?, status = 'active' WHERE id = ? AND package_id IS NULL");
         $upd->execute([$packageId, $uid]);
 
         if ($upd->rowCount() < 1) {
-            $pdo->rollBack();
+            if ($ownTx) {
+                $pdo->rollBack();
+            }
             return ['ok' => false, 'error' => 'Your account is already activated.'];
         }
 
         if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
             $sniper = sniper_plan_on_activation($pdo, $user, $pkg);
             if (!$sniper['ok']) {
-                $pdo->rollBack();
+                if ($ownTx) {
+                    $pdo->rollBack();
+                }
                 return ['ok' => false, 'error' => $sniper['error'] ?: 'Plan activation failed.'];
             }
         } else {
@@ -237,10 +244,12 @@ function activation_apply(PDO $pdo, array $user, int $packageId): array
             closing_on_activation($pdo, $user, $pkg);
         }
 
-        $pdo->commit();
+        if ($ownTx) {
+            $pdo->commit();
+        }
         return ['ok' => true, 'error' => null, 'package' => $pkg];
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
+        if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         return ['ok' => false, 'error' => 'Activation failed. Please try again.'];
@@ -345,7 +354,7 @@ function activation_submit_reinvest_request(
     ?string $slipPath = null
 ): array {
     if (!feature_enabled('feature_utr_activation_enabled')) {
-        return ['ok' => false, 'error' => 'UTR invest is disabled for this client.', 'request_id' => null];
+        return ['ok' => false, 'error' => 'USDT invest payment is disabled for this client.', 'request_id' => null];
     }
     if (!activation_sniper_amount_mode()) {
         return ['ok' => false, 'error' => 'Additional invest is only available on Sniper plan.', 'request_id' => null];
@@ -367,6 +376,13 @@ function activation_submit_reinvest_request(
             'error' => 'Invest amount must be a multiple of ' . sniper_plan_int('sniper_joining_multiple', 100) . '.',
             'request_id' => null,
         ];
+    }
+    if (function_exists('sniper_plan_load') && function_exists('sniper_plan_retopup_check')) {
+        sniper_plan_ensure_schema($pdo);
+        $retopup = sniper_plan_retopup_check(sniper_plan_load($pdo, $uid), $amount);
+        if (!$retopup['ok']) {
+            return ['ok' => false, 'error' => $retopup['error'] ?: 'Retopup is not available yet.', 'request_id' => null];
+        }
     }
     if (activation_pending_request($pdo, $uid)) {
         return ['ok' => false, 'error' => 'You already have a pending invest request.', 'request_id' => null];
@@ -531,7 +547,7 @@ function activation_validate_payment(string $paymentMethod, string $utr, ?string
         $slipPath = null;
     } else {
         if (strlen($utr) < 4) {
-            return ['ok' => false, 'error' => 'Enter a valid UTR / transaction reference.', 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
+            return ['ok' => false, 'error' => 'Enter a valid USDT transaction hash.', 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
         }
         if ($slipPath === null || $slipPath === '') {
             return ['ok' => false, 'error' => 'Please upload your payment slip.', 'payment_method' => $paymentMethod, 'utr' => $utr, 'slip' => null];
@@ -555,7 +571,7 @@ function activation_submit_request(
     ?string $slipPath = null
 ): array {
     if (!feature_enabled('feature_utr_activation_enabled')) {
-        return ['ok' => false, 'error' => 'UTR activation is disabled for this client.', 'request_id' => null];
+        return ['ok' => false, 'error' => 'USDT payment activation is disabled for this client.', 'request_id' => null];
     }
     if (!activation_allows_invest()) {
         return ['ok' => false, 'error' => 'Investment activation is disabled for this client.', 'request_id' => null];
@@ -626,7 +642,7 @@ function activation_submit_upgrade_request(
     ?string $slipPath = null
 ): array {
     if (!feature_enabled('feature_utr_activation_enabled')) {
-        return ['ok' => false, 'error' => 'UTR activation is disabled for this client.', 'request_id' => null];
+        return ['ok' => false, 'error' => 'USDT payment activation is disabled for this client.', 'request_id' => null];
     }
     if (!activation_allows_invest()) {
         return ['ok' => false, 'error' => 'Investment upgrade is disabled for this client.', 'request_id' => null];
@@ -816,7 +832,7 @@ function activation_approve_request(PDO $pdo, int $requestId, ?int $adminId = nu
             'exclude_id' => $requestId,
         ]);
         if (!$uniq['ok']) {
-            return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
+            return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate transaction hash. Reject this request.'];
         }
     }
 

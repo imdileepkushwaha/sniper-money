@@ -56,8 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($username === '') {
         $errors[] = 'Login username is required.';
     }
-    if ($password === '' || strlen($password) < 6) {
-        $errors[] = 'Password must be at least 6 characters.';
+    if ($password === '' || strlen($password) < 8) {
+        $errors[] = 'Password must be at least 8 characters.';
     }
     if ($password !== $password2) {
         $errors[] = 'Password and confirm password do not match.';
@@ -261,12 +261,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <div class="form-group">
                         <label>Login Password *</label>
-                        <input type="password" name="password" placeholder="At least 6 characters" required autocomplete="new-password">
+                        <input type="password" name="password" minlength="8" placeholder="At least 8 characters" required autocomplete="new-password">
                     </div>
 
                     <div class="form-group">
                         <label>Confirm Password *</label>
-                        <input type="password" name="password_confirm" placeholder="Repeat password" required autocomplete="new-password">
+                        <input type="password" name="password_confirm" minlength="8" placeholder="Repeat password" required autocomplete="new-password">
                     </div>
                 </div>
             </div>

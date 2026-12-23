@@ -129,7 +129,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'min_withdrawal',
             'max_withdrawal',
             'processing_fee_percent',
-            'tds_deduction_percent',
         ],
         'contact' => [
             'contact_person',
@@ -189,6 +188,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        if ($postTab === 'withdrawal') {
+            $saveSetting($pdo, 'tds_deduction_percent', '0');
+        }
+
         if ($postTab === 'general') {
             $sigUp = branding_store_image($_FILES['company_signature'] ?? [], 'signature');
             if (!$sigUp['ok']) {
@@ -229,8 +232,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newPass = $_POST['new_password'] ?? '';
         $confirm = $_POST['confirm_password'] ?? '';
         if ($newPass !== '') {
-            if (strlen($newPass) < 6) {
-                flash('error', 'Password must be at least 6 characters.');
+            if (strlen($newPass) < 8) {
+                flash('error', 'Password must be at least 8 characters.');
                 header('Location: settings.php?tab=security');
                 exit;
             }
@@ -411,7 +414,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </div>
                     <div class="settings-sign-meta">
-                        <p>Upload a clear signature image (PNG with transparent background recommended). Used on purchase invoices, welcome letter, and other authorized documents.</p>
+                        <p>Upload a clear signature image (PNG with transparent background recommended). Used on purchase invoices and other authorized documents.</p>
                         <div class="settings-sign-actions">
                             <label for="companySignatureFile" class="btn btn-outline btn-sm">Choose signature</label>
                             <?php if ($signatureUrl): ?>
@@ -459,7 +462,6 @@ require_once __DIR__ . '/../includes/header.php';
             $minPayout = number_format((float) ($settings['min_withdrawal'] ?? 0), 2, '.', '');
             $maxPayout = number_format((float) ($settings['max_withdrawal'] ?? 0), 2, '.', '');
             $adminCharges = number_format((float) ($settings['processing_fee_percent'] ?? 0), 2, '.', '');
-            $tdsDeduction = number_format((float) ($settings['tds_deduction_percent'] ?? 0), 2, '.', '');
         ?>
         <form method="post" class="settings-card">
             <input type="hidden" name="tab" value="withdrawal">
@@ -470,7 +472,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </span>
                     <div>
                         <h2>Withdrawal rules</h2>
-                        <p>Payout limits, fees, TDS and admin charges.</p>
+                        <p>Payout limits, fees and admin charges.</p>
                     </div>
                 </div>
             </div>
@@ -496,13 +498,6 @@ require_once __DIR__ . '/../includes/header.php';
                     </span>
                     <label for="processing_fee_percent">Admin Charges (%)</label>
                     <input type="number" step="0.01" min="0" id="processing_fee_percent" name="processing_fee_percent" value="<?= e($adminCharges) ?>">
-                </div>
-                <div class="wr-rule-card">
-                    <span class="wr-rule-ico orange">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-                    </span>
-                    <label for="tds_deduction_percent">TDS Deduction (%)</label>
-                    <input type="number" step="0.01" min="0" id="tds_deduction_percent" name="tds_deduction_percent" value="<?= e($tdsDeduction) ?>">
                 </div>
             </div>
             <div class="settings-card-foot">
@@ -958,7 +953,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label for="new_password">New Password</label>
                         <div class="password-field">
-                            <input type="password" id="new_password" name="new_password" placeholder="Leave blank to keep current" autocomplete="new-password">
+                            <input type="password" id="new_password" name="new_password" minlength="8" placeholder="Leave blank to keep current" autocomplete="new-password">
                             <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
                                 <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                 <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -968,7 +963,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label for="confirm_password">Confirm Password</label>
                         <div class="password-field">
-                            <input type="password" id="confirm_password" name="confirm_password" placeholder="Repeat new password" autocomplete="new-password">
+                            <input type="password" id="confirm_password" name="confirm_password" minlength="8" placeholder="Repeat new password" autocomplete="new-password">
                             <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" title="Show password">
                                 <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                 <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>

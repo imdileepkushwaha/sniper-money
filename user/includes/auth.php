@@ -56,23 +56,20 @@ function current_user(PDO $pdo, bool $fresh = false): ?array
 }
 
 /**
- * Display status for UI: "active" only when member status is active AND a package is assigned.
+ * Display status follows the member account status.
  * Canonical implementation lives in includes/utility.php.
  */
 if (!function_exists('member_effective_status')) {
     function member_effective_status(array $member): string
     {
-        $status = strtolower(trim((string) ($member['status'] ?? 'inactive')));
+        $status = strtolower(trim((string) ($member['status'] ?? 'active')));
         if ($status === 'blocked') {
             return 'blocked';
         }
-        if (empty($member['package_id'])) {
+        if ($status === 'inactive') {
             return 'inactive';
         }
-        if ($status === 'active') {
-            return 'active';
-        }
-        return $status !== '' ? $status : 'inactive';
+        return 'active';
     }
 }
 

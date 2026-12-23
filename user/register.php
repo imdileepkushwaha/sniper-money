@@ -122,8 +122,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($countryId <= 0 || !reg_country_exists($pdo, $countryId)) {
         $errors[] = 'Select your country.';
     }
-    if (strlen($password) < 6) {
-        $errors[] = 'Password must be at least 6 characters.';
+    if (strlen($password) < 8) {
+        $errors[] = 'Password must be at least 8 characters.';
     }
     if ($password !== $confirm) {
         $errors[] = 'Password and confirm password do not match.';
@@ -204,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (int) $sponsor['id'],
                 $placementId,
                 $position,
-                'inactive',
+                'active',
             ]);
             if ($useBinaryPlacement && $placementId && $position) {
                 reg_update_upline_counts($pdo, $placementId, $position);
@@ -239,12 +239,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     reg_captcha_generate();
 }
 
-$captcha = reg_captcha_code();
+reg_captcha_generate();
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b10">
     <title>Open trading ID | <?= e($company) ?></title>
@@ -440,7 +441,7 @@ $captcha = reg_captcha_code();
                         <label for="password">Password</label>
                         <div class="ureg-input-ico has-eye">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                            <input type="password" id="password" name="password" placeholder="Create password" required>
+                            <input type="password" id="password" name="password" minlength="8" placeholder="At least 8 characters" required>
                             <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                                 <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                 <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -451,7 +452,7 @@ $captcha = reg_captcha_code();
                         <label for="password_confirm">Confirm Password</label>
                         <div class="ureg-input-ico has-eye">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                            <input type="password" id="password_confirm" name="password_confirm" placeholder="Confirm password" required>
+                            <input type="password" id="password_confirm" name="password_confirm" minlength="8" placeholder="Confirm password" required>
                             <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                                 <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                 <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -463,7 +464,7 @@ $captcha = reg_captcha_code();
                 <div class="ureg-captcha">
                     <label for="captcha">Security Code</label>
                     <div class="ureg-captcha-row">
-                        <div class="ureg-captcha-code" id="uregCaptchaCode" aria-hidden="true"><?= e($captcha) ?></div>
+                        <img class="ureg-captcha-code" id="uregCaptchaCode" src="ajax-sponsor.php?action=captcha" alt="Security code" width="160" height="48">
                         <button type="button" class="ureg-captcha-refresh" id="uregCaptchaRefresh" title="Refresh code" aria-label="Refresh security code">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
                         </button>
@@ -562,9 +563,7 @@ $captcha = reg_captcha_code();
     const refresh = document.getElementById('uregCaptchaRefresh');
     if (refresh && caps) {
         refresh.addEventListener('click', () => {
-            fetch('ajax-sponsor.php?action=captcha')
-                .then((r) => r.json())
-                .then((data) => { if (data.ok) caps.textContent = data.code; });
+            caps.src = 'ajax-sponsor.php?action=captcha&t=' + Date.now();
         });
     }
 

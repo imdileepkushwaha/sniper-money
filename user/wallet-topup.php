@@ -1,8 +1,12 @@
 <?php
 $pageTitle = 'Topup Wallet';
 require_once __DIR__ . '/../includes/wallet_topup.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 require_once __DIR__ . '/includes/auth.php';
 require_user();
+if (sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
+}
 feature_guard_user_page('wallet-topup');
 
 $user = current_user($pdo);
@@ -15,7 +19,6 @@ if (!$user || ($user['status'] ?? '') === 'blocked') {
 wallet_topup_ensure_requests_table($pdo);
 $uid = (int) $user['id'];
 $errors = [];
-$openModal = false;
 $openAdd = isset($_GET['add']) || isset($_POST['add']);
 
 $depositNetwork = wallet_topup_deposit_network();
@@ -31,8 +34,13 @@ $form = [
     'note' => $_POST['note'] ?? '',
 ];
 
+$next = (string) ($_GET['next'] ?? $_POST['next'] ?? '');
+if (!in_array($next, ['shop', 'checkout', 'invest'], true)) {
+    $next = '';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_money') {
-    $openModal = true;
+    $openAdd = true;
     $amount = function_exists('app_parse_money') ? app_parse_money($_POST['amount'] ?? 0) : (float) ($_POST['amount'] ?? 0);
     $mode = $depositMode;
     $utr = trim((string) ($_POST['utr_reference'] ?? ''));
@@ -49,8 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_m
     if (!$errors) {
         $res = wallet_topup_submit_request($pdo, $uid, $amount, $mode, $utr, $proofPath, $note !== '' ? $note : null);
         if ($res['ok']) {
-            flash('success', 'Add Money request submitted. Topup Wallet is credited after admin approval.');
-            header('Location: wallet-topup.php' . (in_array(($_POST['next'] ?? $_GET['next'] ?? ''), ['shop', 'checkout'], true) ? '?next=' . rawurlencode((string) ($_POST['next'] ?? $_GET['next'])) : ''));
+            flash('success', 'Add Money request submitted. Amount shows in Topup Wallet after admin approval. Then you can invest.');
+            $back = 'wallet-topup.php';
+            if ($next === 'invest') {
+                $back = 'invest-fund.php';
+            } elseif (in_array($next, ['shop', 'checkout'], true)) {
+                $back = 'wallet-topup.php?next=' . rawurlencode($next);
+            }
+            header('Location: ' . $back);
             exit;
         }
         if ($proofPath) {
@@ -83,358 +97,233 @@ $lTotal = wallet_ledger_count($pdo, $uid, 'topup');
 $lPages = list_page_count($lTotal);
 $lpage = list_page_clamp($lTotal, null, 'lpage');
 $ledgerRows = wallet_ledger_rows($pdo, $uid, 'topup', list_per_page(), ($lpage - 1) * list_per_page());
+$sniperOn = sniper_plan_enabled();
 $types = wallet_types();
-
-$quickIcons = [
-    'income' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>',
-    'topup' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
-    'shopping' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/></svg>',
-];
-$quickTone = ['income' => 'green', 'topup' => 'blue', 'shopping' => 'purple'];
-$next = (string) ($_GET['next'] ?? $_POST['next'] ?? '');
-if (!in_array($next, ['shop', 'checkout'], true)) {
-    $next = '';
-}
-$featWalletActivate = feature_module_allowed('wallet_activate');
-$featProducts = feature_module_allowed('products');
+$meta = $types['topup'] ?? ['label' => 'Topup Wallet', 'desc' => 'Add money by USDT scan. Use only for invest.'];
 
 require_once __DIR__ . '/includes/header.php';
 $flash = get_flash();
+$walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>';
 ?>
-<div class="up-page-head">
-    <div>
+<div class="wm wtp">
+    <div class="wm-top">
+        <a href="<?= $next === 'invest' ? 'invest-fund.php' : 'wallet.php' ?>" class="wm-back" aria-label="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>Topup Wallet</h1>
-        <p>Scan the company USDT wallet QR, send USDT, then submit the transaction hash and proof.</p>
+        <span class="wm-top-spacer" aria-hidden="true"></span>
     </div>
-    <div class="up-head-actions">
-        <button type="button" class="up-btn up-btn-primary" data-wal-open-add>Add Money</button>
-        <a href="wallet-transfer.php?from=topup&to=shopping<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>" class="up-btn up-btn-outline">Transfer</a>
-        <?php if ($featProducts): ?>
-        <a href="<?= e(product_shop_activation_cta_href($pdo, $user)) ?>" class="up-btn up-btn-outline">Buy Products</a>
-        <?php endif; ?>
-        <?php if ($featWalletActivate): ?>
-        <a href="wallet-topup-activate.php" class="up-btn up-btn-outline">Activate Member</a>
-        <?php endif; ?>
-        <a href="wallet.php" class="up-btn up-btn-outline">All Wallets</a>
-    </div>
-</div>
 
-<?php if ($flash): ?>
-    <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
-<?php endif; ?>
-<?php if ($next === 'shop' || $next === 'checkout'): ?>
-<div class="up-alert up-alert-ok">
-    Shopping flow: request topup here → after approval,
-    <a href="wallet-transfer.php?from=topup&to=shopping&next=<?= e($next) ?>">transfer to Shopping Wallet</a>
-    → <?= $next === 'checkout' ? '<a href="purchase-checkout.php?step=payment">complete payment</a>' : '<a href="purchase-product.php">buy products</a>' ?>.
-</div>
-<?php endif; ?>
+    <?php if ($flash): ?>
+        <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
+    <?php endif; ?>
 
-<div class="wal-stats">
-    <article class="wal-stat g-blue">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Topup Balance</span>
+    <section class="wm-hero">
+        <span class="wm-hero-ico" aria-hidden="true"><?= $walletIco ?></span>
+        <div class="wm-hero-copy">
+            <small><?= e($user['member_id']) ?> · Topup Wallet</small>
             <strong><?= currency($balance) ?></strong>
-            <small>Available to use</small>
+            <p><?= e((string) ($meta['desc'] ?? 'Scan USDT, add to Topup, then invest.')) ?></p>
         </div>
-    </article>
-    <article class="wal-stat g-orange">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Pending requests</span>
+    </section>
+
+    <div class="wm-stats">
+        <article class="wm-stat is-total">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true"><?= $walletIco ?></span>
+                <span class="wm-stat-label">Balance</span>
+            </div>
+            <strong><?= currency($balance) ?></strong>
+            <small>Ready to invest</small>
+        </article>
+        <article class="wm-stat is-count">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <span class="wm-stat-label">Pending</span>
+            </div>
             <strong><?= currency($pendingSum) ?></strong>
             <small><?= (int) $pendingCount ?> awaiting approval</small>
-        </div>
-    </article>
-    <article class="wal-stat g-purple">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label">Quick use</span>
-            <strong style="font-size:1.05rem">Activate · Shop</strong>
-            <small>Activate downline or transfer</small>
-        </div>
-    </article>
-</div>
-
-<div class="wal-quick">
-    <?php foreach ($types as $key => $t): ?>
-        <a href="<?= e($t['page']) ?>" class="wal-quick-card tone-<?= e($quickTone[$key] ?? 'blue') ?><?= $key === 'topup' ? ' is-on' : '' ?>">
-            <span class="wal-quick-ico" aria-hidden="true"><?= $quickIcons[$key] ?? $quickIcons['topup'] ?></span>
-            <span class="wal-quick-meta">
-                <span class="wal-quick-label"><?= e($t['label']) ?></span>
-                <strong><?= currency($balances[$key] ?? 0) ?></strong>
-            </span>
-            <span class="wal-quick-go" aria-hidden="true">→</span>
-        </a>
-    <?php endforeach; ?>
-</div>
-
-<section class="wal-panel" style="margin-bottom:1rem">
-    <div class="wal-banner is-blue">
-        <div class="wal-banner-main">
-            <span class="wal-banner-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-            </span>
-            <div>
-                <span class="wal-kicker">Fund wallet</span>
-                <h2>Add money requests</h2>
-                <!-- <p>Scan USDT QR, send payment, submit hash — credited after admin approval</p> -->
-            </div>
-        </div>
-        <div class="wal-banner-actions">
-            <button type="button" class="up-btn" data-wal-open-add>Add Money</button>
-        </div>
+        </article>
     </div>
-    <div class="wal-table-wrap">
-        <table class="wal-table">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Date</th>
-                    <th>Amount</th>
-                    <th>Mode</th>
-                    <th>Tx Hash</th>
-                    <th>Proof</th>
-                    <th>Status</th>
-                    <th>Admin note</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$requests): ?>
-                <tr><td colspan="8" class="wal-empty">No topup requests yet. Click <strong>Add Money</strong> to submit one.</td></tr>
-            <?php else: foreach ($requests as $r):
-                $st = (string) ($r['status'] ?? 'pending');
-                $proofUrl = wallet_topup_proof_url($r['payment_proof'] ?? null);
-                ?>
-                <tr>
-                    <td><?= (int) $r['id'] ?></td>
-                    <td><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></td>
-                    <td><strong><?= currency((float) $r['amount']) ?></strong></td>
-                    <td><?= e($r['payment_mode'] ?? '—') ?></td>
-                    <td><?= e($r['utr_reference'] ?? '—') ?></td>
-                    <td>
-                        <?php if ($proofUrl): ?>
-                            <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener">View</a>
-                        <?php else: ?>
-                            —
-                        <?php endif; ?>
-                    </td>
-                    <td><span class="wal-badge is-<?= e($st) ?>"><?= e(ucfirst($st)) ?></span></td>
-                    <td><?= e($r['admin_note'] ?: '—') ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-        <?php list_pager($reqPage, $reqPages); ?>
+
+    <p class="wm-note">Scan USDT and submit the hash. After admin approval the amount shows here. Invest only after Topup Wallet is credited.</p>
+
+    <div class="wm-actions">
+        <a href="#wtpAdd" class="is-primary">Scan &amp; Add</a>
+        <?php if ($sniperOn): ?>
+        <a href="invest-fund.php">Invest Fund</a>
+        <a href="wallet-transfer.php?to=topup">Transfer</a>
+        <?php endif; ?>
+        <a href="wallet.php">All wallets</a>
     </div>
-</section>
 
-<section class="wal-panel">
-    <div class="wal-banner is-navy">
-        <div class="wal-banner-main">
-            <span class="wal-banner-ico" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
-            </span>
-            <div>
-                <span class="wal-kicker">Ledger</span>
-                <h2>Topup ledger</h2>
-                <!-- <p>Credits from approval &amp; debits for activation / transfer</p> -->
-            </div>
-        </div>
-    </div>
-    <div class="wal-table-wrap">
-        <table class="wal-table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Particular</th>
-                    <th>Note</th>
-                    <th>Credit</th>
-                    <th>Debit</th>
-                    <th>Balance</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (!$ledgerRows): ?>
-                <tr><td colspan="6" class="wal-empty">No ledger entries yet.</td></tr>
-            <?php else: foreach ($ledgerRows as $row):
-                $isCredit = ($row['direction'] ?? '') === 'credit';
-                ?>
-                <tr>
-                    <td><?= e(app_datetime($row['created_at'], 'd M Y, h:i A')) ?></td>
-                    <td><?= e(wallet_ref_label((string) $row['ref_type'])) ?></td>
-                    <td><?= e($row['note'] ?: '—') ?></td>
-                    <td class="is-in"><?= $isCredit ? currency((float) $row['amount']) : '—' ?></td>
-                    <td class="is-out"><?= !$isCredit ? currency((float) $row['amount']) : '—' ?></td>
-                    <td><?= currency((float) $row['balance_after']) ?></td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
-        <?php list_pager($lpage, $lPages, null, 'lpage'); ?>
-    </div>
-</section>
-
-<dialog class="wal-dialog" id="walAddMoneyDialog">
-    <form method="post" enctype="multipart/form-data" class="wal-dialog-card">
-        <input type="hidden" name="action" value="add_money">
-        <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
-
-        <div class="wal-dialog-hero">
-            <div class="wal-dialog-hero-row">
-                <div class="wal-dialog-hero-copy">
-                    <div class="wal-dialog-hero-ico" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                    </div>
-                    <div>
-                        <h2>Add Money</h2>
-                        <p>Scan the USDT wallet QR, send payment, then submit hash and proof.</p>
-                    </div>
-                </div>
-                <button type="button" class="wal-dialog-x" data-wal-close-add aria-label="Close">&times;</button>
-            </div>
-        </div>
-
-        <div class="wal-dialog-body">
+    <section class="wm-card up-match-card" id="wtpAdd">
+        <?php user_panel_head('gold', 'USDT scan', 'Scan & Add Money', 'wallet'); ?>
+        <div class="up-panel-body">
             <?php if ($errors): ?>
-            <div class="wal-dialog-alert" role="alert" id="walAddMoneyError">
+            <div class="up-alert up-alert-err" role="alert">
                 <?php foreach ($errors as $err): ?>
                     <p><?= e($err) ?></p>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
-            <input type="hidden" name="payment_mode" value="<?= e($depositMode) ?>">
 
-            <div class="wal-pay-split is-usdt" data-wal-pay-split>
-                <div class="wal-pay-side">
-                    <div class="wal-pay-section-title">USDT wallet</div>
-                    <?php if ($depositReady): ?>
-                    <div class="wal-usdt-card">
-                        <div class="wal-usdt-net">
-                            <span><?= e($depositMode) ?></span>
-                            <small>Scan QR in your USDT wallet app</small>
-                        </div>
-                        <div class="wal-upi-qr-wrap">
-                            <?php if ($depositQrUrl): ?>
-                                <img src="<?= e($depositQrUrl) ?>" alt="USDT wallet QR" class="wal-pay-qr">
-                            <?php else: ?>
-                                <div class="wal-usdt-qr" data-usdt-qr="<?= e($depositAddress) ?>"></div>
-                            <?php endif; ?>
-                            <span>Scan to pay</span>
-                        </div>
-                        <div class="wal-usdt-addr">
-                            <small>Wallet address</small>
-                            <strong><?= e($depositAddress) ?></strong>
-                            <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($depositAddress) ?>">Copy address</button>
-                        </div>
-                        <p class="wal-usdt-hint">Send only <?= e($depositMode) ?> to this address. After payment, paste the transaction hash and upload the screenshot.</p>
-                    </div>
+            <?php if ($depositReady): ?>
+            <div class="wal-usdt-card">
+                <div class="wal-usdt-net">
+                    <span><?= e($depositMode) ?></span>
+                    <small>Scan QR in your USDT wallet app</small>
+                </div>
+                <div class="wal-upi-qr-wrap">
+                    <?php if ($depositQrUrl): ?>
+                        <img src="<?= e($depositQrUrl) ?>" alt="USDT wallet QR" class="wal-pay-qr">
                     <?php else: ?>
-                    <div class="wal-upi-empty">USDT wallet address is not set. Ask admin to add the company USDT address.</div>
+                        <div class="wal-usdt-qr" data-usdt-qr="<?= e($depositAddress) ?>"></div>
                     <?php endif; ?>
+                    <span>Scan to pay</span>
                 </div>
-
-                <div class="wal-form-side">
-                    <div class="wal-pay-section-title">Payment details</div>
-                    <div class="up-form-grid wal-form-grid">
-                        <div class="up-field full">
-                            <label for="amount">Amount (USDT)</label>
-                            <input type="number" name="amount" id="amount" min="1" step="0.01" required value="<?= e((string) $form['amount']) ?>" placeholder="Enter USDT amount">
-                        </div>
-                        <?php
-                        $utrErr = false;
-                        foreach ($errors as $err) {
-                            if (stripos($err, 'hash') !== false || stripos($err, 'transaction') !== false || stripos($err, 'UTR') !== false) {
-                                $utrErr = true;
-                                break;
-                            }
-                        }
-                        ?>
-                        <div class="up-field full<?= $utrErr ? ' has-error' : '' ?>" data-wal-utr-wrap>
-                            <label for="utr_reference">USDT transaction hash</label>
-                            <input type="text" name="utr_reference" id="utr_reference" maxlength="100" required value="<?= e($form['utr_reference']) ?>" placeholder="Paste transaction hash"<?= $utrErr ? ' aria-invalid="true"' : '' ?>>
-                        </div>
-                        <div class="up-field full" data-wal-proof-wrap>
-                            <label>Payment proof</label>
-                            <label class="wal-upbox">
-                                <input type="file" name="payment_proof" id="payment_proof" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
-                                <span class="wal-upbox-ico" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                </span>
-                                <span class="wal-upbox-text">
-                                    <strong>Upload screenshot / slip</strong>
-                                    <span>JPG, PNG or WebP · max 3MB</span>
-                                    <span data-wal-file-name class="wal-upbox-file"></span>
-                                </span>
-                            </label>
-                        </div>
-                        <div class="up-field full">
-                            <label for="note">Note (optional)</label>
-                            <input type="text" name="note" id="note" maxlength="200" value="<?= e($form['note']) ?>" placeholder="Optional remark">
-                        </div>
-                    </div>
+                <div class="wal-usdt-addr">
+                    <small>Wallet address</small>
+                    <strong><?= e($depositAddress) ?></strong>
+                    <button type="button" class="wal-bank-copy" data-wal-copy="<?= e($depositAddress) ?>">Copy address</button>
                 </div>
+                <p class="wal-usdt-hint">Send only <?= e($depositMode) ?> to this address. Then paste the transaction hash and upload the screenshot.</p>
             </div>
-        </div>
+            <?php else: ?>
+            <div class="wm-empty">
+                <strong>USDT address not set</strong>
+                <p>Ask admin to add the company USDT address.</p>
+            </div>
+            <?php endif; ?>
 
-        <div class="wal-dialog-actions">
-            <button type="button" class="up-btn up-btn-outline" data-wal-close-add>Cancel</button>
-            <button type="submit" class="up-btn up-btn-primary"<?= $depositReady ? '' : ' disabled' ?>>Submit Request</button>
+            <form method="post" enctype="multipart/form-data" class="wtp-form" id="wtpAddForm">
+                <input type="hidden" name="action" value="add_money">
+                <input type="hidden" name="add" value="1">
+                <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
+                <input type="hidden" name="payment_mode" value="<?= e($depositMode) ?>">
+                <div class="up-field">
+                    <label for="amount">Amount (USDT)</label>
+                    <input type="number" name="amount" id="amount" min="1" step="0.01" required value="<?= e((string) $form['amount']) ?>" placeholder="Enter USDT amount">
+                </div>
+                <div class="up-field">
+                    <label for="utr_reference">USDT transaction hash</label>
+                    <input type="text" name="utr_reference" id="utr_reference" maxlength="100" required value="<?= e($form['utr_reference']) ?>" placeholder="Paste transaction hash">
+                </div>
+                <div class="up-field">
+                    <label>Payment proof</label>
+                    <label class="wal-upbox">
+                        <input type="file" name="payment_proof" id="payment_proof" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+                        <span class="wal-upbox-ico" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </span>
+                        <span class="wal-upbox-text">
+                            <strong>Upload screenshot</strong>
+                            <span>JPG, PNG or WebP · max 3MB</span>
+                            <span data-wal-file-name class="wal-upbox-file"></span>
+                        </span>
+                    </label>
+                </div>
+                <div class="up-field">
+                    <label for="note">Note (optional)</label>
+                    <input type="text" name="note" id="note" maxlength="200" value="<?= e($form['note']) ?>" placeholder="Optional remark">
+                </div>
+                <button type="submit" class="wtp-submit"<?= $depositReady ? '' : ' disabled' ?>>Submit Request</button>
+            </form>
         </div>
-    </form>
-</dialog>
+    </section>
+
+    <section class="wm-card up-match-card">
+        <?php user_panel_head('blue', (int) $pendingCount . ' pending', 'Add money requests', 'list'); ?>
+        <div class="up-panel-body">
+        <?php if (!$requests): ?>
+            <div class="wm-empty">
+                <strong>No topup requests yet</strong>
+                <p>Scan USDT above and submit the hash. Credit comes after admin approval.</p>
+            </div>
+        <?php else: ?>
+            <div class="wm-list">
+                <?php foreach ($requests as $r):
+                    $st = (string) ($r['status'] ?? 'pending');
+                    $proofUrl = wallet_topup_proof_url($r['payment_proof'] ?? null);
+                    $rowClass = $st === 'approved' ? ' is-in' : ($st === 'rejected' ? ' is-out' : '');
+                    ?>
+                    <article class="wm-row<?= $rowClass ?>">
+                        <div class="wm-row-top">
+                            <div>
+                                <strong><?= currency((float) $r['amount']) ?></strong>
+                                <span><?= e($r['payment_mode'] ?? 'USDT') ?> · <?= e($r['utr_reference'] ?? '—') ?></span>
+                            </div>
+                            <b><?= e(ucfirst($st)) ?></b>
+                        </div>
+                        <div class="wm-row-foot">
+                            <time><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></time>
+                            <span>
+                                <?php if ($proofUrl): ?>
+                                    <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener">Proof</a>
+                                <?php else: ?>
+                                    <?= e($r['admin_note'] ?: '—') ?>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php list_pager($reqPage, $reqPages); ?>
+        <?php endif; ?>
+        </div>
+    </section>
+
+    <section class="wm-card up-match-card">
+        <?php user_panel_head('gold', (int) $lTotal . ' entr' . ((int) $lTotal === 1 ? 'y' : 'ies'), 'Topup ledger', 'list'); ?>
+        <div class="up-panel-body">
+        <?php if (!$ledgerRows): ?>
+            <div class="wm-empty">
+                <strong>No ledger entries yet</strong>
+                <p>Approved add money, admin credit, transfers and invest debits will show here.</p>
+            </div>
+        <?php else: ?>
+            <div class="wm-list">
+                <?php foreach ($ledgerRows as $row):
+                    $isCredit = ($row['direction'] ?? '') === 'credit';
+                    ?>
+                    <article class="wm-row<?= $isCredit ? ' is-in' : ' is-out' ?>">
+                        <div class="wm-row-top">
+                            <div>
+                                <strong><?= e(wallet_ref_label((string) $row['ref_type'])) ?></strong>
+                                <span><?= e($row['note'] ?: '—') ?></span>
+                            </div>
+                            <b class="<?= $isCredit ? 'is-in' : 'is-out' ?>"><?= $isCredit ? '+' : '−' ?><?= currency((float) $row['amount']) ?></b>
+                        </div>
+                        <div class="wm-row-foot">
+                            <time><?= e(app_datetime($row['created_at'], 'd M Y, h:i A')) ?></time>
+                            <span>Bal <?= currency((float) $row['balance_after']) ?></span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+            <?php list_pager($lpage, $lPages, null, 'lpage'); ?>
+        <?php endif; ?>
+        </div>
+    </section>
+</div>
 
 <script src="../assets/js/qrcode-generator.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/qrcode-generator.js') ?>"></script>
 <script src="../assets/js/usdt-qr.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/usdt-qr.js') ?>"></script>
 <script>
 (function () {
-    var dlg = document.getElementById('walAddMoneyDialog');
-    if (!dlg) return;
-    var utrInput = document.getElementById('utr_reference');
     var proofInput = document.getElementById('payment_proof');
-    var fileName = dlg.querySelector('[data-wal-file-name]');
-
-    function openDlg() {
-        if (typeof dlg.showModal === 'function') {
-            // Non-modal `open` attribute sits under sticky .up-topbar; always use top-layer modal.
-            if (dlg.open && !dlg.matches(':modal')) {
-                dlg.close();
-            }
-            if (!dlg.open) dlg.showModal();
-        } else {
-            dlg.setAttribute('open', '');
-        }
-        var errBox = document.getElementById('walAddMoneyError');
-        if (errBox) {
-            try { errBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
-            if (utrInput) {
-                setTimeout(function () { try { utrInput.focus(); utrInput.select(); } catch (e2) {} }, 80);
-            }
-        }
+    var fileName = document.querySelector('[data-wal-file-name]');
+    if (proofInput && fileName) {
+        var upbox = proofInput.closest('.wal-upbox');
+        proofInput.addEventListener('change', function () {
+            var name = proofInput.files && proofInput.files[0] ? proofInput.files[0].name : '';
+            fileName.textContent = name;
+            if (upbox) upbox.classList.toggle('has-file', !!name);
+        });
     }
-
-    function closeDlg() {
-        if (typeof dlg.close === 'function') dlg.close();
-        else dlg.removeAttribute('open');
-    }
-
-    document.querySelectorAll('[data-wal-open-add]').forEach(function (btn) {
-        btn.addEventListener('click', openDlg);
-    });
-    document.querySelectorAll('[data-wal-close-add]').forEach(function (btn) {
-        btn.addEventListener('click', closeDlg);
-    });
-    dlg.addEventListener('click', function (e) {
-        if (e.target === dlg) closeDlg();
-    });
-    dlg.querySelectorAll('[data-wal-copy]').forEach(function (btn) {
+    document.querySelectorAll('[data-wal-copy]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var value = btn.getAttribute('data-wal-copy') || '';
             if (!value || !navigator.clipboard) return;
@@ -449,16 +338,11 @@ $flash = get_flash();
             });
         });
     });
-    if (proofInput && fileName) {
-        var upbox = proofInput.closest('.wal-upbox');
-        proofInput.addEventListener('change', function () {
-            var name = proofInput.files && proofInput.files[0] ? proofInput.files[0].name : '';
-            fileName.textContent = name;
-            if (upbox) upbox.classList.toggle('has-file', !!name);
-        });
+    <?php if ($openAdd || $errors): ?>
+    var addCard = document.getElementById('wtpAdd');
+    if (addCard) {
+        try { addCard.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
     }
-    <?php if ($openModal || $errors || $openAdd): ?>
-    openDlg();
     <?php endif; ?>
 })();
 </script>

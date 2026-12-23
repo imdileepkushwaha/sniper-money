@@ -15,12 +15,13 @@ $totalPaidOut = (float) $pdo->query("SELECT COALESCE(SUM(amount),0) FROM withdra
 $todayJoins = (int) $pdo->query("SELECT COUNT(*) FROM members WHERE DATE(join_date) = CURDATE()")->fetchColumn();
 $walletTotal = (float) $pdo->query("SELECT COALESCE(SUM(wallet_balance),0) FROM members")->fetchColumn();
 if (sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
     $walletTotal = 0.0;
     if (wallet_enabled(sniper_plan_working_wallet())) {
         $walletTotal += wallet_sum_all($pdo, sniper_plan_working_wallet());
     }
-    if (wallet_enabled(sniper_plan_trade_wallet())) {
-        $walletTotal += wallet_sum_all($pdo, sniper_plan_trade_wallet());
+    if (wallet_enabled('topup')) {
+        $walletTotal += wallet_sum_all($pdo, 'topup');
     }
 }
 $newsCount = (int) $pdo->query("SELECT COUNT(*) FROM news WHERE status = 'active'")->fetchColumn();
@@ -79,7 +80,7 @@ if ($alertPendingUtr > 0) {
         'label' => 'Pending activations',
         'count' => $alertPendingUtr,
         'href' => 'activations.php?status=pending',
-        'hint' => 'UTR / package requests',
+        'hint' => 'USDT payment requests',
     ];
 }
 if ($alertPendingWd > 0) {

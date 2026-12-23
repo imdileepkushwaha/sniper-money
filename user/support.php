@@ -173,7 +173,7 @@ $activateHref = $sniperInvest ? 'invest-fund.php' : 'activate.php';
                 </label>
                 <label class="spm-field">
                     <span class="spm-label">Reference no. <em>(optional)</em></span>
-                    <input type="text" name="reference" id="tk_reference" maxlength="100" value="<?= e($tkForm['reference']) ?>" placeholder="Order invoice / Withdrawal ID / UTR">
+                    <input type="text" name="reference" id="tk_reference" maxlength="100" value="<?= e($tkForm['reference']) ?>" placeholder="Order invoice / Withdrawal ID / Tx hash">
                 </label>
                 <label class="spm-field">
                     <span class="spm-label">Message <b>*</b></span>
@@ -268,7 +268,7 @@ $activateHref = $sniperInvest ? 'invest-fund.php' : 'activate.php';
                 </span>
                 <span>
                     <strong><?= $sniperInvest ? 'Invest Fund' : 'Activation' ?></strong>
-                    <small><?= $sniperInvest ? 'Enter amount and submit payment' : 'Submit package payment UTR' ?></small>
+                    <small><?= $sniperInvest ? 'Enter amount and submit payment' : 'Submit package payment hash' ?></small>
                 </span>
             </a>
             <?php elseif ($showUpgradeTile): ?>
@@ -295,7 +295,7 @@ $activateHref = $sniperInvest ? 'invest-fund.php' : 'activate.php';
             <h3>Before you write</h3>
             <ul>
                 <li>Include your Member ID <strong><?= e($user['member_id'] ?? '') ?></strong> in every message.</li>
-                <li>For activation, share the UTR and the full amount you paid.</li>
+                <li>For invest payment, share the USDT transaction hash and the full amount you paid.</li>
                 <li>For withdrawals, check <a href="withdrawal-report.php">Withdrawal Report</a> status first.</li>
             </ul>
         </div>

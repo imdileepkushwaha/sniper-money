@@ -21,6 +21,7 @@ try {
 $sniperDash = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
 $dashPackageAmt = 0.0;
 $dashAvailable = 0.0;
+$dashDeposit = 0.0;
 $dashDailyReturn = 0.0;
 $dashPayout = 0.0;
 $dashDirectTeam = $directCount;
@@ -52,12 +53,9 @@ if ($sniperDash) {
             $dashPackageAmt = 0.0;
         }
     }
-    $tradeKey = sniper_plan_trade_wallet();
     $workKey = sniper_plan_working_wallet();
-    $dashAvailable = (float) wallet_balance($pdo, $uidDash, $tradeKey);
-    if ($workKey !== $tradeKey) {
-        $dashAvailable += (float) wallet_balance($pdo, $uidDash, $workKey);
-    }
+    $dashAvailable = (float) wallet_balance($pdo, $uidDash, $workKey);
+    $dashDeposit = (float) wallet_balance($pdo, $uidDash, 'topup');
     $dashDailyReturn = (float) ($planDash['trade_earned'] ?? 0);
     if ($dashDailyReturn <= 0) {
         try {
@@ -81,28 +79,18 @@ if ($sniperDash) {
     $dashTeamBiz = sniper_plan_team_business($pdo, $uidDash);
     $dashMarginRate = (float) ($planDash['margin_rate'] ?? sniper_plan_float('sniper_daily_margin_percent', 0.50));
     $dashLevelsOpen = (int) ($planDash['levels_open'] ?? 0);
-    $dashRepurchaseDue = (string) ($planDash['repurchase_due_at'] ?? '');
-    $dashIncomePaused = (int) ($planDash['income_paused'] ?? 0) === 1;
-    $dashDueLabel = '—';
+    $dashRetopup = sniper_plan_retopup_state($planDash);
+    $dashIncomePaused = false;
+    $dashDueLabel = !empty($dashRetopup['unlock_date']) ? date('d M Y', strtotime((string) $dashRetopup['unlock_date'])) : '—';
     $dashDaysLeftLabel = '';
-    if ($dashRepurchaseDue !== '') {
-        $dueTs = strtotime($dashRepurchaseDue);
-        $dashDueLabel = $dueTs ? date('d M Y', $dueTs) : $dashRepurchaseDue;
-        $dueEndTs = strtotime($dashRepurchaseDue . ' 23:59:59');
-        if ($dueEndTs) {
-            $daysLeft = (int) floor(($dueEndTs - time()) / 86400);
-            if ($dashIncomePaused) {
-                $dashDaysLeftLabel = 'Income paused';
-            } elseif ($daysLeft > 1) {
-                $dashDaysLeftLabel = $daysLeft . ' days left';
-            } elseif ($daysLeft === 1) {
-                $dashDaysLeftLabel = '1 day left';
-            } elseif ($daysLeft === 0) {
-                $dashDaysLeftLabel = 'Due today';
-            } else {
-                $dashDaysLeftLabel = 'Overdue';
-            }
-        }
+    if (!empty($dashRetopup['unlocked'])) {
+        $dashDaysLeftLabel = 'Retopup open';
+    } elseif ((int) ($dashRetopup['days_left'] ?? 0) > 1) {
+        $dashDaysLeftLabel = (int) $dashRetopup['days_left'] . ' days left';
+    } elseif ((int) ($dashRetopup['days_left'] ?? 0) === 1) {
+        $dashDaysLeftLabel = '1 day left';
+    } else {
+        $dashDaysLeftLabel = 'Opens today';
     }
     if (!empty($planDash['team_booster_at'])) {
         $dashBooster = 'Team booster';
@@ -299,67 +287,6 @@ try {
     $newsItems = [];
 }
 ?>
-<?php if ($showActivateCta): ?>
-<section class="up-activate-banner">
-    <div class="up-activate-copy">
-        <span class="up-activate-kicker"><?= $actPending ? 'Pending approval' : 'Action required' ?></span>
-        <h2><?= e($activateBannerTitle) ?></h2>
-        <p><?= e($activateBannerBody) ?></p>
-        <div class="up-activate-actions">
-            <a href="<?= e($investHref) ?>" class="up-btn up-btn-primary"><?= e($investNowLabel) ?></a>
-            <a href="profile.php" class="up-btn up-btn-outline up-activate-ghost">View Profile</a>
-        </div>
-    </div>
-    <div class="up-activate-visual" aria-hidden="true">
-        <span class="up-activate-ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        </span>
-        <strong><?= $actPending ? 'Pending' : 'Inactive' ?></strong>
-        <small><?= $actPending ? 'Awaiting admin' : 'No package assigned' ?></small>
-    </div>
-</section>
-<?php elseif ($showShopActivateHint): ?>
-<section class="up-activate-banner">
-    <div class="up-activate-copy">
-        <span class="up-activate-kicker">Action required</span>
-        <h2>Activate via product purchase</h2>
-        <p><?= e($shopActivateCopy) ?></p>
-        <div class="up-activate-actions">
-            <a href="<?= e($shopActivateHref) ?>" class="up-btn up-btn-primary"><?= e($shopActivateBtn) ?></a>
-            <a href="profile.php" class="up-btn up-btn-outline up-activate-ghost">View Profile</a>
-        </div>
-    </div>
-    <div class="up-activate-visual" aria-hidden="true">
-        <span class="up-activate-ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M6 6L5 3H2"/></svg>
-        </span>
-        <strong>Inactive</strong>
-        <small>Shop to activate</small>
-    </div>
-</section>
-<?php elseif ($showUpgradeCta): ?>
-<section class="up-activate-banner">
-    <div class="up-activate-copy">
-        <span class="up-activate-kicker"><?= $upgradePending ? 'Pending approval' : 'Grow further' ?></span>
-        <h2><?= $upgradePending ? 'Upgrade under review' : 'Upgrade your plan' ?></h2>
-        <p><?= $upgradePending
-            ? 'Your difference payment is with admin. Your package will update after verification.'
-            : 'Move to a higher package and pay only the difference amount — not the full package price.' ?></p>
-        <div class="up-activate-actions">
-            <a href="<?= e($investHref) ?>" class="up-btn up-btn-primary"><?= $upgradePending ? 'View Request' : 'Upgrade Now' ?></a>
-            <a href="profile.php" class="up-btn up-btn-outline up-activate-ghost">View Profile</a>
-        </div>
-    </div>
-    <div class="up-activate-visual" aria-hidden="true">
-        <span class="up-activate-ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
-        </span>
-        <strong><?= $upgradePending ? 'Pending' : 'Upgrade' ?></strong>
-        <small><?= $upgradePending ? 'Awaiting admin' : 'Difference only' ?></small>
-    </div>
-</section>
-<?php endif; ?>
-
 <?php if ($sniperDash): ?>
 <div class="up-stats">
     <article class="up-stat g-blue">
@@ -395,6 +322,21 @@ try {
                 <div class="up-stat-label">Available Balance</div>
                 <div class="up-stat-value"><?= currency($dashAvailable) ?></div>
                 <div class="up-stat-foot"><a href="wallet.php">All wallets</a></div>
+            </div>
+        </div>
+    </article>
+    <article class="up-stat g-blue">
+        <div class="up-stat-bg" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2H6"/></svg>
+        </div>
+        <div class="up-stat-inner">
+            <span class="up-stat-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2H6"/><circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <div class="up-stat-copy">
+                <div class="up-stat-label">Topup Balance</div>
+                <div class="up-stat-value"><?= currency($dashDeposit ?? 0) ?></div>
+                <div class="up-stat-foot"><a href="invest-fund.php" style="color:inherit;font-weight:800;text-decoration:underline">Invest →</a></div>
             </div>
         </div>
     </article>
@@ -655,7 +597,7 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
         'Plan',
         'Plan status',
         'income',
-        '<a class="up-panel-action" href="repurchase.php">' . ($dashIncomePaused ? 'Repurchase now' : 'Repurchase') . '</a>'
+        '<a class="up-panel-action" href="invest-fund.php">' . (!empty($dashRetopup['unlocked']) ? 'Retopup' : 'Retopup locked') . '</a>'
     );
     ?>
     <div class="up-panel-body">
@@ -698,13 +640,13 @@ $showDashInvest = $showActivateCta || $showInvestAlways || $showShopActivateHint
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
                 </span>
                 <div>
-                    <small>Repurchase due</small>
+                    <small>Retopup opens</small>
                     <b><?= e($dashDueLabel) ?></b>
                 </div>
             </div>
         </div>
-        <?php if ($dashIncomePaused): ?>
-            <p>Income is paused. Complete repurchase to resume.</p>
+        <?php if (empty($dashRetopup['unlocked'])): ?>
+            <p>Retopup stays locked until 40 days of ROI complete. Next amount must be more than last invest, in multiples of 100.</p>
         <?php endif; ?>
     </div>
 </section>
@@ -748,7 +690,7 @@ if (!$salHasPlan) {
     $salHeroPayHtml = false;
 } elseif ($salPaused && !$salActive) {
     $salHeroState = 'Paused';
-    $salHeroPay = 'Repurchase to keep salary running';
+    $salHeroPay = 'Salary pauses only if income is paused';
     $salHeroPayHtml = false;
 }
 $salTeamPct = $salNext ? $dashSalaryPct((float) $salNext['have_count'], (float) $salNext['team']) : 0;

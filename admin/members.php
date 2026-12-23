@@ -2,10 +2,10 @@
 require_once __DIR__ . '/../config/database.php';
 $pageTitle = 'Member List';
 
-if (isset($_GET['action'], $_GET['id']) && in_array($_GET['action'], ['activate', 'deactivate', 'block'], true)) {
-    $id = (int) $_GET['id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id']) && in_array($_POST['action'], ['activate', 'deactivate', 'block'], true)) {
+    $id = (int) $_POST['id'];
     $map = ['activate' => 'active', 'deactivate' => 'inactive', 'block' => 'blocked'];
-    $status = $map[$_GET['action']];
+    $status = $map[$_POST['action']];
     $pdo->prepare('UPDATE members SET status = ? WHERE id = ?')->execute([$status, $id]);
     log_activity('member_status', "Member #$id set to $status");
     flash('success', "Member status updated to $status.");
@@ -185,11 +185,14 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="action-icons" style="justify-content:flex-end">
                             <a href="member-view.php?id=<?= (int) $m['id'] ?>" class="btn-icon btn-icon-view" title="View details"><?= icon_svg('view') ?></a>
                             <a href="member-edit.php?id=<?= (int) $m['id'] ?>" class="btn-icon" title="Edit"><?= icon_svg('edit') ?></a>
-                            <?php if ($m['status'] === 'active'): ?>
-                                <?= action_toggle('?action=deactivate&id=' . (int) $m['id'], 'active') ?>
-                            <?php else: ?>
-                                <?= action_toggle('?action=activate&id=' . (int) $m['id'], 'inactive') ?>
-                            <?php endif; ?>
+                            <?php $toggleAction = $m['status'] === 'active' ? 'deactivate' : 'activate'; ?>
+                            <form method="post" style="display:inline">
+                                <input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
+                                <input type="hidden" name="action" value="<?= e($toggleAction) ?>">
+                                <button type="submit" class="btn-icon btn-icon-toggle <?= $m['status'] === 'active' ? 'is-on' : 'is-off' ?>" title="<?= $m['status'] === 'active' ? 'Active — click to deactivate' : 'Inactive — click to activate' ?>">
+                                    <?= icon_svg($m['status'] === 'active' ? 'toggle-on' : 'toggle-off') ?>
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>

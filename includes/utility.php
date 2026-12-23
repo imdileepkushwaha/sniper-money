@@ -68,22 +68,20 @@ function status_badge(string $status): string
 }
 
 /**
- * Display status: "active" only when not blocked AND a package is assigned.
+ * Display status follows the member account status.
+ * Invest starts the plan separately; a new member stays active before the first invest.
  * Shared by admin + user panels.
  */
 function member_effective_status(array $member): string
 {
-    $status = strtolower(trim((string) ($member['status'] ?? 'inactive')));
+    $status = strtolower(trim((string) ($member['status'] ?? 'active')));
     if ($status === 'blocked') {
         return 'blocked';
     }
-    if (empty($member['package_id'])) {
+    if ($status === 'inactive') {
         return 'inactive';
     }
-    if ($status === 'active') {
-        return 'active';
-    }
-    return $status !== '' ? $status : 'inactive';
+    return 'active';
 }
 
 function member_is_active(array $member): bool

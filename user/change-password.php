@@ -21,8 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'All password fields are required.';
     } elseif (!password_verify($current, $user['password'])) {
         $errors[] = 'Current password is incorrect.';
-    } elseif (strlen($new) < 6) {
-        $errors[] = 'New password must be at least 6 characters.';
+    } elseif (strlen($new) < 8) {
+        $errors[] = 'New password must be at least 8 characters.';
     } elseif ($new !== $confirm) {
         $errors[] = 'New password and confirmation do not match.';
     }
@@ -85,7 +85,7 @@ require_once __DIR__ . '/includes/header.php';
             <label class="cpm-field" for="new_password">
                 <span>New Password</span>
                 <div class="up-password-wrap">
-                    <input type="password" id="new_password" name="new_password" minlength="6" placeholder="At least 6 characters" required>
+                    <input type="password" id="new_password" name="new_password" minlength="8" placeholder="At least 8 characters" required>
                     <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                         <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -100,7 +100,7 @@ require_once __DIR__ . '/includes/header.php';
             <label class="cpm-field" for="confirm_password">
                 <span>Confirm New Password</span>
                 <div class="up-password-wrap">
-                    <input type="password" id="confirm_password" name="confirm_password" minlength="6" placeholder="Re-enter new password" required>
+                    <input type="password" id="confirm_password" name="confirm_password" minlength="8" placeholder="Re-enter new password" required>
                     <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                         <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -113,7 +113,7 @@ require_once __DIR__ . '/includes/header.php';
             </p>
 
             <ul class="cpm-checklist" id="cpwChecklist">
-                <li id="cpwCheckLen"><span class="cpm-check-dot"></span> At least 6 characters</li>
+                <li id="cpwCheckLen"><span class="cpm-check-dot"></span> At least 8 characters</li>
                 <li id="cpwCheckMatch"><span class="cpm-check-dot"></span> Passwords match</li>
             </ul>
             </div>
@@ -174,7 +174,7 @@ require_once __DIR__ . '/includes/header.php';
 
     const score = (val) => {
         let s = 0;
-        if (val.length >= 6) s++;
+        if (val.length >= 8) s++;
         if (val.length >= 10) s++;
         if (/[A-Z]/.test(val) && /[a-z]/.test(val)) s++;
         if (/\d/.test(val)) s++;
@@ -194,7 +194,7 @@ require_once __DIR__ . '/includes/header.php';
         }
         if (strengthLabel) strengthLabel.textContent = val ? levels[sc] : 'Password strength';
 
-        const lenOk = val.length >= 6;
+        const lenOk = val.length >= 8;
         const matchOk = val !== '' && val === confirm;
         checkLen?.classList.toggle('is-ok', lenOk);
         checkMatch?.classList.toggle('is-ok', matchOk);

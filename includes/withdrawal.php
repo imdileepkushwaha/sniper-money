@@ -105,7 +105,7 @@ function wd_max_amount(): float
 
 function wd_tds_percent(): float
 {
-    return max(0.0, (float) setting('tds_deduction_percent', '0'));
+    return 0.0;
 }
 
 function wd_fee_percent(?string $walletType = null): float
@@ -154,8 +154,7 @@ function wd_calc_breakdown(PDO $pdo, float $gross, ?string $walletType = null): 
         foreach ($rows as $row) {
             $name = trim((string) ($row['name'] ?? ''));
             $lower = strtolower($name);
-            // Avoid double-counting with settings TDS / processing fee
-            if ($tdsPct > 0 && (str_contains($lower, 'tds') || str_contains($lower, 'tax'))) {
+            if (str_contains($lower, 'tds') || str_contains($lower, 'tax')) {
                 continue;
             }
             if ($feePct > 0 && (str_contains($lower, 'processing') || str_contains($lower, 'admin charge') || str_contains($lower, 'admin charges') || $lower === 'admin')) {
@@ -262,9 +261,7 @@ function wd_kyc_gate_check(PDO $pdo, int $memberId): array
 function wd_usdt_networks(): array
 {
     return [
-        'TRC20' => 'USDT TRC20',
         'BEP20' => 'USDT BEP20',
-        'ERC20' => 'USDT ERC20',
     ];
 }
 
@@ -296,14 +293,8 @@ function wd_usdt_address_error(string $network, string $address): string
     if ($address === '') {
         return 'Enter your USDT wallet address.';
     }
-    if ($network === 'TRC20') {
-        if (!preg_match('/^T[1-9A-HJ-NP-Za-km-z]{33}$/', $address)) {
-            return 'Enter a valid TRC20 address. It starts with T and is 34 characters.';
-        }
-        return '';
-    }
     if (!preg_match('/^0x[a-fA-F0-9]{40}$/', $address)) {
-        return 'Enter a valid ' . $network . ' address. It starts with 0x and is 42 characters.';
+        return 'Enter a valid BEP20 address. It starts with 0x and is 42 characters.';
     }
     return '';
 }
@@ -320,14 +311,8 @@ function wd_tx_hash_error(string $network, string $hash): string
     if ($hash === '') {
         return 'Enter the USDT transaction hash.';
     }
-    if ($network === 'TRC20') {
-        if (!preg_match('/^(0x)?[a-f0-9]{64}$/', $hash)) {
-            return 'Enter a valid TRC20 transaction hash.';
-        }
-        return '';
-    }
     if (!preg_match('/^0x[a-f0-9]{64}$/', $hash) && !preg_match('/^[a-f0-9]{64}$/', $hash)) {
-        return 'Enter a valid ' . ($network !== '' ? $network . ' ' : '') . 'transaction hash.';
+        return 'Enter a valid BEP20 transaction hash.';
     }
     return '';
 }

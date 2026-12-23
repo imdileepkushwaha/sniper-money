@@ -6,6 +6,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../../includes/wallet.php';
 require_once __DIR__ . '/../../includes/sniper_plan.php';
+require_once __DIR__ . '/../../includes/income.php';
 require_user();
 
 $types = wallet_types();
@@ -20,6 +21,9 @@ $pageTitle = $meta['label'];
 require_once __DIR__ . '/header.php';
 
 wallet_ensure_schema($pdo);
+if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
+}
 $uid = (int) $user['id'];
 $balances = wallet_get_balances($pdo, $uid);
 $balance = (float) ($balances[$walletKey] ?? 0);
@@ -36,10 +40,31 @@ $offset = ($page - 1) * $perPage;
 $rows = wallet_ledger_rows($pdo, $uid, $walletKey, $perPage, $offset);
 
 $sniperOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
+$incomeLabels = [];
+$commissionTypes = [];
+if ($sniperOn && $walletKey === 'income') {
+    require_once __DIR__ . '/../../includes/income.php';
+    foreach (income_types() as $typeKey => $typeMeta) {
+        $incomeLabels[$typeKey] = (string) ($typeMeta['label'] ?? $typeKey);
+    }
+    $refIds = [];
+    foreach ($rows as $ledgerRow) {
+        if (($ledgerRow['ref_type'] ?? '') === 'commission' && (int) ($ledgerRow['ref_id'] ?? 0) > 0) {
+            $refIds[] = (int) $ledgerRow['ref_id'];
+        }
+    }
+    if ($refIds) {
+        $in = implode(',', array_fill(0, count($refIds), '?'));
+        $commStmt = $pdo->prepare("SELECT id, type FROM commissions WHERE member_id = ? AND id IN ($in)");
+        $commStmt->execute(array_merge([$uid], $refIds));
+        foreach ($commStmt->fetchAll(PDO::FETCH_ASSOC) as $commRow) {
+            $commissionTypes[(int) $commRow['id']] = (string) $commRow['type'];
+        }
+    }
+}
 $withdrawKeys = ['income'];
 if ($sniperOn) {
     $withdrawKeys[] = sniper_plan_working_wallet();
-    $withdrawKeys[] = sniper_plan_trade_wallet();
 }
 $canWithdraw = $showWithdrawUi && in_array($walletKey, $withdrawKeys, true);
 $withdrawAvail = null;
@@ -122,7 +147,7 @@ $heroTitle = (string) $meta['label'];
     </div>
 
     <?php if ($canWithdraw && !$withdrawDayOk): ?>
-        <p class="wm-note"><?= e($meta['label']) ?> withdraw is open Saturday–Sunday only.</p>
+        <p class="wm-note"><?= e($meta['label']) ?> cannot be withdrawn today.</p>
     <?php endif; ?>
 
     <div class="wm-actions">
@@ -135,6 +160,50 @@ $heroTitle = (string) $meta['label'];
         <a href="wallet.php">All wallets</a>
         <a href="transaction-report.php">Transactions</a>
     </div>
+
+    <?php if ($sniperOn && $walletKey === 'income'):
+        $incomeRows = [];
+        try {
+            $incomeStmt = $pdo->prepare("SELECT type, amount, description, created_at FROM commissions WHERE member_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 12");
+            $incomeStmt->execute([$uid]);
+            $incomeRows = $incomeStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            $incomeRows = [];
+        }
+    ?>
+    <section class="wm-card up-match-card">
+        <?php user_panel_head('green', 'Received', 'Income received', 'list'); ?>
+        <div class="up-panel-body">
+        <?php if (!$incomeRows): ?>
+            <div class="wm-empty">
+                <strong>No income yet</strong>
+                <p>Daily ROI, sponsor, level and salary credits will show here.</p>
+            </div>
+        <?php else: ?>
+            <div class="wm-list">
+                <?php foreach ($incomeRows as $incomeRow):
+                    $typeKey = (string) ($incomeRow['type'] ?? '');
+                    $typeLabel = $incomeLabels[$typeKey] ?? ucwords(str_replace('_', ' ', $typeKey));
+                ?>
+                    <article class="wm-row is-in">
+                        <div class="wm-row-top">
+                            <div>
+                                <strong><?= e($typeLabel) ?></strong>
+                                <span><?= e(income_display_text((string) ($incomeRow['description'] ?? '')) ?: 'Income credit') ?></span>
+                            </div>
+                            <b class="is-in">+<?= currency((float) $incomeRow['amount']) ?></b>
+                        </div>
+                        <div class="wm-row-foot">
+                            <time><?= e(app_datetime($incomeRow['created_at'], 'd M Y, h:i A')) ?></time>
+                            <span>Income Wallet</span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <?php if ($otherWallets): ?>
     <section class="wm-card up-match-card">
@@ -168,12 +237,19 @@ $heroTitle = (string) $meta['label'];
             <div class="wm-list">
                 <?php foreach ($rows as $r):
                     $isOut = ($r['direction'] ?? '') !== 'credit';
+                    $rowTitle = wallet_ref_label((string) $r['ref_type']);
+                    if (($r['ref_type'] ?? '') === 'commission') {
+                        $commType = $commissionTypes[(int) ($r['ref_id'] ?? 0)] ?? '';
+                        if ($commType !== '' && isset($incomeLabels[$commType])) {
+                            $rowTitle = $incomeLabels[$commType];
+                        }
+                    }
                     ?>
                     <article class="wm-row<?= $isOut ? ' is-out' : ' is-in' ?>">
                         <div class="wm-row-top">
                             <div>
-                                <strong><?= e(wallet_ref_label((string) $r['ref_type'])) ?></strong>
-                                <span><?= e($r['note'] ?: '—') ?></span>
+                                <strong><?= e($rowTitle) ?></strong>
+                                <span><?= e(income_display_text((string) ($r['note'] ?? '')) ?: '—') ?></span>
                             </div>
                             <b class="<?= $isOut ? 'is-out' : 'is-in' ?>"><?= $isOut ? '−' : '+' ?><?= currency((float) $r['amount']) ?></b>
                         </div>

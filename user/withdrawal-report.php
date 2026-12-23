@@ -56,10 +56,9 @@ $allCount = (int) $ac->fetchColumn();
 $sniperOn = sniper_plan_enabled();
 $reportWalletNow = (float) $user['wallet_balance'];
 if ($sniperOn) {
-    $reportWalletNow = wallet_balance($pdo, $uid, sniper_plan_working_wallet())
-        + wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
+    $reportWalletNow = wallet_balance($pdo, $uid, sniper_plan_working_wallet());
 }
-$walletHint = $sniperOn ? 'Working + trade' : 'Available balance';
+$walletHint = $sniperOn ? 'Income Wallet' : 'Available balance';
 
 $statusTabs = [
     '' => 'All',

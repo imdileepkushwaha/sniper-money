@@ -68,7 +68,7 @@ if ($tab === 'sponsor') {
         $like = '%' . $q . '%';
         $params = [$like, $like];
     }
-    $sql .= " ORDER BY sp.income_paused DESC, sp.repurchase_due_at ASC, sp.member_id ASC";
+    $sql .= " ORDER BY sp.last_invest_at ASC, sp.member_id ASC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $repurchaseRows = $stmt->fetchAll();
@@ -115,25 +115,23 @@ if ($tab === 'sponsor') {
         ['Due today', (string) $dueToday, 'Next pay date reached', 'g-navy', 'clock'],
     ];
 } else {
-    $paused = 0;
-    $dueSoon = 0;
+    $openNow = 0;
+    $locked = 0;
     $principal = 0.0;
-    $soon = date('Y-m-d', strtotime('+7 days'));
     foreach ($repurchaseRows as $row) {
         $principal += (float) $row['principal_amount'];
-        if ((int) $row['income_paused'] === 1) {
-            $paused++;
-        }
-        $due = (string) ($row['repurchase_due_at'] ?? '');
-        if ($due !== '' && $due <= $soon) {
-            $dueSoon++;
+        $state = sniper_plan_retopup_state($row);
+        if (!empty($state['unlocked'])) {
+            $openNow++;
+        } else {
+            $locked++;
         }
     }
     $stats = [
         ['Plan members', (string) count($repurchaseRows), 'Matching rows', 'g-blue', 'users'],
-        ['Income active', (string) (count($repurchaseRows) - $paused), 'Not paused', 'g-green', 'check'],
-        ['Paused', (string) $paused, 'Repurchase overdue', 'g-orange', 'clock'],
-        ['Due in 7 days', (string) $dueSoon, 'Principal ' . strip_tags(currency($principal)), 'g-navy', 'cash'],
+        ['Retopup open', (string) $openNow, '40-day ROI complete', 'g-green', 'check'],
+        ['Retopup locked', (string) $locked, 'Waiting for 40 days', 'g-orange', 'clock'],
+        ['Principal', strip_tags(currency($principal)), 'Active fund total', 'g-navy', 'cash'],
     ];
 }
 
@@ -147,7 +145,7 @@ $icons = [
 $tabMeta = [
     'sponsor' => ['Sponsor schedule', 'Daily sponsor income from each joining', 'is-blue'],
     'salary' => ['Salary awards', 'Weekly salary slabs and remaining weeks', 'is-gold'],
-    'repurchase' => ['Repurchase window', 'Principal, open levels, and repurchase due dates', 'is-coral'],
+    'repurchase' => ['Retopup window', 'Last invest, principal, and retopup open date', 'is-coral'],
 ];
 $head = $tabMeta[$tab];
 $queryBase = 'report-sniper.php?tab=' . rawurlencode($tab);
@@ -202,7 +200,7 @@ $progressCell = static function (int $done, int $total): string {
             <nav class="snr-tabs" aria-label="Sniper report tabs">
                 <a class="<?= $tab === 'sponsor' ? 'is-on' : '' ?>" href="report-sniper.php?tab=sponsor<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Sponsor schedule</a>
                 <a class="<?= $tab === 'salary' ? 'is-on' : '' ?>" href="report-sniper.php?tab=salary<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Salary awards</a>
-                <a class="<?= $tab === 'repurchase' ? 'is-on' : '' ?>" href="report-sniper.php?tab=repurchase<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Repurchase due</a>
+                <a class="<?= $tab === 'repurchase' ? 'is-on' : '' ?>" href="report-sniper.php?tab=repurchase<?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>">Retopup</a>
             </nav>
             <form class="snr-search" method="get">
                 <input type="hidden" name="tab" value="<?= e($tab) ?>">
@@ -278,25 +276,26 @@ $progressCell = static function (int $done, int $total): string {
                         <th>Principal</th>
                         <th>Rate</th>
                         <th>Levels open</th>
-                        <th>Due</th>
-                        <th>Valid until</th>
-                        <th>Income</th>
+                        <th>Last invest</th>
+                        <th>Retopup opens</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (!$repurchaseRows): ?>
                     <tr><td colspan="7"><div class="rpt-empty"><strong>No plan rows found</strong><p>Try another member ID or name.</p></div></td></tr>
                 <?php else: foreach ($repurchaseRows as $r):
-                    $paused = (int) $r['income_paused'] === 1;
+                    $retopupRow = sniper_plan_retopup_state($r);
+                    $lastInvest = (float) ($retopupRow['last_amount'] ?? 0);
                 ?>
                     <tr>
                         <td><?= $memberCell((int) $r['member_id'], (string) ($r['full_name'] ?? ''), (string) ($r['code'] ?? '')) ?></td>
                         <td><strong class="rpt-amt"><?= currency((float) $r['principal_amount']) ?></strong></td>
                         <td><?= e(rtrim(rtrim(number_format((float) $r['margin_rate'], 4, '.', ''), '0'), '.')) ?>%</td>
                         <td><span class="snr-levels"><?= (int) $r['levels_open'] ?></span></td>
-                        <td class="snr-date"><?= $dateCell((string) ($r['repurchase_due_at'] ?? '')) ?></td>
-                        <td class="snr-date"><?= $dateCell((string) ($r['repurchase_ok_until'] ?? '')) ?></td>
-                        <td><?= status_badge($paused ? 'paused' : 'active') ?></td>
+                        <td class="snr-date"><?= currency($lastInvest) ?></td>
+                        <td class="snr-date"><?= $dateCell((string) ($retopupRow['unlock_date'] ?? '')) ?></td>
+                        <td><?= status_badge(!empty($retopupRow['unlocked']) ? 'active' : 'pending') ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>

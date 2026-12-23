@@ -3276,6 +3276,15 @@ html[data-theme="dark"] .wm-wallet.is-on {
     border-color: #7f1d1d !important;
 }
 html[data-theme="dark"] .wm-row p { color: #94a3b8 !important; }
+html[data-theme="dark"] .wm-tabs {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+}
+html[data-theme="dark"] .wm-tab { color: #94a3b8 !important; }
+html[data-theme="dark"] .wm-tab.is-on {
+    background: #3f1d24 !important;
+    color: #fda4af !important;
+}
 
 html[data-theme="dark"] .inm-top h1,
 html[data-theme="dark"] .inm-stat strong,
@@ -3403,6 +3412,41 @@ html[data-theme="dark"] .wdf-kyc b { color: #fda4af !important; }
 html[data-theme="dark"] .wdf-kyc small { color: #fb7185 !important; }
 html[data-theme="dark"] .wdf-steps b { background: #1e3a8a !important; color: #bfdbfe !important; }
 html[data-theme="dark"] .wd-top-link { background: #3f1219 !important; color: #fda4af !important; }
+html[data-theme="dark"] .wtf-hint { color: #94a3b8 !important; }
+html[data-theme="dark"] .p2p-input {
+    background: #0f172a !important;
+    border-color: #1f2937 !important;
+    color: #f8fafc !important;
+}
+html[data-theme="dark"] .p2p-input[readonly] { background: #111827 !important; color: #cbd5e1 !important; }
+html[data-theme="dark"] .p2p-wallet {
+    background: #3f1219 !important;
+    border-color: #9f1239 !important;
+}
+html[data-theme="dark"] .p2p-wallet strong,
+html[data-theme="dark"] .p2p-wallet b { color: #f8fafc !important; }
+html[data-theme="dark"] .p2p-wallet small { color: #fda4af !important; }
+html[data-theme="dark"] .p2p .wtf-hint a { color: #fda4af !important; }
+html[data-theme="dark"] .pho-drop,
+html[data-theme="dark"] .tkm .tkv-chat,
+html[data-theme="dark"] .tkm .tkv-side,
+html[data-theme="dark"] .tkm-close button,
+html[data-theme="dark"] .pho-remove button {
+    background: #111827 !important;
+    border-color: #1f2937 !important;
+    color: #e5e7eb !important;
+}
+html[data-theme="dark"] .pho-drop strong { color: #f8fafc !important; }
+html[data-theme="dark"] .pho-drop small,
+html[data-theme="dark"] .pho-file-name { color: #94a3b8 !important; }
+html[data-theme="dark"] .wtf-route-card {
+    background: #111827;
+    border-color: #243044;
+}
+html[data-theme="dark"] .wtf-route-card strong,
+html[data-theme="dark"] .wtf-route-card b { color: #e5e7eb; }
+html[data-theme="dark"] .wtf-route-card.is-from { background: linear-gradient(180deg, #052e1a, #111827 78%); border-color: #14532d; }
+html[data-theme="dark"] .wtf-route-card.is-to { background: linear-gradient(180deg, #0b1f3a, #111827 78%); border-color: #1e3a5f; }
 
 html[data-theme="dark"] .wdr-stat,
 html[data-theme="dark"] .wdr-card,
@@ -3446,6 +3490,15 @@ html[data-theme="dark"] .wdf-hint { color: #94a3b8 !important; }
 html[data-theme="dark"] .wdr .wd-pill.is-wait { background: #431407 !important; color: #fdba74 !important; }
 html[data-theme="dark"] .wdr .wd-pill.is-ok { background: #052e16 !important; color: #86efac !important; }
 html[data-theme="dark"] .wdr .wd-pill.is-bad { background: #3f1219 !important; color: #fda4af !important; }
+html[data-theme="dark"] .wtp .wm-row-foot a { color: #fda4af !important; }
+html[data-theme="dark"] .invf-add-file {
+    background: #111827 !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .invf-card .up-panel-body .invf-hint {
+    color: #cbd5e1 !important;
+}
 
 @media print {
     html[data-theme="dark"] body.up-body,

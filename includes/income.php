@@ -47,11 +47,11 @@ function income_types_catalog(): array
         ],
         'trade_margin' => [
             'key' => 'trade_margin',
-            'label' => 'Daily Trade Margin',
-            'short' => 'Trade Margin',
+            'label' => 'Daily ROI',
+            'short' => 'Daily ROI',
             'file' => 'income-trade.php',
-            'kicker' => 'Daily margin',
-            'desc' => 'Daily trade margin credited to your Trade Margin Wallet.',
+            'kicker' => 'Daily ROI',
+            'desc' => 'Daily ROI credited to your Income Wallet.',
             'tone' => 'blue',
         ],
         'salary' => [
@@ -102,7 +102,7 @@ function income_types(): array
             $out['referral']['desc'] = '0.50% daily for 40 days (20% total) from direct joining.';
         }
         if (isset($out['level'])) {
-            $out['level']['desc'] = 'ROI-to-ROI share of downline daily trade margin across open levels.';
+            $out['level']['desc'] = 'ROI-to-ROI share of downline Daily ROI across open levels.';
         }
     }
     $out['other'] = $all['other'];
@@ -245,9 +245,21 @@ function income_nav_links(): array
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
         $links[] = ['href' => 'salary-rank.php', 'label' => 'Rank', 'page' => 'salary-rank'];
         $links[] = ['href' => 'income-salary.php', 'label' => 'Salary', 'page' => 'income-salary'];
-        $links[] = ['href' => 'income-trade.php', 'label' => 'Trade', 'page' => 'income-trade'];
+        $links[] = ['href' => 'income-trade.php', 'label' => 'Daily ROI', 'page' => 'income-trade'];
     }
     return $links;
+}
+
+/** Show stored trade-margin wording as Daily ROI on user screens. */
+function income_display_text(?string $text): string
+{
+    $text = trim((string) $text);
+    if ($text === '') {
+        return '';
+    }
+    $text = (string) preg_replace('/daily\s+trade\s+margin/i', 'Daily ROI', $text);
+    $text = (string) preg_replace('/trade\s+margin\s+wallet/i', 'previous wallet', $text);
+    return (string) preg_replace('/trade\s+margin/i', 'Daily ROI', $text);
 }
 
 function income_sum_types(PDO $pdo, int $memberId, array $types, ?string $status = null): float

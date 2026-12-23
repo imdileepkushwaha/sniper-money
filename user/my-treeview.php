@@ -67,8 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $formErrors[] = 'Valid email is required.';
     }
-    if (strlen($password) < 6) {
-        $formErrors[] = 'Password must be at least 6 characters.';
+    if (strlen($password) < 8) {
+        $formErrors[] = 'Password must be at least 8 characters.';
     }
     if ($parentId < 1 || !in_array($position, ['left', 'right'], true)) {
         $formErrors[] = 'Invalid placement slot.';
@@ -350,7 +350,7 @@ $featTpin = feature_module_allowed('tpin');
                 </div>
                 <div class="form-group">
                     <label for="ut_password">Password *</label>
-                    <input type="password" name="password" id="ut_password" required minlength="6" autocomplete="new-password">
+                    <input type="password" name="password" id="ut_password" required minlength="8" autocomplete="new-password">
                 </div>
                 <?php if ($featTpin): ?>
                 <div class="form-group">

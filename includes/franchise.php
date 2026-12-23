@@ -1030,7 +1030,7 @@ function franchise_wallet_submit(PDO $pdo, int $franchiseeId, float $amount, str
     if ($cashMode) {
         $utr = '';
     } elseif ($utr === '') {
-        return ['ok' => false, 'error' => 'UTR / reference is required for ' . strtoupper($mode) . ' payments.'];
+        return ['ok' => false, 'error' => 'Transaction reference is required for ' . strtoupper($mode) . ' payments.'];
     }
 
     if (franchise_joining_required($fr)) {
@@ -1120,7 +1120,7 @@ function franchise_wallet_approve(PDO $pdo, int $id, int $adminId, ?string $note
             ]);
             if (!$uniq['ok']) {
                 $pdo->rollBack();
-                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate UTR. Reject this request.'];
+                return ['ok' => false, 'message' => $uniq['error'] ?: 'Duplicate transaction reference. Reject this request.'];
             }
         }
 
@@ -1229,7 +1229,7 @@ function franchise_wallet_close_duplicate_pendings(PDO $pdo): int
            AND a.utr_reference <> ''
            AND a.utr_reference = t.utr_reference
         SET t.status = 'rejected',
-            t.admin_note = CONCAT('Duplicate of approved request #', a.id, ' (same UTR)'),
+            t.admin_note = CONCAT('Duplicate of approved request #', a.id, ' (same transaction reference)'),
             t.reviewed_at = IFNULL(t.reviewed_at, NOW())
         WHERE t.status = 'pending'
     ";

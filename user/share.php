@@ -37,7 +37,7 @@ if (function_exists('sniper_plan_float')) {
 $waText = $company . " — Invite & Earn\n\n"
     . "Join with my referral code: " . $memberCode . "\n"
     . "Start from " . $joinMult . " USDT\n"
-    . "Daily trade margin " . $dailyPct . "%\n"
+    . "Daily ROI " . $dailyPct . "%\n"
     . "Sponsor income 20% (0.50% x 40 days)\n\n"
     . $inviteUrl;
 $tgText = 'Join me on ' . $company . ' with referral code ' . $memberCode;

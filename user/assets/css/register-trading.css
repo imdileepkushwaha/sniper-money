@@ -418,8 +418,8 @@ html {
 
 .ureg-captcha-code {
     min-width: 120px;
-    display: grid;
-    place-items: center;
+    display: block;
+    object-fit: cover;
     padding: 0.65rem 0.9rem;
     border-radius: 10px;
     font-family: "IBM Plex Mono", ui-monospace, monospace;

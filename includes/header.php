@@ -60,7 +60,7 @@ $packageOpen = in_array($currentPage, $packagePages, true);
 
 $reportPages = [
     'reports', 'report-commission', 'report-joining', 'report-package-sales',
-    'report-top-earners', 'report-sniper', 'report-binary-closing', 'tds-report', 'stock-report', 'tpin-report',
+    'report-top-earners', 'report-sniper', 'report-binary-closing', 'stock-report', 'tpin-report',
 ];
 $reportOpen = in_array($currentPage, $reportPages, true);
 
@@ -136,6 +136,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php csrf_boot(); ?>
     <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
     <title><?= e($pageTitle ?? 'Admin') ?> | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
@@ -455,7 +456,6 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                         <?php if ($featBinaryClosing): ?>
                         <?= $navSub('report-binary-closing', 'Binary Closing', $currentPage) ?>
                         <?php endif; ?>
-                        <?= $navSub('tds-report', 'TDS Report', $currentPage) ?>
                         <?php if ($featProducts): ?>
                         <?= $navSub('product-orders', 'Product Orders', $currentPage) ?>
                         <?php endif; ?>
@@ -535,7 +535,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                             <span class="ni red"></span>
                             <div>
                                 <strong><?= $actNotifyCount ?> pending activation<?= $actNotifyCount > 1 ? 's' : '' ?></strong>
-                                <small>Verify UTR &amp; approve</small>
+                                <small>Verify transaction hash &amp; approve</small>
                             </div>
                         </a>
                         <?php endif; ?>

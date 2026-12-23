@@ -56,12 +56,7 @@ if ($packageAmount <= 0 && !empty($user['package_id'])) {
 
 $wallet = (float) ($user['wallet_balance'] ?? 0);
 if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
-    $tradeKey = sniper_plan_trade_wallet();
-    $workKey = sniper_plan_working_wallet();
-    $wallet = (float) wallet_balance($pdo, $uid, $tradeKey);
-    if ($workKey !== $tradeKey) {
-        $wallet += (float) wallet_balance($pdo, $uid, $workKey);
-    }
+    $wallet = (float) wallet_balance($pdo, $uid, sniper_plan_working_wallet());
 }
 $earnings = (float) ($user['total_earnings'] ?? 0);
 $sponsorInitials = $sponsor ? user_initials($sponsor['full_name']) : '—';
@@ -302,8 +297,11 @@ $transactions = array_slice($transactions, 0, 6);
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
                 </span>
                 <span class="pf-list-copy">
-                    <small>Repurchase due</small>
-                    <strong><a href="repurchase.php"><?= e((string) ($plan['repurchase_due_at'] ?: 'Open')) ?><?= (int) $plan['income_paused'] === 1 ? ' · paused' : '' ?></a></strong>
+                    <small>Retopup opens</small>
+                    <strong><a href="invest-fund.php"><?php
+                        $retopupProfile = sniper_plan_retopup_state($plan);
+                        echo e(!empty($retopupProfile['unlocked']) ? 'Open now' : date('d M Y', strtotime((string) $retopupProfile['unlock_date'])));
+                    ?></a></strong>
                 </span>
             </li>
             <?php endif; ?>

@@ -1,51 +1,84 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/wallet.php';
+require_once __DIR__ . '/../includes/sniper_plan.php';
 $pageTitle = 'Member Wallets';
 
 wallet_ensure_schema($pdo);
-
-// Adjust Wallet UI is temporarily hidden — keep POST disabled until re-enabled.
-$allowWalletAdjust = false;
+if (sniper_plan_enabled()) {
+    sniper_plan_ensure_schema($pdo);
+}
+$sniperDepositOnly = sniper_plan_enabled() && wallet_enabled('topup');
 
 $errors = [];
 $q = trim($_GET['q'] ?? '');
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = list_per_page();
 $offset = ($page - 1) * $perPage;
+$creditCode = strtoupper(trim((string) ($_POST['member_code'] ?? $_GET['credit'] ?? '')));
+$creditWallet = (string) ($_POST['wallet_type'] ?? ($sniperDepositOnly ? 'topup' : 'income'));
+if ($sniperDepositOnly) {
+    $creditWallet = 'topup';
+}
+$creditAmount = trim((string) ($_POST['amount'] ?? ''));
+$creditNote = trim((string) ($_POST['note'] ?? ''));
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!$allowWalletAdjust) {
-        flash('error', 'Wallet adjust is temporarily disabled.');
-        header('Location: wallets.php?q=' . urlencode($q));
-        exit;
-    }
-    $memberId = (int) ($_POST['member_id'] ?? 0);
-    $walletType = (string) ($_POST['wallet_type'] ?? 'income');
-    $direction = (string) ($_POST['direction'] ?? 'credit');
-    $amount = (float) ($_POST['amount'] ?? 0);
-    $note = trim((string) ($_POST['note'] ?? ''));
-
-    if ($memberId <= 0) {
-        $errors[] = 'Select a valid member.';
-    } elseif (!isset(wallet_types()[$walletType]) || !wallet_enabled($walletType)) {
-        $errors[] = 'Invalid or disabled wallet type.';
-    } elseif ($amount <= 0) {
-        $errors[] = 'Enter a valid amount.';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string) ($_POST['action'] ?? '') === 'credit') {
+    if (!csrf_verify()) {
+        $errors[] = 'Your session expired. Please reload the page and try again.';
     } else {
-        $adminId = (int) ($_SESSION['admin_id'] ?? 0);
-        if ($direction === 'debit') {
-            $res = wallet_debit($pdo, $memberId, $walletType, $amount, 'admin_debit', null, $note !== '' ? $note : 'Admin debit', $adminId);
+        $amount = function_exists('app_parse_money') ? app_parse_money($creditAmount) : round((float) $creditAmount, 2);
+        $hardMax = function_exists('app_money_request_max') ? app_money_request_max() : 0.0;
+        $member = null;
+        if ($creditCode === '') {
+            $errors[] = 'Enter a member ID.';
         } else {
-            $res = wallet_credit($pdo, $memberId, $walletType, $amount, 'admin_credit', null, $note !== '' ? $note : 'Admin credit', $adminId);
+            $find = $pdo->prepare('SELECT id, member_id, full_name, status FROM members WHERE member_id = ? OR username = ? LIMIT 1');
+            $find->execute([$creditCode, $creditCode]);
+            $member = $find->fetch(PDO::FETCH_ASSOC) ?: null;
+            if (!$member) {
+                $errors[] = 'Member not found. Check the member ID.';
+            } elseif (($member['status'] ?? '') === 'blocked') {
+                $errors[] = 'This member is blocked. Unblock the ID before adding fund.';
+            }
         }
-        if ($res['ok']) {
-            log_activity('wallet_' . $direction, ucfirst($direction) . " {$walletType} wallet #{$memberId} amount {$amount}");
-            flash('success', wallet_label($walletType) . ' ' . $direction . 'd successfully. New balance: ' . strip_tags(currency($res['balance'])) . '.');
-            header('Location: wallets.php?q=' . urlencode($q));
-            exit;
+        if ($sniperDepositOnly) {
+            $creditWallet = 'topup';
         }
-        $errors[] = $res['error'] ?? 'Wallet update failed.';
+        if (!isset(wallet_types()[$creditWallet]) || !wallet_enabled($creditWallet)) {
+            $errors[] = 'Select an enabled wallet.';
+        }
+        if ($amount <= 0) {
+            $errors[] = 'Enter a valid amount.';
+        } elseif ($hardMax > 0 && $amount > $hardMax + 0.00001) {
+            $errors[] = 'Amount is too large.';
+        }
+        if (!$errors && $member) {
+            $adminId = (int) ($_SESSION['admin_id'] ?? 0);
+            $memberId = (int) $member['id'];
+            $res = wallet_credit(
+                $pdo,
+                $memberId,
+                $creditWallet,
+                $amount,
+                'admin_credit',
+                null,
+                $creditNote !== '' ? $creditNote : 'Admin fund added',
+                $adminId > 0 ? $adminId : null,
+                false
+            );
+            if ($res['ok']) {
+                log_activity('wallet_credit', 'Admin credit ' . $creditWallet . ' wallet ' . $member['member_id'] . ' amount ' . $amount);
+                flash(
+                    'success',
+                    currency($amount) . ' added to ' . wallet_label($creditWallet) . ' of ' . $member['member_id']
+                    . '. New balance: ' . strip_tags(currency((float) $res['balance'])) . '.'
+                );
+                header('Location: wallets.php?q=' . urlencode((string) $member['member_id']));
+                exit;
+            }
+            $errors[] = $res['error'] ?? 'Could not add fund.';
+        }
     }
 }
 
@@ -78,6 +111,9 @@ $memberCount = (int) $pdo->query('SELECT COUNT(*) FROM members')->fetchColumn();
 
 $types = wallet_types();
 $enabledTypes = wallet_types_enabled();
+if ($enabledTypes && !isset($enabledTypes[$creditWallet])) {
+    $creditWallet = (string) array_key_first($enabledTypes);
+}
 $sumByKey = [];
 foreach (array_keys($enabledTypes) as $ek) {
     $sumByKey[$ek] = wallet_sum_all($pdo, $ek);
@@ -123,48 +159,56 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="alert alert-error"><?= e($err) ?></div>
     <?php endforeach; ?>
 
-    <?php if ($allowWalletAdjust): ?>
-    <div class="panel">
+    <div class="panel mw-credit" id="mwCredit">
         <div class="panel-header">
             <div>
-                <h2>Adjust Wallet</h2>
-                <p class="members-sub">Credit or debit Income / Topup / Shopping wallet for a member</p>
+                <h2>Add fund to wallet</h2>
+                <p class="members-sub"><?= $sniperDepositOnly
+                    ? 'Credit Topup Wallet by member ID. This fund can be used only for invest. Income wallets stay separate for withdrawal.'
+                    : 'Credit a member wallet by member ID. This adds wallet balance only.' ?></p>
             </div>
         </div>
         <div class="panel-body">
-            <form method="post" class="filters" style="align-items:end">
-                <div class="form-group">
-                    <label>Member ID (internal)</label>
-                    <input type="number" name="member_id" min="1" required placeholder="members.id" value="<?= e($_POST['member_id'] ?? '') ?>">
+            <?php if (!$enabledTypes): ?>
+                <div class="alert alert-error">No wallet is enabled. Turn a wallet on before adding fund.</div>
+            <?php else: ?>
+            <form method="post" class="mw-credit-form" autocomplete="off">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="credit">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="member_code">Member ID *</label>
+                        <input type="text" id="member_code" name="member_code" required maxlength="40" placeholder="SM544849" value="<?= e($creditCode) ?>">
+                    </div>
+                    <div class="form-group">
+                        <label for="wallet_type">Wallet *</label>
+                        <?php if ($sniperDepositOnly): ?>
+                            <input type="hidden" name="wallet_type" value="topup">
+                            <input type="text" id="wallet_type" value="<?= e(wallet_label('topup')) ?>" readonly>
+                        <?php else: ?>
+                        <select id="wallet_type" name="wallet_type" required>
+                            <?php foreach ($enabledTypes as $key => $meta): ?>
+                                <option value="<?= e($key) ?>" <?= $creditWallet === $key ? 'selected' : '' ?>><?= e($meta['label']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php endif; ?>
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">Amount *</label>
+                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" required placeholder="0.00" value="<?= e($creditAmount) ?>">
+                    </div>
+                    <div class="form-group">
+                        <label for="note">Note</label>
+                        <input type="text" id="note" name="note" maxlength="200" placeholder="Optional note" value="<?= e($creditNote) ?>">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Wallet</label>
-                    <select name="wallet_type" required>
-                        <?php foreach ($enabledTypes as $key => $meta): ?>
-                            <option value="<?= e($key) ?>" <?= (($_POST['wallet_type'] ?? 'income') === $key) ? 'selected' : '' ?>><?= e($meta['label']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="mw-credit-actions">
+                    <button type="submit" class="btn btn-primary" data-confirm="Add this fund to the member wallet?">Add fund</button>
                 </div>
-                <div class="form-group">
-                    <label>Action</label>
-                    <select name="direction" required>
-                        <option value="credit" <?= (($_POST['direction'] ?? '') === 'debit') ? '' : 'selected' ?>>Credit (+)</option>
-                        <option value="debit" <?= (($_POST['direction'] ?? '') === 'debit') ? 'selected' : '' ?>>Debit (−)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Amount</label>
-                    <input type="number" name="amount" min="0.01" step="0.01" required value="<?= e($_POST['amount'] ?? '') ?>">
-                </div>
-                <div class="form-group">
-                    <label>Note</label>
-                    <input type="text" name="note" maxlength="200" value="<?= e($_POST['note'] ?? '') ?>" placeholder="Optional note">
-                </div>
-                <button type="submit" class="btn btn-primary">Submit</button>
             </form>
+            <?php endif; ?>
         </div>
     </div>
-    <?php endif; ?>
 
     <div class="panel mw-panel">
         <div class="panel-header members-toolbar">
@@ -241,6 +285,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <div class="mw-row-actions">
+                        <a href="wallets.php?credit=<?= e(urlencode((string) $r['member_id'])) ?>#mwCredit" class="btn btn-primary btn-sm">Add fund</a>
                         <a href="member-view.php?id=<?= (int) $r['id'] ?>" class="btn btn-outline btn-sm">View</a>
                     </div>
                 </article>

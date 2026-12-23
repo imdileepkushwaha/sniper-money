@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $section = 'usdt';
 
     if ($formType === 'usdt') {
-        $network = wd_normalize_usdt_network((string) ($_POST['usdt_network'] ?? 'BEP20'));
+        $network = 'BEP20';
         $address = wd_normalize_usdt_address((string) ($_POST['usdt_address'] ?? ''));
         $removeQr = !empty($_POST['remove_qr']);
         $oldQr = wallet_topup_deposit_qr_path();
@@ -231,15 +231,12 @@ $selectedAccountId = (int) ($edit['id'] ?? $_POST['account_id'] ?? 0);
             <div class="form-grid">
                 <div class="form-group">
                     <label>USDT network *</label>
-                    <select name="usdt_network" required>
-                        <?php foreach (wd_usdt_networks() as $code => $label): ?>
-                            <option value="<?= e($code) ?>" <?= $usdtNetwork === $code ? 'selected' : '' ?>><?= e($label) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <input type="hidden" name="usdt_network" value="BEP20">
+                    <input type="text" value="USDT BEP20" readonly>
                 </div>
                 <div class="form-group" style="grid-column:1/-1">
                     <label>USDT wallet address *</label>
-                    <input type="text" name="usdt_address" value="<?= e($usdtAddress) ?>" required placeholder="BEP20 / ERC20 starts with 0x, TRC20 starts with T" autocomplete="off">
+                    <input type="text" name="usdt_address" value="<?= e($usdtAddress) ?>" required placeholder="BEP20 address starts with 0x" autocomplete="off">
                 </div>
                 <div class="form-group" style="grid-column:1/-1">
                     <label>Custom QR (optional)</label>

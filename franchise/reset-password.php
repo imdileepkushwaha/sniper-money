@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = (string) ($_POST['password'] ?? '');
         $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
 
-        if (strlen($password) < 6) {
-            $error = 'Password must be at least 6 characters long.';
+        if (strlen($password) < 8) {
+            $error = 'Password must be at least 8 characters long.';
         } elseif ($password !== $passwordConfirm) {
             $error = 'Passwords do not match.';
         } else {
@@ -44,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Set New Password | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
@@ -282,10 +283,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="hidden" name="token" value="<?= e($token) ?>">
 
                 <div class="form-group">
-                    <label for="newPass">New Password (min 6 characters) *</label>
+                    <label for="newPass">New Password (min 8 characters) *</label>
                     <div class="input-box">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                        <input type="password" id="newPass" name="password" minlength="6" placeholder="Enter new password" required autofocus>
+                        <input type="password" id="newPass" name="password" minlength="8" placeholder="Enter new password" required autofocus>
                         <button type="button" class="btn-eye" onclick="togglePass('newPass')">
                             <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         </button>
@@ -296,7 +297,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label for="newPassConfirm">Confirm New Password *</label>
                     <div class="input-box">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
-                        <input type="password" id="newPassConfirm" name="password_confirm" minlength="6" placeholder="Repeat new password" required>
+                        <input type="password" id="newPassConfirm" name="password_confirm" minlength="8" placeholder="Repeat new password" required>
                         <button type="button" class="btn-eye" onclick="togglePass('newPassConfirm')">
                             <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         </button>

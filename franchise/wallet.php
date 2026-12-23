@@ -91,7 +91,7 @@ try {
         <div class="panel-header">
             <div>
                 <h2>Add Wallet Balance</h2>
-                <p class="fr-wallet-sub">Pay company account, then submit UTR &amp; proof. Admin approval credits your wallet.</p>
+                <p class="fr-wallet-sub">Pay company account, then submit transaction reference and proof. Admin approval credits your wallet.</p>
             </div>
         </div>
         <div class="panel-body">
@@ -132,8 +132,8 @@ try {
                     </div>
 
                     <div class="form-group" id="frUtrWrap">
-                        <label for="frUtr">UTR / Reference *</label>
-                        <input type="text" name="utr_reference" id="frUtr" value="<?= e($postedUtr) ?>" placeholder="Transaction ID / UTR" autocomplete="off">
+                        <label for="frUtr">Transaction reference *</label>
+                        <input type="text" name="utr_reference" id="frUtr" value="<?= e($postedUtr) ?>" placeholder="Transaction ID" autocomplete="off">
                     </div>
 
                     <div class="form-group" id="frProofWrap">
@@ -144,7 +144,7 @@ try {
 
                     <div class="form-group" id="frCashNote" hidden>
                         <div class="alert" style="margin:0;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534">
-                            Cash top-up: pay at company / collector, then submit. UTR and payment proof are not required.
+                            Cash top-up: pay at company / collector, then submit. Transaction reference and payment proof are not required.
                         </div>
                     </div>
 
@@ -217,7 +217,7 @@ try {
 
                     <div class="fr-wallet-pay-cash" data-fr-pay-cash<?= $postedMode === 'cash' ? '' : ' hidden' ?>>
                         <h3>Cash deposit</h3>
-                        <p class="fr-pay-empty">Deposit cash at the company office / authorised collector, then submit this form without UTR.</p>
+                        <p class="fr-pay-empty">Deposit cash at the company office / authorised collector, then submit this form without a transaction reference.</p>
                     </div>
                 </aside>
             </div>
@@ -232,7 +232,7 @@ try {
                     <tr>
                         <th>Date</th>
                         <th>Particulars</th>
-                        <th>Ref / UTR</th>
+                        <th>Reference</th>
                         <th>Amount</th>
                         <th>Status</th>
                     </tr>

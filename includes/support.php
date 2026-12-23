@@ -86,7 +86,7 @@ function support_categories(): array
         'withdrawal' => 'Withdrawal / Payout',
         'income' => 'Income / Commission',
         'wallet' => 'Wallet / Topup / Transfer',
-        'kyc' => 'KYC / Bank Details',
+        'kyc' => 'KYC',
         'product' => 'Product / Order / Delivery',
         'account' => 'Account / Login / Profile',
         'team' => 'Team / Placement / Tree',

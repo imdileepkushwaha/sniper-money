@@ -91,7 +91,7 @@ function feature_presets(): array
     return [
         'hybrid_full' => [
             'label' => 'Hybrid Full',
-            'description' => 'Binary + Level, Package, T-PIN, Products, UTR, Wallet — everything on.',
+            'description' => 'Binary + Level, Package, T-PIN, Products, USDT payment, Wallet — everything on.',
             'settings' => [
                 'plan_mode' => 'hybrid',
                 'feature_package_enabled' => '1',
@@ -247,7 +247,7 @@ function feature_presets(): array
         ],
         'product_only' => [
             'label' => 'Product Only',
-            'description' => 'No starter/package plans. Admin adds products; member buys a product at/above the set activation value → ID activates. No UTR / T-PIN / wallet activate.',
+            'description' => 'No starter/package plans. Admin adds products; member buys a product at/above the set activation value → ID activates. No USDT payment / T-PIN / wallet activate.',
             'settings' => [
                 'plan_mode' => 'hybrid',
                 'feature_package_enabled' => '0',
@@ -705,7 +705,7 @@ function feature_user_page_map(): array
 
 /**
  * Withdrawals stay available when the payout wallet is on.
- * Sniper can pay out from Working or Trade Margin even if the core Income wallet switch is off.
+ * Sniper can pay out from Income Wallet even if the core Income wallet switch is off.
  */
 function feature_withdrawals_wallet_ready(): bool
 {
@@ -724,13 +724,8 @@ function feature_withdrawals_wallet_ready(): bool
         return false;
     }
 
-    foreach ([sniper_plan_working_wallet(), sniper_plan_trade_wallet()] as $walletKey) {
-        if ($walletKey !== '' && wallet_enabled($walletKey)) {
-            return true;
-        }
-    }
-
-    return false;
+    $walletKey = sniper_plan_working_wallet();
+    return $walletKey !== '' && wallet_enabled($walletKey);
 }
 
 /**
@@ -1097,7 +1092,7 @@ function feature_registration_uses_matrix_placement(): bool
 }
 
 /**
- * Create super_admins table + default login (superadmin / superadmin123).
+ * Create super_admins table. An empty table gets a random bootstrap password.
  */
 function feature_ensure_superadmin_table(PDO $pdo): void
 {
@@ -1114,15 +1109,12 @@ function feature_ensure_superadmin_table(PDO $pdo): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
 
-    $hash = password_hash('superadmin123', PASSWORD_DEFAULT);
     try {
-        $row = $pdo->query("SELECT id FROM super_admins WHERE username = 'superadmin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            $count = (int) $pdo->query('SELECT COUNT(*) FROM super_admins')->fetchColumn();
-            if ($count === 0) {
-                $pdo->prepare('INSERT INTO super_admins (username, email, password, full_name, status) VALUES (?, ?, ?, ?, ?)')
-                    ->execute(['superadmin', 'superadmin@binarymlm.com', $hash, 'Platform Super Admin', 'active']);
-            }
+        $count = (int) $pdo->query('SELECT COUNT(*) FROM super_admins')->fetchColumn();
+        if ($count === 0) {
+            $bootstrap = bin2hex(random_bytes(12));
+            $pdo->prepare('INSERT INTO super_admins (username, email, password, full_name, status) VALUES (?, ?, ?, ?, ?)')
+                ->execute(['superadmin', 'superadmin@binarymlm.com', password_hash($bootstrap, PASSWORD_DEFAULT), 'Platform Super Admin', 'active']);
         }
     } catch (Throwable $e) {
         // ignore

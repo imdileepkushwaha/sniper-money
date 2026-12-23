@@ -206,7 +206,7 @@ if (in_array('wallet', $allowedPayModes, true)) {
     $payLabels[] = 'Topup Wallet (instant)';
 }
 if (in_array('utr', $allowedPayModes, true)) {
-    $payLabels[] = 'UTR / slip (admin approval)';
+    $payLabels[] = 'USDT hash / screenshot (admin approval)';
 }
 $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method';
 ?>
@@ -245,7 +245,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
             <div><small><?= $pendingIsUpgrade ? 'Upgrade to' : 'Package' ?></small><strong><?= e($pending['package_name'] ?? '—') ?></strong></div>
             <div><small><?= $pendingIsUpgrade ? 'Difference payable' : 'Amount' ?></small><strong><?= currency((float) $pending['amount']) ?></strong></div>
             <div><small>Method</small><strong><?= e($pending['payment_method'] ?? '—') ?></strong></div>
-            <div><small>UTR / Ref</small><strong><?= e($pending['utr_reference'] ?? '—') ?></strong></div>
+            <div><small>Tx Hash</small><strong><?= e($pending['utr_reference'] ?? '—') ?></strong></div>
             <div><small>Submitted</small><strong><?= !empty($pending['created_at']) ? e(app_datetime($pending['created_at'], 'd M Y H:i')) : '—' ?></strong></div>
             <?php
             $slipUrl = activation_slip_url($pending['payment_slip'] ?? null);
@@ -380,7 +380,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <?php if ($isUpgrade): ?>
                     <span class="actx-desc" style="margin-top:-0.35rem">
                         Full price <?= currency((float) $pkg['amount']) ?>
-                        <?php if (in_array('utr', $allowedPayModes, true)): ?> · UTR pays difference<?php endif; ?>
+                        <?php if (in_array('utr', $allowedPayModes, true)): ?> · USDT pays difference<?php endif; ?>
                         <?php if (in_array('tpin', $allowedPayModes, true)): ?> · T-Pin = full package pin<?php endif; ?>
                     </span>
                 <?php endif; ?>
@@ -438,9 +438,9 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <label class="actx-mode-tab" style="flex:1;min-width:160px;border:1.5px solid var(--up-border,#e5e7eb);border-radius:12px;padding:0.85rem 1rem;cursor:pointer;display:grid;gap:0.2rem">
                     <span style="display:flex;align-items:center;gap:0.5rem">
                         <input type="radio" name="pay_mode" value="utr" <?= $payMode === 'utr' ? 'checked' : '' ?> data-actx-mode>
-                        <strong>UTR / Slip</strong>
+                        <strong>USDT / Screenshot</strong>
                     </span>
-                    <small style="opacity:.7">Bank / UPI transfer · admin approval</small>
+                    <small style="opacity:.7">USDT transfer · admin approval</small>
                 </label>
                 <?php endif; ?>
             </div>
@@ -590,7 +590,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <div>
                     <span class="actx-pay-kicker">Step 3 · Verify</span>
                     <h3>Payment proof</h3>
-                    <!-- <p id="actxPayHint">Submit UTR and upload your payment slip after transfer.</p> -->
+                    <!-- <p id="actxPayHint">Submit the USDT transaction hash and upload your payment screenshot after transfer.</p> -->
                 </div>
             </div>
         </div>
@@ -609,7 +609,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                     </select>
                 </div>
                 <div class="up-field" id="actxUtrWrap" data-actx-proof>
-                    <label for="utr_reference">UTR / Transaction ID *</label>
+                    <label for="utr_reference">USDT transaction hash *</label>
                     <input type="text" name="utr_reference" id="utr_reference" maxlength="100"
                            value="<?= e($_POST['utr_reference'] ?? '') ?>"
                            placeholder="e.g. 312345678901" <?= $curMethod !== 'Cash' ? 'required' : '' ?>>
@@ -664,7 +664,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
                 <strong>Quick checklist</strong>
                 <ul>
                     <li><?= $isUpgrade ? 'Pay only the difference' : 'Pay exact package amount' ?></li>
-                    <li>Keep UTR / ref ready</li>
+                    <li>Keep transaction hash ready</li>
                     <li>Upload clear slip photo</li>
                     <li>Admin <?= $isUpgrade ? 'upgrades' : 'activates' ?> after verify</li>
                 </ul>
@@ -680,7 +680,7 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
             <strong id="actxSumName"><?= e($selectedPkg['name'] ?? '—') ?></strong>
             <div class="actx-bar-meta">
                 <span id="actxSumPrice"><?= $selectedPkg ? currency($selectedPay) : '—' ?></span>
-                <?php if ($isUpgrade): ?><span class="actx-bar-pay-note">difference (UTR)</span><?php endif; ?>
+                <?php if ($isUpgrade): ?><span class="actx-bar-pay-note">difference (USDT)</span><?php endif; ?>
                 <span>·</span>
                 <span><?= $isUpgrade ? '+BV' : 'BV' ?> <em id="actxSumBv"><?= $selectedPkg ? number_format($selectedBvDelta, 0) : '0' ?></em></span>
                 <span>·</span>
@@ -909,8 +909,8 @@ $payHelp = $payLabels ? implode(' or ', $payLabels) : 'an enabled payment method
         }
         if (payHint) {
             payHint.textContent = isCash
-                ? 'Cash payment — admin will verify offline. UTR and slip are not required.'
-                : 'Submit UTR and upload your payment slip after transfer.';
+                ? 'Cash payment — admin will verify offline. Transaction hash and slip are not required.'
+                : 'Submit the USDT transaction hash and upload your payment screenshot after transfer.';
         }
         if (noteInput) {
             noteInput.placeholder = isCash ? 'Collector name / receipt no. (optional)' : 'Bank name / UPI ID used';

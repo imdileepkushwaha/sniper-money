@@ -37,6 +37,11 @@ if ($txnOn) {
 }
 $uid = (int) $user['id'];
 $sourceTypes = wallet_p2p_source_types();
+if (!$sourceTypes && !$isAjax) {
+    flash('error', 'P2P transfer is unavailable right now.');
+    header('Location: wallet.php');
+    exit;
+}
 
 if (isset($_GET['lookup'])) {
     header('Content-Type: application/json');
@@ -120,160 +125,191 @@ $dailyLimit = p2p_daily_limit();
 $sentToday = $dailyLimit > 0 ? p2p_sent_today($pdo, $uid) : 0.0;
 $isDefaultTxn = txn_pwd_is_default($txnRow);
 $lockMinutes = txn_pwd_lock_minutes_left($txnRow);
-$toneMap = ['income' => 'g-green', 'topup' => 'g-blue'];
+$sendableTotal = 0.0;
+foreach ($sendable as $bal) {
+    $sendableTotal += (float) $bal;
+}
+$selectedAvail = (float) ($sendable[$walletType] ?? 0);
+$sym = currency_symbol();
+$swapIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>';
 
 require_once __DIR__ . '/includes/header.php';
 $flash = get_flash();
 ?>
-<div class="up-page-head">
-    <div>
+<div class="wdf wtf p2p">
+    <div class="wm-top">
+        <a href="wallet.php" class="wm-back" aria-label="Back to wallets">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>P2P Transfer</h1>
-        <p>Send wallet balance to another member using their Member ID. The receiver gets it in the same wallet.</p>
+        <a href="wallet.php" class="wd-top-link">Wallets</a>
     </div>
-    <div class="up-head-actions">
-        <?php if ($txnOn): ?>
-        <a href="transaction-password.php" class="up-btn up-btn-outline">Transaction Password</a>
-        <?php endif; ?>
-        <a href="wallet.php" class="up-btn up-btn-outline">All Wallets</a>
-    </div>
-</div>
 
-<?php if ($flash): ?>
-    <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
-<?php endif; ?>
-
-<?php if ($txnOn && $lockMinutes > 0): ?>
-    <div class="up-alert up-alert-err">Transfers are locked after too many wrong transaction password attempts. Try again after <?= (int) $lockMinutes ?> minute(s).</div>
-<?php endif; ?>
-
-<div class="wal-stats">
-    <?php foreach ($sendable as $t => $bal): ?>
-    <article class="wal-stat <?= e($toneMap[$t] ?? 'g-blue') ?>">
-        <span class="wal-stat-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-        </span>
-        <div class="wal-stat-copy">
-            <span class="wal-stat-label"><?= e(wallet_label($t)) ?></span>
-            <strong><?= currency($bal) ?></strong>
-            <small>Available to send</small>
+    <section class="wm-hero">
+        <span class="wm-hero-ico" aria-hidden="true"><?= $swapIco ?></span>
+        <div class="wm-hero-copy">
+            <small><?= e($user['member_id']) ?> · Send to a member</small>
+            <strong><?= currency($sendableTotal) ?></strong>
+            <p>Income Wallet balance available to send</p>
         </div>
-    </article>
-    <?php endforeach; ?>
-</div>
+    </section>
 
-<div class="wal-layout">
-    <section class="wal-panel">
-        <div class="wal-banner is-blue">
-            <div class="wal-banner-main">
-                <span class="wal-banner-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+    <div class="wm-stats">
+        <article class="wm-stat is-total">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
                 </span>
-                <div>
-                    <span class="wal-kicker">Send</span>
-                    <h2>Transfer to a member</h2>
-                    <p>Instant credit to the receiver's wallet</p>
-                </div>
+                <span class="wm-stat-label">Available</span>
             </div>
-        </div>
-        <div class="wal-form-body">
-            <?php foreach ($errors as $err): ?>
-                <div class="up-alert up-alert-err"><?= e($err) ?></div>
-            <?php endforeach; ?>
-            <form method="post" class="wal-form" id="p2pForm" autocomplete="off">
+            <strong><?= currency($sendableTotal) ?></strong>
+            <small><?= e(wallet_label($walletType)) ?></small>
+        </article>
+        <article class="wm-stat is-cash">
+            <div class="wm-stat-head">
+                <span class="wm-stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+                </span>
+                <span class="wm-stat-label"><?= $dailyLimit > 0 ? 'Left today' : 'Charge' ?></span>
+            </div>
+            <strong class="is-in"><?= $dailyLimit > 0 ? currency(max(0, $dailyLimit - $sentToday)) : e(rtrim(rtrim(number_format($chargePct, 2), '0'), '.')) . '%' ?></strong>
+            <small><?= $dailyLimit > 0 ? 'Daily P2P limit' : 'On send amount' ?></small>
+        </article>
+    </div>
+
+    <?php if ($flash): ?>
+        <div class="up-alert up-alert-<?= $flash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($flash['message']) ?></div>
+    <?php endif; ?>
+
+    <?php if ($txnOn && $lockMinutes > 0): ?>
+        <div class="up-alert up-alert-err">Transfers are locked after too many wrong transaction password attempts. Try again after <?= (int) $lockMinutes ?> minute(s).</div>
+    <?php endif; ?>
+
+    <?php foreach ($errors as $err): ?>
+        <div class="up-alert up-alert-err"><?= e($err) ?></div>
+    <?php endforeach; ?>
+
+    <section class="wdf-card up-match-card">
+        <?php user_panel_head('gold', 'Send', 'Transfer to a member', 'swap'); ?>
+        <div class="up-panel-body">
+            <form method="post" class="wdf-form" id="p2pForm" autocomplete="off">
                 <?= csrf_field() ?>
-                <div class="up-form-grid">
-                    <div class="up-field">
-                        <label for="wallet_type">From wallet</label>
-                        <select name="wallet_type" id="wallet_type" required>
+                <div class="wdf-field">
+                    <label class="wdf-label" for="wallet_type">
+                        <span>From wallet</span>
+                        <small>Receiver gets the same wallet</small>
+                    </label>
+                    <?php if (count($sendable) === 1): ?>
+                        <div class="p2p-wallet">
+                            <span class="p2p-wallet-ico" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                            </span>
+                            <span>
+                                <strong><?= e(wallet_label($walletType)) ?></strong>
+                                <small>Available to send</small>
+                            </span>
+                            <b><?= currency($selectedAvail) ?></b>
+                        </div>
+                        <select name="wallet_type" id="wallet_type" class="p2p-wallet-select" required tabindex="-1" aria-hidden="true">
                             <?php foreach ($sendable as $t => $bal): ?>
                                 <option value="<?= e($t) ?>" data-balance="<?= e(number_format($bal, 2, '.', '')) ?>" <?= $walletType === $t ? 'selected' : '' ?>><?= e(wallet_label($t)) ?> (<?= strip_tags(currency($bal)) ?>)</option>
                             <?php endforeach; ?>
                         </select>
-                    </div>
-                    <div class="up-field">
-                        <label for="amount">Amount</label>
-                        <input type="number" name="amount" id="amount" min="<?= e(number_format(max(0.01, $minAmt), 2, '.', '')) ?>"<?= $maxAmt > 0 ? ' max="' . e(number_format($maxAmt, 2, '.', '')) . '"' : '' ?> step="0.01" required value="<?= $amount > 0 ? e(number_format($amount, 2, '.', '')) : '' ?>">
-                    </div>
-                    <div class="up-field">
-                        <label for="to_member">Receiver Member ID</label>
-                        <input type="text" name="to_member" id="to_member" required maxlength="40" value="<?= e($toCode) ?>" placeholder="e.g. <?= e(member_id_prefix()) ?>00002">
-                    </div>
-                    <div class="up-field">
-                        <label for="to_name">Member Name</label>
-                        <input type="text" id="to_name" readonly tabindex="-1" placeholder="Auto-filled from Member ID">
-                        <small id="toNameMsg" class="wal-hint" style="margin:0.35rem 0 0" hidden></small>
-                    </div>
-                    <div class="up-field full">
-                        <label for="note">Note (optional)</label>
-                        <input type="text" name="note" id="note" maxlength="200" value="<?= e($note) ?>" placeholder="Optional message">
+                    <?php else: ?>
+                        <select name="wallet_type" id="wallet_type" class="p2p-input" required>
+                            <?php foreach ($sendable as $t => $bal): ?>
+                                <option value="<?= e($t) ?>" data-balance="<?= e(number_format($bal, 2, '.', '')) ?>" <?= $walletType === $t ? 'selected' : '' ?>><?= e(wallet_label($t)) ?> (<?= strip_tags(currency($bal)) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                </div>
+
+                <div class="wdf-field">
+                    <label class="wdf-label" for="to_member">
+                        <span>Receiver Member ID</span>
+                        <small>Name fills automatically</small>
+                    </label>
+                    <input class="p2p-input" type="text" name="to_member" id="to_member" required maxlength="40" value="<?= e($toCode) ?>" placeholder="e.g. <?= e(member_id_prefix()) ?>00002">
+                </div>
+
+                <div class="wdf-field">
+                    <label class="wdf-label" for="to_name">
+                        <span>Member name</span>
+                    </label>
+                    <input class="p2p-input" type="text" id="to_name" readonly tabindex="-1" placeholder="Auto-filled from Member ID">
+                    <small id="toNameMsg" class="wdf-hint" hidden></small>
+                </div>
+
+                <div class="wdf-field">
+                    <label class="wdf-label" for="amount">
+                        <span>Amount</span>
+                        <small>Max <?= currency($selectedAvail) ?></small>
+                    </label>
+                    <div class="wdf-amount">
+                        <span aria-hidden="true"><?= e($sym) ?></span>
+                        <input type="number" name="amount" id="amount" min="<?= e(number_format(max(0.01, $minAmt), 2, '.', '')) ?>"<?= $maxAmt > 0 ? ' max="' . e(number_format($maxAmt, 2, '.', '')) . '"' : '' ?> step="0.01" required value="<?= $amount > 0 ? e(number_format($amount, 2, '.', '')) : '' ?>" placeholder="0.00">
+                        <button type="button" id="p2pMaxBtn">MAX</button>
                     </div>
                 </div>
+
+                <div class="wdf-field">
+                    <label class="wdf-label" for="note">
+                        <span>Note</span>
+                        <small>Optional</small>
+                    </label>
+                    <input class="p2p-input" type="text" name="note" id="note" maxlength="200" value="<?= e($note) ?>" placeholder="Optional message">
+                </div>
+
                 <input type="hidden" name="txn_password" id="txn_password_hidden" value="">
-                <div class="up-actions" style="margin-top:1rem">
-                    <button type="button" class="up-btn up-btn-primary" id="p2pSendBtn" disabled>Send Now</button>
-                </div>
-                <p class="wal-hint">
+
+                <p class="wtf-hint">
                     <?php if ($minAmt > 0): ?>Min <?= currency($minAmt) ?> per transfer.<?php endif; ?>
                     <?php if ($maxAmt > 0): ?>Max <?= currency($maxAmt) ?> per transfer.<?php endif; ?>
                     <?php if ($dailyLimit > 0): ?>Daily limit <?= currency($dailyLimit) ?> (<?= currency(max(0, $dailyLimit - $sentToday)) ?> left today).<?php endif; ?>
                     <?php if ($chargePct > 0): ?><?= e(rtrim(rtrim(number_format($chargePct, 2), '0'), '.')) ?>% charge is deducted from you on top of the amount.<?php endif; ?>
                     You cannot send to your own ID or to a blocked member.<?= $txnOn ? ' Every transfer needs your transaction password.' : '' ?> Income held for pending withdrawals cannot be sent.
+                    <?php if ($txnOn): ?> <a href="transaction-password.php">Transaction password</a><?php endif; ?>
                 </p>
+
+                <div class="wdf-actions">
+                    <a href="wallet.php">Cancel</a>
+                    <button type="button" id="p2pSendBtn" disabled>Send Now</button>
+                </div>
             </form>
         </div>
     </section>
 
-    <section class="wal-panel">
-        <div class="wal-banner is-navy">
-            <div class="wal-banner-main">
-                <span class="wal-banner-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
-                </span>
-                <div>
-                    <span class="wal-kicker">History</span>
-                    <h2>Sent and received</h2>
-                    <p>Your last P2P transfers</p>
+    <section class="wdf-card up-match-card">
+        <?php user_panel_head('blue', 'History', 'Sent and received', 'list'); ?>
+        <div class="up-panel-body">
+            <?php if (!$rows): ?>
+                <div class="wm-empty">
+                    <strong>No P2P transfers yet</strong>
+                    <p>Sent and received member transfers will show here.</p>
                 </div>
-            </div>
-        </div>
-        <div class="wal-table-wrap">
-            <table class="wal-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Direction</th>
-                        <th>Member</th>
-                        <th>Wallet</th>
-                        <th>Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (!$rows): ?>
-                    <tr><td colspan="5" class="wal-empty">No P2P transfers yet.</td></tr>
-                <?php else: foreach ($rows as $t):
-                    $sent = (int) $t['from_member_id'] === $uid;
-                ?>
-                    <tr>
-                        <td><?= e(app_datetime($t['created_at'], 'd M Y, h:i A')) ?></td>
-                        <td>
-                            <?= $sent ? 'Sent' : 'Received' ?>
-                            <?php if (($t['status'] ?? 'success') === 'reversed'): ?><br><small class="is-out">Reversed by admin</small><?php endif; ?>
-                        </td>
-                        <td>
-                            <?= e($sent ? (string) $t['to_code'] : (string) $t['from_code']) ?>
-                            <br><small><?= e($sent ? (string) $t['to_name'] : (string) $t['from_name']) ?></small>
-                            <?php if (!empty($t['note'])): ?><br><small><?= e((string) $t['note']) ?></small><?php endif; ?>
-                        </td>
-                        <td><?= e(wallet_label((string) $t['wallet_type'])) ?></td>
-                        <td class="<?= $sent ? 'is-out' : 'is-in' ?>">
-                            <?= $sent ? '−' : '+' ?><?= currency((float) $t['amount']) ?>
-                            <?php if ($sent && (float) ($t['charge'] ?? 0) > 0): ?><br><small>+ <?= currency((float) $t['charge']) ?> charge</small><?php endif; ?>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-            <?php list_pager($listPage, $listPages); ?>
+            <?php else: ?>
+                <div class="wm-list">
+                    <?php foreach ($rows as $t):
+                        $sent = (int) $t['from_member_id'] === $uid;
+                        $reversed = ($t['status'] ?? 'success') === 'reversed';
+                    ?>
+                        <article class="wm-row<?= $sent ? ' is-out' : ' is-in' ?>">
+                            <div class="wm-row-top">
+                                <div>
+                                    <strong><?= $sent ? 'Sent to' : 'Received from' ?> <?= e($sent ? (string) $t['to_code'] : (string) $t['from_code']) ?></strong>
+                                    <span><?= e($sent ? (string) $t['to_name'] : (string) $t['from_name']) ?><?= !empty($t['note']) ? ' · ' . e((string) $t['note']) : '' ?></span>
+                                </div>
+                                <b class="<?= $sent ? 'is-out' : 'is-in' ?>"><?= $sent ? '−' : '+' ?><?= currency((float) $t['amount']) ?></b>
+                            </div>
+                            <div class="wm-row-foot">
+                                <time><?= e(app_datetime($t['created_at'], 'd M Y, h:i A')) ?></time>
+                                <span><?= e(wallet_label((string) $t['wallet_type'])) ?><?= $reversed ? ' · Reversed' : '' ?><?php if ($sent && (float) ($t['charge'] ?? 0) > 0): ?> · +<?= currency((float) $t['charge']) ?> charge<?php endif; ?></span>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+                <?php list_pager($listPage, $listPages); ?>
+            <?php endif; ?>
         </div>
     </section>
 </div>
@@ -410,6 +446,19 @@ $flash = get_flash();
     });
     codeEl.addEventListener('blur', () => { clearTimeout(lookupTimer); if (!validReceiver) lookup(); });
     amountEl.addEventListener('input', refreshSend);
+    const maxBtn = document.getElementById('p2pMaxBtn');
+    if (maxBtn) {
+        maxBtn.addEventListener('click', () => {
+            const bal = selectedBalance();
+            const maxSend = chargePct > 0 ? Math.floor((bal / (1 + chargePct / 100)) * 100) / 100 : bal;
+            amountEl.value = maxSend > 0 ? maxSend.toFixed(2) : '';
+            refreshSend();
+            amountEl.focus();
+        });
+    }
+    if (walletEl) {
+        walletEl.addEventListener('change', refreshSend);
+    }
     if (codeEl.value.trim() !== '') lookup();
 
     const showErr = (text) => { modalErr.hidden = !text; modalErr.textContent = text || ''; };

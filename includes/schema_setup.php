@@ -143,22 +143,13 @@ function mlm_run_schema_setup(PDO $pdo): array
     require_once dirname(__DIR__) . '/includes/procedures.php';
     ensure_mlm_procedures($pdo);
 
-    // Ensure default admin can login (admin / admin123)
-    $adminHash = password_hash('admin123', PASSWORD_DEFAULT);
+    // Create the first admin only when the table is empty. Never reset an existing password.
     try {
-        $row = $pdo->query("SELECT id FROM admins WHERE username = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-        if ($row) {
-            $pdo->prepare('UPDATE admins SET password = ?, status = ? WHERE id = ?')
-                ->execute([$adminHash, 'active', $row['id']]);
-        } else {
-            $any = $pdo->query('SELECT id FROM admins ORDER BY id ASC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
-            if ($any) {
-                $pdo->prepare('UPDATE admins SET username = ?, email = ?, password = ?, full_name = ?, status = ? WHERE id = ?')
-                    ->execute(['admin', 'admin@binarymlm.com', $adminHash, 'Client Admin', 'active', $any['id']]);
-            } else {
-                $pdo->prepare('INSERT INTO admins (username, email, password, full_name, status) VALUES (?, ?, ?, ?, ?)')
-                    ->execute(['admin', 'admin@binarymlm.com', $adminHash, 'Client Admin', 'active']);
-            }
+        $count = (int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn();
+        if ($count === 0) {
+            $bootstrap = bin2hex(random_bytes(12));
+            $pdo->prepare('INSERT INTO admins (username, email, password, full_name, status) VALUES (?, ?, ?, ?, ?)')
+                ->execute(['admin', 'admin@binarymlm.com', password_hash($bootstrap, PASSWORD_DEFAULT), 'Client Admin', 'active']);
         }
     } catch (Throwable $e) {
         // tables may still be incomplete
@@ -185,7 +176,7 @@ function mlm_run_schema_setup(PDO $pdo): array
     }
 
     $msg = $after['complete']
-        ? 'Database setup complete. Super Admin: superadmin / superadmin123 · Client Admin: admin / admin123'
+        ? 'Database setup complete. Sign in with the admin password chosen during install, then change it if needed.'
         : ('Setup ran, but still missing: ' . implode(', ', $after['missing']) . '. Re-run setup from Super Admin login.');
 
     return [

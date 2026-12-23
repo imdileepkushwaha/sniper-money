@@ -289,14 +289,14 @@ $defaultMeta = [
                 <?= $secIco('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4M7 13h10"/>') ?>
                 <div>
                     <h3>Activation</h3>
-                    <p>How a member ID becomes active — packages, pins, UTR, or shop.</p>
+                    <p>How a member ID becomes active — packages, pins, USDT payment, or shop.</p>
                 </div>
             </div>
             <div class="sa-feat-card-body">
                 <div class="sa-switch-grid" id="saActivationSwitches">
                     <?= $switch('feature_package_enabled', 'Packages', 'Starter / investment packages for activation (OFF in Product Only)', feature_enabled('feature_package_enabled'), ['data-sa-rail' => 'package']) ?>
                     <?= $switch('feature_tpin_enabled', 'T-PIN / E-Pin', 'Pin generate, transfer & redeem (OFF in Product Only)', feature_enabled('feature_tpin_enabled'), ['data-sa-rail' => 'tpin']) ?>
-                    <?= $switch('feature_utr_activation_enabled', 'UTR activation', 'Manual payment slip / UTR requests (OFF in Product Only)', feature_enabled('feature_utr_activation_enabled'), ['data-sa-rail' => 'utr']) ?>
+                    <?= $switch('feature_utr_activation_enabled', 'USDT payment', 'Manual USDT hash and screenshot requests (OFF in Product Only)', feature_enabled('feature_utr_activation_enabled'), ['data-sa-rail' => 'utr']) ?>
                     <?= $switch('feature_wallet_topup_enabled', 'Wallet topup', 'Member topup wallet funding for shopping', feature_enabled('feature_wallet_topup_enabled')) ?>
                     <?= $switch('feature_product_shop_enabled', 'Product shop', 'Member shopping wallet checkout', feature_enabled('feature_product_shop_enabled'), ['data-sa-rail' => 'shop']) ?>
                     <?= $switch('feature_product_activates_package', 'Product → activation', 'Paid shop order can activate the member ID', feature_enabled('feature_product_activates_package'), ['data-sa-rail' => 'pact']) ?>

@@ -64,7 +64,7 @@ if (empty($progress['has_plan'])) {
     $heroText = 'Invest first. Salary rank starts after your plan is active.';
     $heroHtml = false;
 } elseif (!empty($progress['income_paused'])) {
-    $heroText = 'Income is paused. Complete repurchase to keep salary running.';
+    $heroText = 'Income is paused. Salary resumes when income is active again.';
     $heroHtml = false;
 }
 ?>

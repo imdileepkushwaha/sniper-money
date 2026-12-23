@@ -1,6 +1,7 @@
 <?php
 $pageTitle = 'Transaction Report';
 require_once __DIR__ . '/../includes/transactions.php';
+require_once __DIR__ . '/../includes/income.php';
 require_once __DIR__ . '/includes/header.php';
 
 $uid = (int) $user['id'];
@@ -130,7 +131,7 @@ $showWithdrawUi = feature_module_allowed('withdrawals');
                             </div>
                             <b class="<?= $isOut ? 'is-out' : 'is-in' ?>"><?= $isOut ? '−' : '+' ?><?= currency((float) $r['amount']) ?></b>
                         </div>
-                        <p><?= e($r['description'] ?: '—') ?></p>
+                        <p><?= e(income_display_text((string) ($r['description'] ?? '')) ?: '—') ?></p>
                         <div class="txm-row-foot">
                             <?= txn_status_pill((string) $r['status']) ?>
                             <time><?= e(app_datetime($r['txn_at'], 'd M Y, h:i A')) ?></time>

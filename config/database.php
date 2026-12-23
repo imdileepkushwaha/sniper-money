@@ -29,7 +29,8 @@ foreach ($__dbAttempts as $__attempt) {
 }
 
 if (!$pdo || !$__dbActive) {
-    die('Database connection failed: ' . htmlspecialchars($__dbLastError));
+    http_response_code(500);
+    die('Database connection failed.');
 }
 
 if (!defined('DB_HOST')) {
@@ -66,6 +67,17 @@ define('BASE_PATH', dirname(__DIR__));
 
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=utf-8');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    if ($scheme === 'https') {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
+if (!defined('APP_PASSWORD_MIN')) {
+    define('APP_PASSWORD_MIN', 8);
 }
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -290,6 +302,50 @@ function csrf_verify(): bool
 {
     $sent = (string) ($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
     return $sent !== '' && !empty($_SESSION['csrf_token']) && hash_equals((string) $_SESSION['csrf_token'], $sent);
+}
+
+/** Meta tag plus a small script that adds the CSRF field to POST forms. */
+function csrf_boot(): void
+{
+    $token = e(csrf_token());
+    echo '<meta name="csrf-token" content="' . $token . '">';
+    echo '<script>(function(){var m=document.querySelector(\'meta[name="csrf-token"]\');if(!m)return;var t=m.getAttribute("content")||"";function add(f){if(!f||String(f.getAttribute("method")||"get").toLowerCase()!=="post")return;if(f.querySelector(\'input[name="csrf_token"]\'))return;var i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i);}function scan(){document.querySelectorAll("form").forEach(add);}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",scan);else scan();document.addEventListener("submit",function(e){add(e.target);},true);})();</script>';
+}
+
+/** Insert a CSRF field into server-rendered POST forms. */
+function csrf_inject_forms(string $html): string
+{
+    if ($html === '' || !preg_match('/<(?:!DOCTYPE|html|form|head|body)\b/i', $html) || stripos($html, '<form') === false) {
+        return $html;
+    }
+    $field = csrf_field();
+    return (string) preg_replace_callback('/<form\b([^>]*)>/i', static function (array $m) use ($field): string {
+        $attrs = $m[1];
+        if (!preg_match('/\bmethod\s*=\s*([\'"]?)post\1/i', $attrs)) {
+            return $m[0];
+        }
+        return '<form' . $attrs . '>' . $field;
+    }, $html);
+}
+
+/** Cron token from header or POST. Query-string tokens are ignored. */
+function cron_request_token(): string
+{
+    $header = trim((string) ($_SERVER['HTTP_X_CRON_TOKEN'] ?? ''));
+    if ($header !== '') {
+        return $header;
+    }
+    $auth = trim((string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
+    if (stripos($auth, 'Bearer ') === 0) {
+        return trim(substr($auth, 7));
+    }
+    return trim((string) ($_POST['token'] ?? ''));
+}
+
+function cron_token_ok(string $expected): bool
+{
+    $given = cron_request_token();
+    return $expected !== '' && $given !== '' && hash_equals($expected, $given);
 }
 
 function require_admin(): void
@@ -637,6 +693,28 @@ function panel_auth_guard(): void
         require_admin();
     } elseif ($dir === $root . '/superadmin' && !in_array($page, $public, true)) {
         require_superadmin();
+    }
+
+    $panelDirs = ['/admin', '/superadmin', '/user', '/franchise', '/member'];
+    $inPanel = false;
+    foreach ($panelDirs as $panel) {
+        if ($dir === $root . $panel) {
+            $inPanel = true;
+            break;
+        }
+    }
+    if ($inPanel && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && !csrf_verify()) {
+        http_response_code(403);
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!DOCTYPE html><meta charset="utf-8"><title>Request blocked</title>'
+            . '<div style="font-family:system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px">'
+            . '<h2 style="margin:0 0 8px">Request blocked</h2>'
+            . '<p style="color:#475569">This form expired or was missing a security token. Reload the page and try again.</p>'
+            . '<a href="javascript:history.back()">Go back</a></div>';
+        exit;
+    }
+    if ($inPanel) {
+        ob_start('csrf_inject_forms');
     }
 }
 panel_auth_guard();

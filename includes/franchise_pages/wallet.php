@@ -87,7 +87,7 @@ franchise_header();
             </div>
             <div class="form-group">
                 <label>Search</label>
-                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Franchisee / code / UTR / phone">
+                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Franchisee / code / reference / phone">
             </div>
             <div class="form-group" style="align-self:end">
                 <button type="submit" class="btn btn-primary">Filter</button>
@@ -111,7 +111,7 @@ franchise_header();
                         <th>Franchisee</th>
                         <th>Amount</th>
                         <th>Mode</th>
-                        <th>UTR / Ref</th>
+                        <th>Reference</th>
                         <th>Proof</th>
                         <th>Wallet</th>
                         <th>Status</th>

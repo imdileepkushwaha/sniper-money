@@ -290,3 +290,28 @@ function reg_captcha_valid(string $input): bool
     $expected = (string) ($_SESSION['reg_captcha'] ?? '');
     return $expected !== '' && strcasecmp(trim($input), $expected) === 0;
 }
+
+/** Draw the registration code as an image so the answer is not returned as text. */
+function reg_captcha_output_image(): void
+{
+    $code = reg_captcha_generate();
+    if (!function_exists('imagecreatetruecolor')) {
+        http_response_code(500);
+        exit;
+    }
+    $img = imagecreatetruecolor(160, 48);
+    $bg = imagecolorallocate($img, 15, 23, 42);
+    $fg = imagecolorallocate($img, 248, 250, 252);
+    $noise = imagecolorallocate($img, 71, 85, 105);
+    imagefilledrectangle($img, 0, 0, 159, 47, $bg);
+    for ($i = 0; $i < 40; $i++) {
+        imagesetpixel($img, random_int(0, 159), random_int(0, 47), $noise);
+    }
+    imagestring($img, 5, 28, 16, $code, $fg);
+    header('Content-Type: image/png');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('X-Content-Type-Options: nosniff');
+    imagepng($img);
+    imagedestroy($img);
+    exit;
+}

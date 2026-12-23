@@ -39,6 +39,7 @@ $frShowWalletPopup = $frNeedsWalletTopup && !in_array($currentPage, ['wallet', '
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
     <title><?= e($pageLabel) ?> | Franchise Portal | <?= e($company) ?></title>

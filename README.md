@@ -49,12 +49,7 @@ define('DB_PASS', '');
 
 URL: `http://localhost/mlm-plan/admin/login.php`
 
-Default after installer:
-
-| Field    | Value     |
-|----------|-----------|
-| Username | `admin`   |
-| Password | `admin123`|
+Sign in with the admin username and password chosen in the installer. The installer requires a unique password of at least 8 characters.
 
 ## Features
 
@@ -86,4 +81,4 @@ Default after installer:
 
 - New members under a sponsor are placed on the chosen **left/right** leg (first free slot).
 - Referral commission uses `referral_commission_percent` from Settings when a package is selected.
-- Sample root member: `MLM00001` / `rootuser` (password set by installer: `member123`).
+- Sample root member, if created by the installer, uses the password chosen during install.

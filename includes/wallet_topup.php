@@ -18,8 +18,7 @@ function wallet_topup_payment_modes(): array
 
 function wallet_topup_deposit_network(): string
 {
-    $network = wd_normalize_usdt_network(setting('usdt_deposit_network', 'BEP20'));
-    return $network !== '' ? $network : 'BEP20';
+    return 'BEP20';
 }
 
 function wallet_topup_deposit_address(): string
@@ -202,11 +201,31 @@ function wallet_topup_proof_url(?string $path): ?string
     if ($path === null || $path === '') {
         return null;
     }
-    $path = str_replace('\\', '/', $path);
-    if (str_starts_with($path, 'uploads/')) {
-        return '../' . $path;
+    $name = basename(str_replace('\\', '/', $path));
+    if (!preg_match('/^topup_m\d+_\d{14}_[a-f0-9]{8}\.(jpg|png|webp)$/', $name)) {
+        return null;
     }
-    return $path;
+    return 'wallet-topup-file.php?f=' . rawurlencode($name);
+}
+
+/** Stream a payment proof after the caller has already checked login. */
+function wallet_topup_proof_send(string $name, ?int $memberId): void
+{
+    $name = basename($name);
+    $ok = preg_match('/^topup_m(\d+)_\d{14}_[a-f0-9]{8}\.(jpg|png|webp)$/', $name, $m);
+    $full = BASE_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'wallet-topup' . DIRECTORY_SEPARATOR . $name;
+    if (!$ok || ($memberId !== null && (int) $m[1] !== $memberId) || !is_file($full)) {
+        http_response_code(404);
+        exit('File not found.');
+    }
+    $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    header('Content-Type: ' . $types[$m[2]]);
+    header('Content-Length: ' . filesize($full));
+    header('Content-Disposition: inline; filename="' . $name . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+    readfile($full);
+    exit;
 }
 
 /**

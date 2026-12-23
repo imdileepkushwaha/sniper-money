@@ -15,7 +15,7 @@ require_once __DIR__ . '/wallet.php';
 function closing_ensure_tables(PDO $pdo): void
 {
     static $done = false;
-    if ($done) {
+    if ($done || $pdo->inTransaction()) {
         return;
     }
 

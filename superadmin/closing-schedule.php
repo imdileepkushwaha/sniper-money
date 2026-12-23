@@ -66,7 +66,7 @@ $cfg = closing_schedule_config();
 $token = closing_schedule_ensure_token($pdo);
 $cfg = closing_schedule_config();
 $next = closing_schedule_next_run($cfg);
-$cronUrl = rtrim(APP_URL, '/') . '/cron/auto-closing.php?token=' . urlencode($token);
+$cronUrl = rtrim(APP_URL, '/') . '/cron/auto-closing.php';
 $weekdays = closing_schedule_weekdays();
 
 require __DIR__ . '/includes/header.php';
@@ -144,7 +144,7 @@ require __DIR__ . '/includes/header.php';
         <div class="form-group span-2">
             <label>HTTP endpoint</label>
             <input type="text" readonly value="<?= e($cronUrl) ?>" onclick="this.select()" style="width:100%;font-family:ui-monospace,monospace;font-size:0.82rem">
-            <span class="sa-field-hint">Example crontab: <code>*/5 * * * * curl -s "<?= e($cronUrl) ?>" >/dev/null</code></span>
+            <span class="sa-field-hint">Example crontab: <code>*/5 * * * * curl -s -X POST -H "X-Cron-Token: <?= e($token) ?>" "<?= e($cronUrl) ?>" >/dev/null</code></span>
         </div>
         <div class="sa-form-actions" style="gap:0.6rem;display:flex;flex-wrap:wrap">
             <form method="post" onsubmit="return confirm('Regenerate token? Old cron URLs will stop working.');">

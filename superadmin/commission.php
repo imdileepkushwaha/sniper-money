@@ -59,8 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'sniper_trade_withdraw_days',
             'sniper_working_withdraw_days',
             'sniper_withdraw_multiple',
-            'sniper_repurchase_amount',
-            'sniper_repurchase_days',
             'sniper_salary_leg_cap_percent',
         ];
         foreach ($keys as $key) {
@@ -128,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $saveSetting($pdo, 'currency', 'USDT');
             $saveSetting($pdo, 'currency_symbol', '$');
             if (trim((string) setting('wallet_name_income', '')) === '') {
-                $saveSetting($pdo, 'wallet_name_income', 'Working Wallet');
+                $saveSetting($pdo, 'wallet_name_income', 'Income Wallet');
             }
             $saveSetting($pdo, 'min_withdrawal', (string) max(0, (float) ($_POST['sniper_withdraw_multiple'] ?? 10)));
             sniper_plan_seed_packages($pdo);
@@ -359,7 +357,7 @@ $s = static function (string $key, string $fallback = '') use ($settings): strin
             <?php endfor; ?>
         </div>
 
-        <h3 style="margin:1.25rem 0 0.75rem;font-size:1rem">Withdraw &amp; repurchase</h3>
+        <h3 style="margin:1.25rem 0 0.75rem;font-size:1rem">Withdraw</h3>
         <div class="sa-form-grid">
             <div class="form-group">
                 <label>Working withdraw fee %</label>
@@ -377,14 +375,6 @@ $s = static function (string $key, string $fallback = '') use ($settings): strin
             <div class="form-group">
                 <label>Working withdraw weekdays</label>
                 <input type="text" name="sniper_working_withdraw_days" value="<?= e($s('sniper_working_withdraw_days', '0,1,2,3,4,5,6')) ?>">
-            </div>
-            <div class="form-group">
-                <label>Repurchase amount (USDT)</label>
-                <input type="number" step="0.01" min="0" name="sniper_repurchase_amount" value="<?= e($s('sniper_repurchase_amount', '20')) ?>">
-            </div>
-            <div class="form-group">
-                <label>Repurchase every (days)</label>
-                <input type="number" step="1" min="1" name="sniper_repurchase_days" value="<?= e($s('sniper_repurchase_days', '30')) ?>">
             </div>
             <div class="form-group">
                 <label>Salary leg cap %</label>

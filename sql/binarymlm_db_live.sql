@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Default admin (username: admin / password: admin123)
+-- First admin row. Set the password during install.
 INSERT INTO admins (username, email, password, full_name) VALUES
 ('admin', 'admin@binarymlm.com', '$2y$10$HV.v4CvAhCF8iW4CkhlaB.NCNXIvGP1agMwXKubzBKDusDlSNLHbi', 'Super Admin');
 

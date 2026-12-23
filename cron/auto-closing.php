@@ -2,7 +2,7 @@
 /**
  * Auto binary closing cron endpoint.
  *
- * HTTP:  /cron/auto-closing.php?token=YOUR_TOKEN
+ * HTTP:  POST /cron/auto-closing.php with header X-Cron-Token
  * CLI:   php cron/auto-closing.php
  *        php cron/auto-closing.php --force
  */
@@ -28,8 +28,7 @@ if ($isCli) {
     $force = in_array('--force', $argv ?? [], true);
 } else {
     $expected = setting('closing_auto_cron_token', '');
-    $given = (string) ($_GET['token'] ?? $_POST['token'] ?? '');
-    if ($expected !== '' && hash_equals($expected, $given)) {
+    if (cron_token_ok($expected)) {
         $tokenOk = true;
     }
     $force = isset($_GET['force']) || isset($_POST['force']);

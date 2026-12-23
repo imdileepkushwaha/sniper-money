@@ -281,7 +281,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Package</th>
                     <th>Payable</th>
                     <th>Payment</th>
-                    <th>Tx Hash / Ref</th>
+                    <th>Tx Hash</th>
                     <th>Slip</th>
                     <th>Status</th>
                     <th>Submitted</th>

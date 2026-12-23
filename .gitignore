@@ -1,0 +1,20 @@
+# Secrets and local install state
+config/db-credentials.php
+config/install.lock
+
+# Runtime data
+storage/backups/*
+!storage/backups/.htaccess
+uploads/wallet-topup/*
+!uploads/wallet-topup/.htaccess
+uploads/kyc/*
+!uploads/kyc/.htaccess
+uploads/support/*
+!uploads/support/.htaccess
+uploads/members/*
+!uploads/members/.htaccess
+
+# Local junk
+*.log
+.DS_Store
+Thumbs.db

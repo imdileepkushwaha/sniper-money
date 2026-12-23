@@ -19,7 +19,7 @@ $modules = [
     ['Matching income', $s['matching']],
     ['Packages', $s['package']],
     ['T-PIN', $s['tpin']],
-    ['UTR activation', $s['utr']],
+    ['USDT payment', $s['utr']],
     ['Wallet topup', $s['wallet_topup']],
     ['Product shop', $s['products']],
     ['Product → activation', $s['product_activates']],

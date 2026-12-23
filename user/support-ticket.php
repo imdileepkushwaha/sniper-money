@@ -68,27 +68,34 @@ $row = static function (string $ico, string $label, string $value) use ($icons):
         . $icons[$ico] . '</svg></span><span class="tkv-row-label">' . e($label) . '</span><strong>' . e($value) . '</strong></div>';
 };
 ?>
-<div class="tkv-head is-<?= e($status) ?>">
-    <div class="tkv-head-main">
-        <div class="tkv-head-title">
-            <span class="tkv-dot" aria-hidden="true"></span>
-            <h1><?= e(support_ticket_label($ticket['ticket_no'])) ?></h1>
-            <span class="tkv-pill tkv-s-<?= e($status) ?>"><?= e(support_label(support_statuses(), $status)) ?></span>
+<div class="spm tkm">
+    <div class="spm-top">
+        <a href="support.php" class="spm-back" aria-label="Back to support">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <h1>Ticket</h1>
+        <span class="spm-top-spacer" aria-hidden="true"></span>
+    </div>
+
+    <section class="spm-hero">
+        <span class="spm-hero-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </span>
+        <div class="spm-hero-copy">
+            <strong><?= e(support_ticket_label($ticket['ticket_no'])) ?></strong>
+            <small><?= e(support_label(support_statuses(), $status)) ?> · <?= e(support_label(support_priorities(), $ticket['priority'])) ?></small>
+            <p><?= e((string) $ticket['subject']) ?></p>
         </div>
-        <p><?= e((string) $ticket['subject']) ?></p>
-    </div>
-    <div class="tkv-head-actions">
-        <?php if (!$isClosed): ?>
-        <form method="post" onsubmit="return confirm('Close this ticket? Use this when your issue is solved.');">
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="close">
-            <input type="hidden" name="ticket_id" value="<?= $ticketId ?>">
-            <button type="submit" class="tkv-btn">Close Ticket</button>
-        </form>
-        <?php endif; ?>
-        <a href="support.php" class="tkv-btn">&larr; All Tickets</a>
-    </div>
-</div>
+    </section>
+
+    <?php if (!$isClosed): ?>
+    <form method="post" class="tkm-close" onsubmit="return confirm('Close this ticket? Use this when your issue is solved.');">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="close">
+        <input type="hidden" name="ticket_id" value="<?= $ticketId ?>">
+        <button type="submit">Close Ticket</button>
+    </form>
+    <?php endif; ?>
 
 <?php if ($tkFlash): ?>
     <div class="up-alert up-alert-<?= $tkFlash['type'] === 'error' ? 'err' : 'ok' ?>"><?= e($tkFlash['message']) ?></div>
@@ -201,6 +208,7 @@ $row = static function (string $ico, string $label, string $value) use ($icons):
             </div>
         </div>
     </aside>
+</div>
 </div>
 <?= support_upload_assets('../assets/') ?>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

@@ -99,7 +99,7 @@ $isShare = ($currentPage === 'share');
 $isTpin = ($currentPage === 'tpin');
 $featP2p = feature_module_allowed('p2p');
 $featTxnPwd = feature_module_allowed('txn_password');
-$profilePages = ['profile', 'edit-profile', 'change-password', 'upload-photo', 'id-card', 'welcome-letter'];
+$profilePages = ['profile', 'edit-profile', 'change-password', 'upload-photo'];
 if ($featTxnPwd) {
     $profilePages[] = 'transaction-password';
 }
@@ -167,14 +167,14 @@ if ($needsActivationNav) {
         $userNotifyItems[] = [
             'href' => $planNavHref,
             'title' => 'Invest request pending approval',
-            'small' => 'UTR submitted — waiting for admin',
+            'small' => 'Payment submitted — waiting for admin',
             'tone' => 'amber',
         ];
     } else {
         $userNotifyItems[] = [
             'href' => $planNavHref,
             'title' => (str_contains($planNavHref, 'invest') ? 'Invest Fund' : 'Activate your account'),
-            'small' => (str_contains($planNavHref, 'invest') ? 'Enter amount and submit payment' : 'Pay package amount and submit UTR'),
+            'small' => (str_contains($planNavHref, 'invest') ? 'Enter amount and submit payment' : 'Pay package amount and submit transaction hash'),
             'tone' => 'red',
         ];
     }
@@ -259,6 +259,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b10">
+    <?php csrf_boot(); ?>
     <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
     <title><?= e($pageTitle) ?> | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
@@ -389,7 +390,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
                             <a href="salary-rank.php" class="up-nav-sublink<?= $currentPage === 'salary-rank' ? ' is-active' : '' ?>">Salary Rank</a>
                             <a href="income-salary.php" class="up-nav-sublink<?= $currentPage === 'income-salary' ? ' is-active' : '' ?>">Salary Income</a>
-                            <a href="income-trade.php" class="up-nav-sublink<?= $currentPage === 'income-trade' ? ' is-active' : '' ?>">Trade Margin</a>
+                            <a href="income-trade.php" class="up-nav-sublink<?= $currentPage === 'income-trade' ? ' is-active' : '' ?>">Daily ROI</a>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -470,7 +471,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                             <a href="withdrawal-fund.php" class="up-nav-sublink<?= $currentPage === 'withdrawal-fund' ? ' is-active' : '' ?>">Withdrawal Fund</a>
                             <a href="withdrawal-report.php" class="up-nav-sublink<?= $currentPage === 'withdrawal-report' ? ' is-active' : '' ?>">Withdrawal Report</a>
                             <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
-                            <a href="repurchase.php" class="up-nav-sublink<?= $currentPage === 'repurchase' ? ' is-active' : '' ?>">Plan Repurchase</a>
+                            <a href="invest-fund.php" class="up-nav-sublink<?= $currentPage === 'invest-fund' ? ' is-active' : '' ?>">Retopup</a>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -549,7 +550,7 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
                     <a href="salary-rank.php" data-search="salary rank achieve">Salary Rank</a>
                     <a href="income-salary.php" data-search="salary income">Salary Income</a>
-                    <a href="income-trade.php" data-search="trade margin income">Trade Margin</a>
+                    <a href="income-trade.php" data-search="daily roi income trade margin">Daily ROI</a>
                     <?php endif; ?>
                     <a href="wallet.php" data-search="wallet income">My Wallets</a>
                     <?php foreach ($walletEnabledTypes as $wk => $wmeta): ?>
@@ -583,10 +584,10 @@ $chevron = '<svg class="up-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="
                     <a href="withdrawal-report.php" data-search="withdraw report">Withdrawal Report</a>
                     <?php endif; ?>
                     <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
-                    <a href="repurchase.php" data-search="repurchase plan renew income">Plan Repurchase</a>
+                    <a href="invest-fund.php" data-search="retopup invest fund roi">Retopup</a>
                     <?php endif; ?>
                     <a href="transaction-report.php" data-search="transaction report">Transaction Report</a>
-                    <a href="settings.php" data-search="settings theme kyc support">Settings</a>
+                    <a href="settings.php" data-search="settings theme kyc support withdraw earning network salary">Settings</a>
                     <a href="support.php" data-search="support help contact">Support</a>
                     <?php if ($needsActivationNav): ?>
                     <a href="<?= e($planNavHref) ?>" data-search="activate package payment invest fund"><?= e($planNavLabel) ?></a>

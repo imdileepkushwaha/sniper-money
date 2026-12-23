@@ -21,8 +21,8 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $confirm = $_POST['password_confirm'] ?? '';
 
-    if (strlen($password) < 6) {
-        $errors[] = 'Password must be at least 6 characters.';
+    if (strlen($password) < 8) {
+        $errors[] = 'Password must be at least 8 characters.';
     }
     if ($password !== $confirm) {
         $errors[] = 'Passwords do not match.';
@@ -56,6 +56,7 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b10">
     <title>Reset Password | <?= e($company) ?></title>
@@ -165,7 +166,7 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="ulog-field">
                     <label for="password">New password</label>
                     <div class="up-password-wrap">
-                        <input type="password" id="password" name="password" placeholder="At least 6 characters" required autofocus>
+                        <input type="password" id="password" name="password" minlength="8" placeholder="At least 8 characters" required autofocus>
                         <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                             <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -175,7 +176,7 @@ if (!$invalid && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="ulog-field">
                     <label for="password_confirm">Confirm password</label>
                     <div class="up-password-wrap">
-                        <input type="password" id="password_confirm" name="password_confirm" placeholder="Re-enter password" required>
+                        <input type="password" id="password_confirm" name="password_confirm" minlength="8" placeholder="Re-enter password" required>
                         <button type="button" class="up-eye" data-password-toggle aria-label="Show password">
                             <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>

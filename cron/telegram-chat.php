@@ -2,7 +2,7 @@
 /**
  * Pull Telegram replies for website chat.
  * CLI: php cron/telegram-chat.php
- * HTTP: /cron/telegram-chat.php?token=YOUR_TOKEN
+ * HTTP: POST /cron/telegram-chat.php with header X-Cron-Token
  */
 
 if (PHP_SAPI === 'cli' && empty($_SERVER['HTTP_HOST'])) {
@@ -23,8 +23,7 @@ if (!$isCli) {
     if ($expected === '') {
         $expected = setting('sniper_cron_token', '');
     }
-    $given = (string) ($_GET['token'] ?? $_POST['token'] ?? '');
-    if ($expected !== '' && hash_equals($expected, $given)) {
+    if (cron_token_ok($expected)) {
         $tokenOk = true;
     }
 }

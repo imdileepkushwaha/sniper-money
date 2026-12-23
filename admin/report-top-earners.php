@@ -103,9 +103,6 @@ $levelBase = sniper_plan_int('sniper_level_base_max', 10);
 $levelMax = sniper_plan_int('sniper_level_max', 20);
 $levelAllDirects = sniper_plan_int('sniper_level_open_all_directs', 5);
 $levelWindow = sniper_plan_int('sniper_level_upgrade_window_days', 7);
-$repDays = sniper_plan_int('sniper_repurchase_days', 30);
-$repAmount = sniper_plan_float('sniper_repurchase_amount', 20);
-
 $levelBits = [];
 for ($lv = 1; $lv <= max(1, $levelMax); $lv++) {
     $levelBits[] = 'L' . $lv . ' ' . $fmtPct(sniper_plan_level_percent($lv));
@@ -198,7 +195,7 @@ require_once __DIR__ . '/../includes/header.php';
                 Levels <?= (int) $levelBase + 1 ?>–<?= (int) $levelMax ?> open only if <?= (int) $levelBase ?> levels unlock within <?= (int) $levelWindow ?> days.
                 One downline can pay an upline at most that downline’s principal.
                 Team booster starts only after Booster 1.
-                Income pauses if repurchase <?= currency($repAmount) ?> is missed after <?= (int) $repDays ?> days.
+                Retopup opens after 40 days of ROI, and the next amount must be more than the last invest in multiples of 100.
                 This leaderboard ranks period earnings, and the ROI column shows each member’s current daily rate.
             </p>
             <div class="ear-levels">

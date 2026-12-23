@@ -6,10 +6,9 @@
                 ? 'invest-fund.php'
                 : 'activate.php';
             $bnInvestActive = in_array($currentPage, ['invest-fund', 'activate'], true);
-            $bnWdHref = $featWithdrawals ? 'withdrawal-fund.php' : 'wallet.php';
-            $bnWdActive = $wdOpen || (!$featWithdrawals && $walletOpen);
+            $bnWalletActive = $walletOpen;
             $bnProfileActive = $profileOpen;
-            $bnSettingsActive = ($currentPage === 'settings') || $kycOpen;
+            $bnSettingsActive = ($currentPage === 'settings') || $kycOpen || $wdOpen;
             ?>
             <a href="index.php" class="up-bn-item <?= $bnDashActive ? 'active' : '' ?>">
                 <span class="up-bn-ico" aria-hidden="true">
@@ -23,11 +22,11 @@
                 </span>
                 <span class="up-bn-label">Invest</span>
             </a>
-            <a href="<?= e($bnWdHref) ?>" class="up-bn-item is-withdraw <?= $bnWdActive ? 'active' : '' ?>">
+            <a href="wallet.php" class="up-bn-item <?= $bnWalletActive ? 'active' : '' ?>">
                 <span class="up-bn-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11.5 12 15.5 16 11.5"/><path d="M5 19h14"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2H6"/><circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none"/></svg>
                 </span>
-                <span class="up-bn-label">Withdraw</span>
+                <span class="up-bn-label">Wallet</span>
             </a>
             <a href="profile.php" class="up-bn-item <?= $bnProfileActive ? 'active' : '' ?>">
                 <span class="up-bn-ico" aria-hidden="true">

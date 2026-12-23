@@ -53,102 +53,91 @@ $initials = user_initials((string) ($user['full_name'] ?? 'User'));
 
 require_once __DIR__ . '/includes/header.php';
 ?>
-<div class="up-page-head">
-    <div>
+<div class="epm pho">
+    <div class="epm-top">
+        <a href="profile.php" class="epm-back" aria-label="Back to profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
         <h1>Upload Photo</h1>
-        <p>Add or change your profile picture. JPG, PNG or WebP — max 2MB.</p>
+        <span class="epm-top-spacer" aria-hidden="true"></span>
     </div>
-    <a href="profile.php" class="up-btn up-btn-outline">View Profile</a>
-</div>
 
-<?php user_flash_render(); ?>
-
-<div class="ph">
-    <aside class="ph-side">
-        <div class="ph-preview-card">
-            <div class="ph-side-banner">
-                <span class="ph-orb a" aria-hidden="true"></span>
-                <span class="ph-orb b" aria-hidden="true"></span>
-                <span class="ph-kicker">Live preview</span>
-            </div>
-            <div class="ph-side-body">
-                <div class="ph-avatar<?= $hasPhoto ? ' has-photo' : '' ?>" id="phAvatarPreview">
-                    <?php if ($hasPhoto): ?>
-                        <img src="<?= e($photoUrl) ?>" alt="<?= e($user['full_name']) ?>" id="phPreviewImg">
-                    <?php else: ?>
-                        <span id="phPreviewInitials"><?= e($initials) ?></span>
-                        <img src="" alt="" id="phPreviewImg" hidden>
-                    <?php endif; ?>
-                </div>
-                <h2><?= e($user['full_name']) ?></h2>
-                <p>@<?= e($user['username']) ?></p>
-                <div class="ph-chips">
-                    <span class="ph-chip"><?= e($user['member_id']) ?></span>
-                    <span class="ph-chip <?= $hasPhoto ? 'is-ok' : 'is-muted' ?>" id="phStatusChip">
-                        <?= $hasPhoto ? 'Photo set' : 'No photo' ?>
-                    </span>
-                </div>
-                <ul class="ph-tips">
-                    <li>Use a clear face photo</li>
-                    <li>Square crop looks best</li>
-                    <li>Max size 2MB</li>
-                </ul>
-            </div>
-        </div>
-    </aside>
-
-    <section class="ph-main">
-        <div class="ph-form-card">
-            <div class="ph-form-head up-panel-head is-coral">
-                <div class="up-panel-head-main">
-                    <span class="up-panel-head-ico" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    </span>
-                    <div>
-                        <span class="up-panel-kicker">My Profile</span>
-                        <h2>Profile Photo</h2>
-                        <p>Upload a new image or remove the current one anytime.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ph-form-body">
-                <?php foreach ($errors as $err): ?>
-                    <div class="up-alert up-alert-err"><?= e($err) ?></div>
-                <?php endforeach; ?>
-
-                <form method="post" enctype="multipart/form-data" class="ph-form" id="phUploadForm">
-                    <input type="hidden" name="action" value="upload">
-
-                    <label class="ph-drop" for="phPhotoInput" id="phDropzone">
-                        <input type="file" name="photo" id="phPhotoInput" accept="image/jpeg,image/png,image/webp" required>
-                        <span class="ph-drop-ico" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        </span>
-                        <strong>Click to choose a photo</strong>
-                        <small>or drag &amp; drop here · JPG, PNG, WebP · up to 2MB</small>
-                        <span class="ph-file-name" id="phFileName">No file selected</span>
-                    </label>
-
-                    <div class="ph-actions">
-                        <button type="submit" class="up-btn up-btn-primary ph-save" id="phUploadBtn" disabled>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            Upload Photo
-                        </button>
-                        <a href="profile.php" class="up-btn up-btn-outline">Cancel</a>
-                    </div>
-                </form>
-
+    <section class="epm-hero">
+        <div class="epm-avatar-wrap">
+            <div class="epm-avatar pho-avatar<?= $hasPhoto ? ' has-photo' : '' ?>" id="phAvatarPreview">
                 <?php if ($hasPhoto): ?>
-                <form method="post" class="ph-remove-form" onsubmit="return confirm('Remove your profile photo?');">
-                    <input type="hidden" name="action" value="remove">
-                    <button type="submit" class="up-btn ph-remove-btn">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
-                        Remove Photo
-                    </button>
-                </form>
+                    <img src="<?= e($photoUrl) ?>" alt="<?= e($user['full_name']) ?>" id="phPreviewImg">
+                <?php else: ?>
+                    <span id="phPreviewInitials"><?= e($initials) ?></span>
+                    <img src="" alt="" id="phPreviewImg" hidden>
                 <?php endif; ?>
             </div>
+        </div>
+        <div class="epm-hero-copy">
+            <strong><?= e($user['full_name']) ?></strong>
+            <small>@<?= e($user['username']) ?> · <?= e($user['member_id']) ?></small>
+            <span class="epm-pill <?= $hasPhoto ? 'is-ok' : '' ?>" id="phStatusChip"><?= $hasPhoto ? 'Photo set' : 'No photo' ?></span>
+        </div>
+    </section>
+
+    <?php user_flash_render(); ?>
+
+    <?php foreach ($errors as $err): ?>
+        <div class="up-alert up-alert-err"><?= e($err) ?></div>
+    <?php endforeach; ?>
+
+    <section class="epm-card up-match-card">
+        <?php user_panel_head('gold', 'Photo', 'Profile picture', 'user'); ?>
+        <div class="up-panel-body">
+            <form method="post" enctype="multipart/form-data" class="pho-form" id="phUploadForm">
+                <input type="hidden" name="action" value="upload">
+                <label class="pho-drop" for="phPhotoInput" id="phDropzone">
+                    <input type="file" name="photo" id="phPhotoInput" accept="image/jpeg,image/png,image/webp" required>
+                    <span class="pho-drop-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <strong>Choose a photo</strong>
+                    <small>JPG, PNG or WebP · up to 2MB</small>
+                    <span class="pho-file-name" id="phFileName">No file selected</span>
+                </label>
+                <div class="cpm-actions">
+                    <button type="submit" class="cpm-save" id="phUploadBtn" disabled>Upload Photo</button>
+                    <a href="profile.php" class="cpm-cancel">Cancel</a>
+                </div>
+            </form>
+
+            <?php if ($hasPhoto): ?>
+            <form method="post" class="pho-remove" onsubmit="return confirm('Remove your profile photo?');">
+                <input type="hidden" name="action" value="remove">
+                <button type="submit">Remove Photo</button>
+            </form>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <section class="epm-card up-match-card">
+        <?php user_panel_head('blue', 'Tips', 'Photo guide', 'user'); ?>
+        <div class="up-panel-body">
+            <ul class="cpm-tips">
+                <li>
+                    <span class="cpm-tip-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </span>
+                    <div>
+                        <strong>Use a clear face photo</strong>
+                        <small>A square crop looks best on your profile.</small>
+                    </div>
+                </li>
+                <li>
+                    <span class="cpm-tip-ico" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 16l-5-5-4 4-2-2-5 5"/></svg>
+                    </span>
+                    <div>
+                        <strong>Max size 2MB</strong>
+                        <small>JPG, PNG and WebP are accepted.</small>
+                    </div>
+                </li>
+            </ul>
         </div>
     </section>
 </div>

@@ -45,6 +45,50 @@ $teamHref = 'my-direct.php';
             <span class="stg-copy"><strong>My Team</strong></span>
             <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </a>
+        <a href="my-network.php" class="stg-row">
+            <span class="stg-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11L5 17M12 11l7 6"/></svg>
+            </span>
+            <span class="stg-copy">
+                <strong>My Network</strong>
+                <small>Level and downline</small>
+            </span>
+            <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </a>
+        <a href="income-summary.php" class="stg-row">
+            <span class="stg-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>
+            </span>
+            <span class="stg-copy">
+                <strong>My Earning</strong>
+                <small>Income summary</small>
+            </span>
+            <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </a>
+        <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
+        <a href="salary-rank.php" class="stg-row">
+            <span class="stg-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v4a5 5 0 01-10 0V4z"/><path d="M7 6H5a2 2 0 00-2 2 4 4 0 004 4"/><path d="M17 6h2a2 2 0 012 2 4 4 0 01-4 4"/></svg>
+            </span>
+            <span class="stg-copy">
+                <strong>Salary Rank</strong>
+                <small>Achieve next rank</small>
+            </span>
+            <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </a>
+        <?php endif; ?>
+        <?php if ($featWithdrawals): ?>
+        <a href="withdrawal-fund.php" class="stg-row">
+            <span class="stg-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11.5 12 15.5 16 11.5"/><path d="M5 19h14"/></svg>
+            </span>
+            <span class="stg-copy">
+                <strong>Withdraw</strong>
+                <small>Request a payout</small>
+            </span>
+            <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </a>
+        <?php endif; ?>
         <?php if ($featKyc): ?>
         <a href="<?= e($kycHref) ?>" class="stg-row">
             <span class="stg-ico" aria-hidden="true">
@@ -68,13 +112,13 @@ $teamHref = 'my-direct.php';
             <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </a>
         <?php if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()): ?>
-        <a href="repurchase.php" class="stg-row">
+        <a href="invest-fund.php" class="stg-row">
             <span class="stg-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
             <span class="stg-copy">
-                <strong>Plan Repurchase</strong>
-                <small>Keep daily income active</small>
+                <strong>Retopup</strong>
+                <small>Opens after 40 days of ROI</small>
             </span>
             <svg class="stg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </a>

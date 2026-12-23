@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fullName === '') $errors[] = 'Full name is required.';
     if ($username === '') $errors[] = 'Username is required.';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Valid email is required.';
-    if (strlen($password) < 6) $errors[] = 'Password must be at least 6 characters.';
+    if (strlen($password) < 8) $errors[] = 'Password must be at least 8 characters.';
 
     // Parent placement rules
     if ($useMatrixPlacement) {
@@ -225,7 +225,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="form-group">
                     <label>Password *</label>
-                    <input type="password" name="password" required minlength="6">
+                    <input type="password" name="password" required minlength="8">
                 </div>
                 <?php if ($showPackageSelect): ?>
                 <div class="form-group">

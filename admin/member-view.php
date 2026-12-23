@@ -118,11 +118,13 @@ $sniperOn = sniper_plan_enabled();
 $sniperPlan = null;
 $workingBal = (float) ($member['wallet_balance'] ?? 0);
 $tradeBal = 0.0;
+$depositBal = 0.0;
 if ($sniperOn) {
     sniper_plan_ensure_schema($pdo);
     $sniperPlan = sniper_plan_load($pdo, $id);
     $workingBal = wallet_balance($pdo, $id, sniper_plan_working_wallet());
     $tradeBal = wallet_balance($pdo, $id, sniper_plan_trade_wallet());
+    $depositBal = wallet_balance($pdo, $id, 'topup');
 }
 
 require_once __DIR__ . '/../includes/header.php';
@@ -227,13 +229,13 @@ $effectiveStatus = member_effective_status($member);
     </div>
     <?php endif; ?>
     <div class="mv-kpi g-red">
-        <span class="mv-kpi-label"><?= $sniperOn ? 'Working Wallet' : 'Wallet' ?></span>
+        <span class="mv-kpi-label"><?= $sniperOn ? 'Income Wallet' : 'Wallet' ?></span>
         <strong><?= currency($sniperOn ? $workingBal : (float)$member['wallet_balance']) ?></strong>
     </div>
     <?php if ($sniperOn): ?>
-    <div class="mv-kpi g-orange">
-        <span class="mv-kpi-label">Trade Margin</span>
-        <strong><?= currency($tradeBal) ?></strong>
+    <div class="mv-kpi g-blue">
+        <span class="mv-kpi-label">Topup Wallet</span>
+        <strong><?= currency($depositBal) ?></strong>
     </div>
     <?php endif; ?>
     <div class="mv-kpi g-mint">
@@ -269,8 +271,12 @@ $effectiveStatus = member_effective_status($member);
                         echo 'Base rate';
                     }
                 ?></strong></div>
-                <div class="mv-detail"><span>Repurchase due</span><strong><?= e((string) ($sniperPlan['repurchase_due_at'] ?: '—')) ?></strong></div>
-                <div class="mv-detail"><span>Income</span><strong><?= (int) $sniperPlan['income_paused'] === 1 ? 'Paused' : 'Active' ?></strong></div>
+                <div class="mv-detail"><span>Last invest</span><strong><?= currency((float) (($sniperPlan['last_invest_amount'] ?? 0) > 0 ? $sniperPlan['last_invest_amount'] : $sniperPlan['principal_amount'])) ?></strong></div>
+                <div class="mv-detail"><span>Retopup opens</span><strong><?php
+                    $retopupAdmin = sniper_plan_retopup_state($sniperPlan);
+                    echo e(!empty($retopupAdmin['unlocked']) ? 'Open now' : date('d M Y', strtotime((string) $retopupAdmin['unlock_date'])));
+                ?></strong></div>
+                <div class="mv-detail"><span>Income</span><strong>Active</strong></div>
                 <?php endif; ?>
                 <div class="mv-detail">
                     <span>Sponsor</span>

@@ -99,6 +99,7 @@ try {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super Admin Login | <?= e($company) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -137,7 +138,7 @@ try {
             <div class="sa-setup-box">
                 <form method="post" onsubmit="return confirm('Create / update all missing tables and procedures now?');">
                     <input type="hidden" name="run_schema_setup" value="1">
-                    <p class="sa-setup-text">Database incomplete (<?= (int) count($schema['missing']) ?> tables missing). One click installs tables + procedures, Super Admin, and Client Admin (admin / admin123).</p>
+                    <p class="sa-setup-text">Database incomplete (<?= (int) count($schema['missing']) ?> tables missing). One click installs tables and procedures. Existing admin passwords are left unchanged.</p>
                     <button type="submit" class="sa-setup-btn">Setup Database (Tables + Procedures)</button>
                 </form>
             </div>
@@ -172,7 +173,6 @@ try {
                 </button>
             </form>
 
-            <!-- <p class="sa-hint">Default: <code>superadmin</code> / <code>superadmin123</code> — change after first login.</p> -->
             <p class="sa-hint"><a href="../admin/login.php">Open Client Admin login →</a></p>
         </div>
     </div>

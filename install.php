@@ -20,7 +20,12 @@ function install_write_lock(string $file, string $dbName): void
     ], JSON_PRETTY_PRINT) . "\n", LOCK_EX);
 }
 
-if (is_file($installLockFile)) {
+$credentialsFile = __DIR__ . '/config/db-credentials.php';
+if (!is_file($installLockFile) && is_file($credentialsFile)) {
+    install_write_lock($installLockFile, 'configured');
+}
+
+if (is_file($installLockFile) || is_file($credentialsFile)) {
     http_response_code(403);
     header('Content-Type: text/html; charset=utf-8');
     ?>
@@ -119,10 +124,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
 
         try {
-            $memberHash = password_hash('member123', PASSWORD_DEFAULT);
-            $pdo->prepare('UPDATE members SET password = ? WHERE id = 1')->execute([$memberHash]);
+            $pdo->prepare('UPDATE super_admins SET password = ? WHERE username = ?')
+                ->execute([$hash, 'superadmin']);
         } catch (Throwable $e) {
-            // Optional sample member
+            // Super admin row is created on first boot
         }
 
         // Save DB credentials if db_admin helper exists

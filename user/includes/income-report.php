@@ -145,7 +145,7 @@ $reportKicker = $meta['kicker'];
                             </div>
                             <b><?= currency((float) $r['amount']) ?></b>
                         </div>
-                        <p><?= e($r['description'] ?: '—') ?></p>
+                        <p><?= e(income_display_text((string) ($r['description'] ?? '')) ?: '—') ?></p>
                         <div class="inm-row-foot">
                             <?= income_status_pill((string) $r['status']) ?>
                             <time><?= e(app_datetime($r['created_at'], 'd M Y, h:i A')) ?></time>

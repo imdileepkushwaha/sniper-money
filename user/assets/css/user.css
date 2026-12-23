@@ -7702,8 +7702,8 @@ body.ut-modal-open { overflow: hidden; }
 
 .ureg-captcha-code {
     min-width: 120px;
-    display: grid;
-    place-items: center;
+    display: block;
+    object-fit: cover;
     padding: 0.65rem 0.9rem;
     border-radius: 12px;
     font-family: 'Sora', monospace;
@@ -16035,6 +16035,7 @@ body.ck-modal-open { overflow: hidden; }
 }
 .invf-submit svg { width: 18px; height: 18px; }
 .invf-submit:hover { filter: brightness(1.04); }
+.invf-submit:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
 .invf-terms {
     background: #fff;
     border: 1px solid #eef0f4;
@@ -19695,7 +19696,7 @@ html[data-theme="dark"] .stg-switch::after { transform: translateX(18px); }
     font-weight: 800;
 }
 .wdf-amount button:disabled, .wdf-amount input:disabled { opacity: 0.55; }
-.wdf-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.wdf-methods { display: grid; grid-template-columns: 1fr; gap: 0.4rem; }
 .wdf-method {
     position: relative;
     display: grid;
@@ -20625,5 +20626,230 @@ html[data-theme="dark"] .stg-switch::after { transform: translateX(18px); }
     font-size: 0.7rem;
     font-weight: 700;
     line-height: 1.35;
+}
+
+/* ===== Mobile wallet transfer ===== */
+.wtf .wdf-hero-ico svg { width: 22px !important; height: 22px !important; }
+button.wdf-wallet {
+    width: 100%;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.wtf-hint {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.wtf-list { display: grid; gap: 0.55rem; }
+.wtf .list-pager { padding: 0.35rem 0 0; justify-content: center; }
+.wtf .wdf-stats { grid-template-columns: 1fr 1fr; }
+.wtf-route {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.45rem;
+    align-items: stretch;
+}
+.wtf-route-card {
+    display: grid;
+    gap: 0.12rem;
+    padding: 0.85rem 0.75rem;
+    border-radius: 16px;
+    background: #fff;
+    border: 1px solid #eef0f4;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+}
+.wtf-route-card small {
+    color: #64748b;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.wtf-route-card strong { color: #0f172a; font-size: 0.86rem; font-weight: 800; }
+.wtf-route-card b { color: #0f172a; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.03em; }
+.wtf-route-card span { color: #94a3b8; font-size: 0.68rem; font-weight: 700; }
+.wtf-route-card.is-from { background: linear-gradient(180deg, #f0fdf4, #fff 78%); border-color: #bbf7d0; }
+.wtf-route-card.is-to { background: linear-gradient(180deg, #eff6ff, #fff 78%); border-color: #bfdbfe; }
+.wtf-route-arrow {
+    align-self: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #0f172a;
+    color: #f6e7b4;
+}
+.wtf-route-arrow svg { width: 14px; height: 14px; }
+.wtf-simple .wdf-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.wm-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem;
+    padding: 0.25rem;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid #eef0f4;
+}
+.wm-tab {
+    min-height: 36px;
+    padding: 0.35rem 0.45rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.wm-tab.is-on {
+    background: #fff1f2;
+    color: #be123c;
+}
+.wm > .wm-card[hidden] { display: none !important; }
+
+/* Topup wallet mobile add-money */
+.wtp .wal-usdt-card { margin-bottom: 0.85rem; }
+.wtp-form { display: grid; gap: 0.75rem; margin-top: 0.85rem; }
+.wtp-form .up-field { margin: 0; }
+.wtp-submit {
+    min-height: 46px;
+    border: 0;
+    border-radius: 14px;
+    background: #d93b3b;
+    color: #fff;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.wtp-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+.wtp .wm-row-foot a { color: #be123c; font-weight: 800; text-decoration: none; }
+.invf-add-file {
+    display: block;
+    width: 100%;
+    padding: 0.7rem 0.75rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    font-size: 0.8rem;
+}
+.invf-card .up-panel-body .invf-hint {
+    color: #475569;
+}
+
+/* P2P transfer mobile form */
+.p2p-input {
+    width: 100%;
+    min-height: 46px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 0.75rem 0.8rem;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 750;
+    color: #0f172a;
+    background: #fff;
+}
+.p2p-input[readonly] { background: #f8fafc; color: #334155; }
+.p2p-wallet-select {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+.p2p-wallet {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.7rem 0.72rem;
+    border-radius: 16px;
+    border: 1px solid #fda4af;
+    background: #fff1f2;
+}
+.p2p-wallet-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: #d93b3b;
+    color: #fff;
+}
+.p2p-wallet-ico svg { width: 18px !important; height: 18px !important; }
+.p2p-wallet strong { display: block; color: #0f172a; font-size: 0.84rem; font-weight: 800; }
+.p2p-wallet small { display: block; color: #64748b; font-size: 0.68rem; font-weight: 700; }
+.p2p-wallet b { color: #0f172a; font-size: 0.86rem; font-weight: 800; white-space: nowrap; }
+.p2p .wdf-hint { display: block; margin-top: 0.15rem; }
+.p2p .wtf-hint a { color: #be123c; font-weight: 800; text-decoration: none; }
+
+/* Photo, ticket, and document mobile shells */
+.pho-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.pho-form { display: grid; gap: 0.75rem; }
+.pho-drop {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.28rem;
+    padding: 1.1rem 0.85rem;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 16px;
+    background: #f8fafc;
+    text-align: center;
+    cursor: pointer;
+}
+.pho-drop input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pho-drop-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: #fff1f2;
+    color: #be123c;
+}
+.pho-drop-ico svg { width: 20px; height: 20px; }
+.pho-drop strong { color: #0f172a; font-size: 0.88rem; }
+.pho-drop small, .pho-file-name { color: #64748b; font-size: 0.72rem; font-weight: 700; }
+.pho-drop.is-drag, .pho-drop.has-file { border-color: #fda4af; background: #fff1f2; }
+.pho .cpm-save:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+.pho-remove { margin-top: 0.7rem; }
+.pho-remove button {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid #fecdd3;
+    border-radius: 14px;
+    background: #fff;
+    color: #be123c;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.tkm { max-width: 520px; }
+.tkm .tkv-layout { display: grid; grid-template-columns: 1fr; gap: 0.85rem; }
+.tkm .tkv-chat, .tkm .tkv-side {
+    background: #fff;
+    border: 1px solid #eef0f4;
+    border-radius: 18px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+}
+.tkm-close button {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
 }
 
