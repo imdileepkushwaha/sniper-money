@@ -13,83 +13,237 @@ if (!sniper_plan_enabled()) {
 
 sniper_plan_ensure_schema($pdo);
 
+$today = date('Y-m-d');
+$earnDate = trim((string) ($_GET['earn_date'] ?? $_POST['earn_date'] ?? $today));
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $earnDate)) {
+    $earnDate = $today;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify()) {
         flash('error', 'Session expired. Please try again.');
-        header('Location: sniper-daily.php');
+        header('Location: sniper-daily.php?preview=1&earn_date=' . rawurlencode($earnDate));
         exit;
     }
-    $earnDate = trim((string) ($_POST['earn_date'] ?? date('Y-m-d')));
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $earnDate)) {
-        flash('error', 'Enter a valid payout date.');
-        header('Location: sniper-daily.php');
+    $postedDate = trim((string) ($_POST['earn_date'] ?? ''));
+    $previewDate = trim((string) ($_POST['preview_date'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $postedDate) || $postedDate !== $previewDate) {
+        flash('error', 'Preview this payout date before running it.');
+        header('Location: sniper-daily.php?preview=1&earn_date=' . rawurlencode($earnDate));
         exit;
     }
     try {
-        $stats = sniper_plan_run_daily($pdo, $earnDate);
+        $stats = sniper_plan_run_daily($pdo, $postedDate);
         feature_save($pdo, 'sniper_daily_last_run_at', date('Y-m-d H:i:s'));
-        feature_save($pdo, 'sniper_daily_last_date', $earnDate);
+        feature_save($pdo, 'sniper_daily_last_date', $postedDate);
         $message = 'trade=' . $stats['trade']
             . ' sponsor=' . $stats['sponsor']
             . ' level=' . $stats['level']
             . ' salary=' . $stats['salary']
             . ' members=' . $stats['members'];
         feature_save($pdo, 'sniper_daily_last_message', $message);
-        log_activity('sniper_daily', 'Daily payout ' . $earnDate . ' ' . $message);
-        flash('success', 'Daily payout finished for ' . $earnDate . '. Trade ' . currency($stats['trade'])
+        log_activity('sniper_daily', 'Daily payout ' . $postedDate . ' ' . $message);
+        flash('success', 'Daily payout finished for ' . $postedDate . '. Trade ' . currency($stats['trade'])
             . ', Sponsor ' . currency($stats['sponsor'])
             . ', Level ' . currency($stats['level'])
             . ', Salary ' . currency($stats['salary']) . '.');
     } catch (Throwable $e) {
         flash('error', 'Daily payout failed: ' . $e->getMessage());
     }
-    header('Location: sniper-daily.php');
+    header('Location: sniper-daily.php?preview=1&earn_date=' . rawurlencode($postedDate) . '&status=not_received');
     exit;
 }
 
 $lastAt = setting('sniper_daily_last_run_at', '');
 $lastDate = setting('sniper_daily_last_date', '');
 $lastMsg = setting('sniper_daily_last_message', '');
-$today = date('Y-m-d');
+$showPreview = isset($_GET['preview']) || isset($_GET['status']) || isset($_GET['q']);
+$statusFilter = (string) ($_GET['status'] ?? 'not_received');
+if (!in_array($statusFilter, ['all', 'not_received', 'received', 'skipped'], true)) {
+    $statusFilter = 'not_received';
+}
+$q = trim((string) ($_GET['q'] ?? ''));
+
+$preview = null;
+$visibleRows = [];
+if ($showPreview) {
+    $preview = sniper_plan_preview_daily($pdo, $earnDate);
+    foreach ($preview['rows'] as $row) {
+        if ($statusFilter !== 'all' && ($row['state'] ?? '') !== $statusFilter) {
+            continue;
+        }
+        if ($q !== '') {
+            $hay = strtolower(($row['member_code'] ?? '') . ' ' . ($row['full_name'] ?? ''));
+            if (!str_contains($hay, strtolower($q))) {
+                continue;
+            }
+        }
+        $visibleRows[] = $row;
+    }
+}
+
+$previewUrl = static function (array $extra = []) use ($earnDate, $statusFilter, $q): string {
+    $query = array_merge([
+        'preview' => '1',
+        'earn_date' => $earnDate,
+        'status' => $statusFilter,
+    ], $extra);
+    if ($q !== '' && !array_key_exists('q', $extra)) {
+        $query['q'] = $q;
+    }
+    if (($query['q'] ?? '') === '') {
+        unset($query['q']);
+    }
+    return 'sniper-daily.php?' . http_build_query($query);
+};
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="panel">
+<div class="panel sdp-panel">
     <div class="panel-header">
         <div>
             <h2>Daily Payout</h2>
-            <p class="tpin-panel-sub">Credits trade margin, sponsor income, level ROI and salary. Safe to run again for the same date.</p>
+            <p class="tpin-panel-sub">Preview first to see who already received Daily ROI and who is still pending. Then run payout for that date.</p>
         </div>
     </div>
     <div class="panel-body">
         <div class="stats-grid">
             <div class="stat-card accent">
                 <div class="label">Last run</div>
-                <div class="value" style="font-size:1.05rem"><?= $lastAt !== '' ? e($lastAt) : 'Not run yet' ?></div>
+                <div class="value sdp-stat-value"><?= $lastAt !== '' ? e(str_replace(' ', ' · ', $lastAt)) : 'Not run yet' ?></div>
             </div>
             <div class="stat-card">
                 <div class="label">Payout date</div>
-                <div class="value" style="font-size:1.05rem"><?= $lastDate !== '' ? e($lastDate) : '—' ?></div>
+                <div class="value sdp-stat-value"><?= $lastDate !== '' ? e($lastDate) : '—' ?></div>
             </div>
             <div class="stat-card">
                 <div class="label">Today</div>
-                <div class="value" style="font-size:1.05rem"><?= e($today) ?></div>
+                <div class="value sdp-stat-value"><?= e($today) ?></div>
             </div>
         </div>
         <?php if ($lastMsg !== ''): ?>
-            <p class="muted" style="margin:0.85rem 0 0"><?= e($lastMsg) ?></p>
+            <p class="muted sdp-last-msg"><?= e($lastMsg) ?></p>
         <?php endif; ?>
 
-        <form method="post" class="filters" style="align-items:flex-end;margin-top:1rem" onsubmit="return confirm('Run daily payout for this date?');">
-            <?= csrf_field() ?>
+        <ol class="sdp-steps">
+            <li class="<?= $showPreview ? 'is-done' : 'is-current' ?>">1. Choose date</li>
+            <li class="<?= $showPreview ? 'is-current' : '' ?>">2. Preview members</li>
+            <li>3. Run payout</li>
+        </ol>
+
+        <form method="get" class="filters sdp-preview-form">
+            <input type="hidden" name="preview" value="1">
             <div class="form-group">
                 <label>Earn date</label>
-                <input type="date" name="earn_date" value="<?= e($today) ?>" required>
+                <input type="date" name="earn_date" value="<?= e($earnDate) ?>" required>
             </div>
-            <button type="submit" class="btn btn-primary">Run daily payout</button>
+            <div class="form-group">
+                <label>Show</label>
+                <select name="status">
+                    <option value="not_received" <?= $statusFilter === 'not_received' ? 'selected' : '' ?>>Not received</option>
+                    <option value="received" <?= $statusFilter === 'received' ? 'selected' : '' ?>>Received</option>
+                    <option value="skipped" <?= $statusFilter === 'skipped' ? 'selected' : '' ?>>Skipped</option>
+                    <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All members</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Search</label>
+                <input type="text" name="q" value="<?= e($q) ?>" placeholder="Member ID or name">
+            </div>
+            <button type="submit" class="btn btn-primary">Preview payout</button>
         </form>
     </div>
 </div>
+
+<?php if ($showPreview && $preview): ?>
+    <?php $sum = $preview['summary']; ?>
+    <div class="stats-grid sdp-summary">
+        <div class="stat-card">
+            <div class="label">Checked</div>
+            <div class="value"><?= (int) $sum['checked'] ?></div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Received</div>
+            <div class="value"><?= (int) $sum['received'] ?></div>
+        </div>
+        <div class="stat-card accent">
+            <div class="label">Not received</div>
+            <div class="value"><?= (int) $sum['not_received'] ?></div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Pending ROI</div>
+            <div class="value"><?= currency((float) $sum['pending_amount']) ?></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header sdp-result-head">
+            <div>
+                <h2>Preview for <?= e(date('d M Y', strtotime($earnDate))) ?></h2>
+                <p class="tpin-panel-sub">
+                    <?= (int) $sum['not_received'] ?> member<?= (int) $sum['not_received'] === 1 ? '' : 's' ?> still pending,
+                    <?= currency((float) $sum['paid_amount']) ?> already credited.
+                    Skipped: <?= (int) $sum['skipped'] ?>.
+                </p>
+            </div>
+            <div class="sdp-filters">
+                <a class="sdp-chip <?= $statusFilter === 'not_received' ? 'is-active' : '' ?>" href="<?= e($previewUrl(['status' => 'not_received'])) ?>">Not received</a>
+                <a class="sdp-chip <?= $statusFilter === 'received' ? 'is-active' : '' ?>" href="<?= e($previewUrl(['status' => 'received'])) ?>">Received</a>
+                <a class="sdp-chip <?= $statusFilter === 'skipped' ? 'is-active' : '' ?>" href="<?= e($previewUrl(['status' => 'skipped'])) ?>">Skipped</a>
+                <a class="sdp-chip <?= $statusFilter === 'all' ? 'is-active' : '' ?>" href="<?= e($previewUrl(['status' => 'all'])) ?>">All</a>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="data sdp-table">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Principal</th>
+                        <th>ROI</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$visibleRows): ?>
+                    <tr><td colspan="4">No members match this preview filter.</td></tr>
+                <?php else: foreach ($visibleRows as $row): ?>
+                    <?php
+                    $badge = $row['state'] === 'received' ? 'paid' : ($row['state'] === 'not_received' ? 'pending' : 'inactive');
+                    $badgeLabel = $row['state'] === 'received' ? 'Received' : ($row['state'] === 'not_received' ? 'Not received' : 'Skipped');
+                    $rateLabel = rtrim(rtrim(number_format((float) $row['rate'], 4, '.', ''), '0'), '.') . '%';
+                    $investedLabel = $row['invested_on'] !== '' ? date('d M Y', strtotime($row['invested_on'])) : '—';
+                    ?>
+                    <tr>
+                        <td>
+                            <a href="member-view.php?id=<?= (int) $row['id'] ?>"><?= e($row['full_name']) ?></a>
+                            <br><small><?= e($row['member_code']) ?></small>
+                            <br><small>Invested <?= e($investedLabel) ?></small>
+                        </td>
+                        <td>
+                            <?= currency((float) $row['principal']) ?>
+                            <br><small><?= e($rateLabel) ?></small>
+                        </td>
+                        <td><?= currency((float) ($row['state'] === 'skipped' ? $row['expected'] : $row['amount'])) ?></td>
+                        <td>
+                            <span class="badge badge-<?= e($badge) ?>"><?= e($badgeLabel) ?></span>
+                            <br><small><?= e($row['reason']) ?></small>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="panel-body sdp-run-bar">
+            <form method="post" onsubmit="return confirm('Run daily payout for <?= e($earnDate) ?>? Pending Daily ROI will be credited.');">
+                <?= csrf_field() ?>
+                <input type="hidden" name="earn_date" value="<?= e($earnDate) ?>">
+                <input type="hidden" name="preview_date" value="<?= e($earnDate) ?>">
+                <button type="submit" class="btn btn-primary">Run daily payout</button>
+            </form>
+            <p class="muted">Run only after checking the preview. The same date can be run again safely. Already credited members are skipped.</p>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

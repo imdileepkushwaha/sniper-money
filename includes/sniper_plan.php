@@ -1295,6 +1295,18 @@ function sniper_plan_credit(
         return 0.0;
     }
 
+    $memberExists = $pdo->prepare('SELECT 1 FROM members WHERE id = ? LIMIT 1');
+    $memberExists->execute([$memberId]);
+    if (!$memberExists->fetchColumn()) {
+        return 0.0;
+    }
+    if ($fromMemberId && $fromMemberId > 0) {
+        $memberExists->execute([$fromMemberId]);
+        if (!$memberExists->fetchColumn()) {
+            $fromMemberId = null;
+        }
+    }
+
     $plan = sniper_plan_load($pdo, $memberId);
     if (!$plan) {
         return 0.0;
@@ -1424,6 +1436,131 @@ function sniper_plan_pay_level_roi(PDO $pdo, int $fromMemberId, string $memberCo
 }
 
 /**
+ * Read-only daily ROI preview for one earn date. Does not credit wallets.
+ *
+ * @return array{
+ *   earn_date:string,
+ *   rows:list<array<string,mixed>>,
+ *   summary:array{checked:int,received:int,not_received:int,skipped:int,paid_amount:float,pending_amount:float}
+ * }
+ */
+function sniper_plan_preview_daily(PDO $pdo, string $earnDate): array
+{
+    sniper_plan_ensure_schema($pdo);
+    $empty = [
+        'earn_date' => $earnDate,
+        'rows' => [],
+        'summary' => [
+            'checked' => 0,
+            'received' => 0,
+            'not_received' => 0,
+            'skipped' => 0,
+            'paid_amount' => 0.0,
+            'pending_amount' => 0.0,
+        ],
+    ];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $earnDate)) {
+        return $empty;
+    }
+
+    $paidMap = [];
+    $paidStmt = $pdo->prepare("
+        SELECT member_id, amount
+        FROM sniper_daily_log
+        WHERE earn_date = ? AND income_type = 'trade_margin' AND COALESCE(from_member_id, 0) = 0
+    ");
+    $paidStmt->execute([$earnDate]);
+    foreach ($paidStmt->fetchAll(PDO::FETCH_ASSOC) as $paidRow) {
+        $paidMap[(int) $paidRow['member_id']] = round((float) $paidRow['amount'], 2);
+    }
+
+    $capMult = max(1.0, sniper_plan_float('sniper_trade_cap_multiple', 2));
+    $members = $pdo->query("
+        SELECT m.id, m.member_id AS member_code, m.full_name, m.status, m.package_id,
+               sp.principal_amount, sp.margin_rate, sp.trade_earned, sp.income_paused, sp.activated_at
+        FROM members m
+        LEFT JOIN sniper_member_plan sp ON sp.member_id = m.id
+        WHERE sp.member_id IS NOT NULL
+           OR (m.status = 'active' AND m.package_id IS NOT NULL)
+        ORDER BY m.full_name ASC, m.id ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
+
+    $rows = [];
+    $summary = $empty['summary'];
+    foreach ($members as $member) {
+        $memberId = (int) ($member['id'] ?? 0);
+        $principal = round((float) ($member['principal_amount'] ?? 0), 2);
+        $rate = (float) ($member['margin_rate'] ?? 0);
+        $expected = round($principal * $rate / 100, 2);
+        $tradeEarned = round((float) ($member['trade_earned'] ?? 0), 2);
+        $cap = round($principal * $capMult, 2);
+        $room = max(0, round($cap - $tradeEarned, 2));
+        $payable = min($expected, $room);
+        $status = strtolower(trim((string) ($member['status'] ?? '')));
+        $hasPlan = $member['principal_amount'] !== null;
+        $paidAmount = $paidMap[$memberId] ?? null;
+        $investedOn = substr(trim((string) ($member['activated_at'] ?? '')), 0, 10);
+
+        $state = 'skipped';
+        $reason = 'Not eligible';
+        $amount = 0.0;
+
+        if ($paidAmount !== null) {
+            $state = 'received';
+            $reason = 'Daily ROI already credited';
+            $amount = $paidAmount;
+        } elseif (!$hasPlan) {
+            $reason = 'No investment yet';
+        } elseif ($status !== 'active') {
+            $reason = $status === 'blocked' ? 'Account blocked' : 'Account inactive';
+        } elseif (empty($member['package_id'])) {
+            $reason = 'No package assigned';
+        } elseif ((int) ($member['income_paused'] ?? 0) === 1) {
+            $reason = 'Income paused';
+        } elseif ($principal <= 0 || $expected <= 0) {
+            $reason = 'ROI amount is zero';
+        } elseif ($room <= 0) {
+            $reason = 'ROI cap reached';
+        } else {
+            $state = 'not_received';
+            $reason = 'Daily ROI not credited yet';
+            $amount = $payable;
+        }
+
+        $summary['checked']++;
+        if ($state === 'received') {
+            $summary['received']++;
+            $summary['paid_amount'] = round($summary['paid_amount'] + $amount, 2);
+        } elseif ($state === 'not_received') {
+            $summary['not_received']++;
+            $summary['pending_amount'] = round($summary['pending_amount'] + $amount, 2);
+        } else {
+            $summary['skipped']++;
+        }
+
+        $rows[] = [
+            'id' => $memberId,
+            'member_code' => (string) ($member['member_code'] ?? ''),
+            'full_name' => (string) ($member['full_name'] ?? ''),
+            'member_status' => $status,
+            'principal' => $principal,
+            'rate' => $rate,
+            'invested_on' => $investedOn,
+            'expected' => $expected,
+            'amount' => $amount,
+            'state' => $state,
+            'reason' => $reason,
+        ];
+    }
+
+    return [
+        'earn_date' => $earnDate,
+        'rows' => $rows,
+        'summary' => $summary,
+    ];
+}
+
+/**
  * Run daily payouts for a date (Y-m-d). Safe to re-run (idempotent).
  * @return array{trade:float,sponsor:float,level:float,salary:float,members:int}
  */
@@ -1491,6 +1628,12 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         $totalDays = (int) $s['days_total'];
         $nextDate = (string) $s['next_pay_date'];
         $schedId = (int) $s['id'];
+        $sponsorExists = $pdo->prepare('SELECT 1 FROM members WHERE id = ? LIMIT 1');
+        $sponsorExists->execute([$sid]);
+        if (!$sponsorExists->fetchColumn()) {
+            $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'cancelled' WHERE id = ?")->execute([$schedId]);
+            continue;
+        }
         if ($paidDays >= $totalDays || $daily <= 0) {
             $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'completed' WHERE id = ?")->execute([$schedId]);
             continue;
@@ -1538,6 +1681,12 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         $weeksTotal = (int) $aw['weeks_total'];
         $nextDate = (string) $aw['next_pay_date'];
         $awId = (int) $aw['id'];
+        $salaryMember = $pdo->prepare('SELECT 1 FROM members WHERE id = ? LIMIT 1');
+        $salaryMember->execute([$mid]);
+        if (!$salaryMember->fetchColumn()) {
+            $pdo->prepare("UPDATE sniper_salary_awards SET status = 'cancelled' WHERE id = ?")->execute([$awId]);
+            continue;
+        }
         while ($weeksPaid < $weeksTotal && $nextDate <= $earnDate) {
             $paid = sniper_plan_credit(
                 $pdo,

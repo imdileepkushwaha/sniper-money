@@ -1893,6 +1893,24 @@ html[data-theme="dark"] .mv-child-body:hover {
     background: var(--brand-soft) !important;
 }
 
+html[data-theme="dark"] .sdp-steps li,
+html[data-theme="dark"] .sdp-chip {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--ink-soft);
+}
+html[data-theme="dark"] .sdp-steps li.is-current,
+html[data-theme="dark"] .sdp-steps li.is-done {
+    color: #fecdd3;
+    border-color: rgba(225, 29, 72, 0.45);
+    background: var(--brand-soft);
+}
+html[data-theme="dark"] .sdp-chip.is-active {
+    color: #fff;
+    background: #e11d48;
+    border-color: #e11d48;
+}
+
 @media print {
     html[data-theme="dark"] body,
     html[data-theme="dark"] .main,
