@@ -38,5 +38,4 @@ if (($sponsor['status'] ?? '') !== 'active') {
 echo json_encode([
     'ok' => true,
     'member_id' => $sponsor['member_id'],
-    'full_name' => $sponsor['full_name'],
 ]);

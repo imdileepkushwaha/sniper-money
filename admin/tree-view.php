@@ -97,11 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
         $memberCode = generate_member_id($pdo);
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $pdo->prepare('
-            INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ')->execute([
             $memberCode, $username, $email, $hash, $fullName, $phone ?: null,
             $sponsorId, $placementId, $position, $packageId,
+            $packageId ? 'active' : 'inactive',
         ]);
         $newId = (int) $pdo->lastInsertId();
         tv_updateUplineCounts($pdo, $placementId, $position);

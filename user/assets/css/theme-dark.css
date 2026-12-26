@@ -3314,9 +3314,23 @@ html[data-theme="dark"] .inm-row-top span,
 html[data-theme="dark"] .inm-row p,
 html[data-theme="dark"] .inm-row-foot time,
 html[data-theme="dark"] .inm-empty p,
-html[data-theme="dark"] .inm-filter span,
-html[data-theme="dark"] .inm-switch a {
+html[data-theme="dark"] .inm-filter span {
     color: #94a3b8 !important;
+}
+html[data-theme="dark"] .inm-switch {
+    background: #111827 !important;
+    border-color: #1f2937 !important;
+    box-shadow: none;
+}
+html[data-theme="dark"] .inm-switch a {
+    color: #cbd5e1 !important;
+    background: #0b1220 !important;
+    border-color: #243044 !important;
+}
+html[data-theme="dark"] .inm-switch a:hover {
+    background: #1f1520 !important;
+    border-color: #9f1239 !important;
+    color: #fda4af !important;
 }
 html[data-theme="dark"] .inm-stat.is-paid { background: linear-gradient(180deg, #052e16, #0f172a 80%) !important; border-color: #166534 !important; }
 html[data-theme="dark"] .inm-stat.is-pending { background: linear-gradient(180deg, #431407, #0f172a 80%) !important; border-color: #9a3412 !important; }
@@ -3330,7 +3344,13 @@ html[data-theme="dark"] .inm-stat.is-paid strong,
 html[data-theme="dark"] .inm-row-top b { color: #86efac !important; }
 html[data-theme="dark"] .inm-stat.is-pending strong { color: #fdba74 !important; }
 html[data-theme="dark"] .inm-stat.is-wallet strong { color: #fda4af !important; }
-html[data-theme="dark"] .inm-switch a.is-on { background: #3f1d24 !important; color: #fda4af !important; }
+html[data-theme="dark"] .inm-switch a.is-on,
+html[data-theme="dark"] .inm-switch a.is-on:hover {
+    background: linear-gradient(180deg, #e11d48, #be123c) !important;
+    border-color: #be123c !important;
+    color: #fff !important;
+    box-shadow: 0 8px 18px rgba(190, 18, 60, 0.28);
+}
 html[data-theme="dark"] .inm-link,
 html[data-theme="dark"] .inm-type,
 html[data-theme="dark"] .inm-row,

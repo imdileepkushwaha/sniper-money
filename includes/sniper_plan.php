@@ -373,10 +373,6 @@ function sniper_plan_ensure_schema(PDO $pdo): void
             sniper_plan_shift_admin_fund_to_deposit($pdo);
             sniper_plan_merge_trade_into_income($pdo);
             sniper_plan_ensure_retopup_columns($pdo);
-            if (setting('sniper_members_active_before_invest', '0') !== '1') {
-                $pdo->exec("UPDATE members SET status = 'active' WHERE status = 'inactive' AND (package_id IS NULL OR package_id = 0)");
-                feature_save($pdo, 'sniper_members_active_before_invest', '1');
-            }
         }
     } catch (Throwable $e) {
         // ignore
@@ -653,6 +649,7 @@ function sniper_plan_on_activation(PDO $pdo, array $user, array $pkg): array
     }
 
     $now = date('Y-m-d H:i:s');
+    $today = date('Y-m-d');
     $baseRate = sniper_plan_float('sniper_daily_margin_percent', 0.50);
 
     $exists = $pdo->prepare('SELECT member_id FROM sniper_member_plan WHERE member_id = ? LIMIT 1');

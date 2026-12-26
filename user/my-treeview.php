@@ -131,10 +131,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'tree_
                 ? generate_member_id($pdo)
                 : reg_unique_member_id($pdo);
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $pdo->prepare('
-                INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-            ')->execute([
+            $pdo->prepare("
+                INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'inactive')
+            ")->execute([
                 $memberCode,
                 $username,
                 $email,

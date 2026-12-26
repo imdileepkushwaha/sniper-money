@@ -26,6 +26,7 @@ $initial = mb_strtoupper(mb_substr((string) ($info['full_name'] ?? 'U'), 0, 1));
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b10">
+    <style>html,body{background:#04070a;color-scheme:dark}</style>
     <title>Registration Successful | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">

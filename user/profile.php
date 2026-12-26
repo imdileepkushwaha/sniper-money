@@ -16,7 +16,7 @@ $featKycUi = feature_module_allowed('kyc');
 
 $sponsor = null;
 if (!empty($user['sponsor_id'])) {
-    $ss = $pdo->prepare('SELECT member_id, full_name, email FROM members WHERE id = ? LIMIT 1');
+    $ss = $pdo->prepare('SELECT member_id FROM members WHERE id = ? LIMIT 1');
     $ss->execute([(int) $user['sponsor_id']]);
     $sponsor = $ss->fetch() ?: null;
 }
@@ -60,7 +60,7 @@ if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
     $wallet = (float) wallet_balance($pdo, $uid, sniper_plan_working_wallet());
 }
 $earnings = (float) ($user['total_earnings'] ?? 0);
-$sponsorInitials = $sponsor ? user_initials($sponsor['full_name']) : '—';
+$sponsorInitials = $sponsor ? 'ID' : '—';
 $ppPhoto = user_photo_url($user['photo'] ?? null);
 
 $transactions = [];
@@ -318,8 +318,8 @@ $transactions = array_slice($transactions, 0, 6);
         <div class="pf-sponsor">
             <span class="pf-sponsor-av"><?= e($sponsorInitials) ?></span>
             <div>
-                <strong><?= $sponsor ? e($sponsor['full_name']) : 'Root Member' ?></strong>
-                <small><?= $sponsor ? e($sponsor['member_id']) : 'No sponsor assigned' ?></small>
+                <strong><?= $sponsor ? e($sponsor['member_id']) : 'No sponsor' ?></strong>
+                <small><?= $sponsor ? 'Sponsor ID' : 'No sponsor assigned' ?></small>
             </div>
             <span class="pf-sponsor-tag"><?= $sponsor ? 'Upline' : 'Root' ?></span>
         </div>

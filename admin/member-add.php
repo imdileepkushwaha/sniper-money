@@ -123,12 +123,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hash = password_hash($password, PASSWORD_DEFAULT);
 
         $stmt = $pdo->prepare('
-            INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO members (member_id, username, email, password, full_name, phone, sponsor_id, placement_id, position, package_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ');
         $stmt->execute([
             $memberCode, $username, $email, $hash, $fullName, $phone,
-            $sponsorId, $placementId, $placementId ? $position : null, $packageId
+            $sponsorId, $placementId, $placementId ? $position : null, $packageId,
+            $packageId ? 'active' : 'inactive',
         ]);
         $newId = (int) $pdo->lastInsertId();
 

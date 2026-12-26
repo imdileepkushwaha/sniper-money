@@ -83,6 +83,7 @@ $favUrl = function_exists('company_favicon_url') ? company_favicon_url() : null;
     <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#061018">
+    <style>html,body{background:#061018;color-scheme:dark}</style>
     <title>Admin Login | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">

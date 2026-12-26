@@ -63,7 +63,7 @@ if ($defaultCountryId <= 0 && $countries) {
 
 $form = [
     'sponsor_id' => $prefillSponsor['member_id'] ?? $ref,
-    'sponsor_name' => $prefillSponsor['full_name'] ?? '',
+    'sponsor_name' => '',
     'position' => $pos,
     'name_title' => $_POST['name_title'] ?? 'Mr',
     'full_name' => trim($_POST['full_name'] ?? ''),
@@ -87,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $form = [
         'sponsor_id' => $sponsorCode,
-        'sponsor_name' => trim($_POST['sponsor_name'] ?? ''),
+        'sponsor_name' => '',
         'position' => in_array($position, ['left', 'right'], true) ? $position : 'left',
         'name_title' => $nameTitle,
         'full_name' => $fullName,
@@ -204,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (int) $sponsor['id'],
                 $placementId,
                 $position,
-                'active',
+                'inactive',
             ]);
             if ($useBinaryPlacement && $placementId && $position) {
                 reg_update_upline_counts($pdo, $placementId, $position);
@@ -248,6 +248,7 @@ reg_captcha_generate();
     <?php csrf_boot(); ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b10">
+    <style>html,body{background:#04070a;color-scheme:dark}</style>
     <title>Open trading ID | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -320,10 +321,10 @@ reg_captcha_generate();
                         </div>
                     </div>
                     <div class="ureg-field">
-                        <label for="sponsor_name">Sponsor Name</label>
+                        <label for="sponsor_status">Sponsor</label>
                         <div class="ureg-input-ico">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <input type="text" id="sponsor_name" name="sponsor_name" value="<?= e($form['sponsor_name']) ?>" placeholder="Auto-filled sponsor name" readonly>
+                            <input type="text" id="sponsor_status" value="" placeholder="Sponsor ID check" readonly>
                         </div>
                     </div>
                 </div>
@@ -525,23 +526,27 @@ reg_captcha_generate();
 <script>
 (function () {
     const sponsorId = document.getElementById('sponsor_id');
-    const sponsorName = document.getElementById('sponsor_name');
+    const sponsorStatus = document.getElementById('sponsor_status');
     let timer = null;
 
     function lookupSponsor() {
         const id = (sponsorId.value || '').trim();
+        if (!sponsorStatus) return;
         if (id.length < 2) {
-            sponsorName.value = '';
+            sponsorStatus.value = '';
+            sponsorStatus.placeholder = 'Sponsor ID check';
             return;
         }
         fetch('ajax-sponsor.php?id=' + encodeURIComponent(id))
             .then((r) => r.json())
             .then((data) => {
-                sponsorName.value = data.ok ? (data.full_name || '') : '';
-                if (!data.ok) sponsorName.placeholder = data.error || 'Sponsor not found';
-                else sponsorName.placeholder = 'Auto-filled sponsor name';
+                sponsorStatus.value = data.ok ? ('Sponsor ID ' + (data.member_id || id) + ' found') : '';
+                sponsorStatus.placeholder = data.ok ? 'Sponsor ID found' : (data.error || 'Sponsor not found');
             })
-            .catch(() => { sponsorName.value = ''; });
+            .catch(() => {
+                sponsorStatus.value = '';
+                sponsorStatus.placeholder = 'Sponsor not found';
+            });
     }
 
     if (sponsorId) {

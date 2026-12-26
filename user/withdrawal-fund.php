@@ -261,6 +261,8 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     <?php endif; ?>
 
+    <div class="up-alert up-alert-info">Withdrawal will be received within 24 hours after you submit the request.</div>
+
     <?php if (!$dayOk): ?>
         <div class="up-alert up-alert-err">
             This wallet cannot be withdrawn today.
@@ -364,7 +366,7 @@ require_once __DIR__ . '/includes/header.php';
                 <li><b>1</b><div><strong>Submit request</strong><small>Enter amount, network, and USDT address</small></div></li>
                 <li><b>2</b><div><strong>Pending review</strong><small>Request waits for admin approval</small></div></li>
                 <li><b>3</b><div><strong>Admin approves</strong><small>Selected wallet is deducted on approval</small></div></li>
-                <li><b>4</b><div><strong>USDT sent</strong><small>Net amount is transferred to your wallet</small></div></li>
+                <li><b>4</b><div><strong>USDT sent</strong><small>Net amount is received within 24 hours of the request</small></div></li>
             </ol>
         </div>
     </section>
@@ -373,6 +375,7 @@ require_once __DIR__ . '/includes/header.php';
         <?php user_panel_head('coral', 'Helpful', 'Tips', 'news'); ?>
         <div class="up-panel-body">
             <div class="wdf-tips">
+                <div><strong>Within 24 hours</strong><small>Withdrawal is received within 24 hours after the request is submitted</small></div>
                 <div><strong>Pending locks balance</strong><small>Open requests reduce the available amount</small></div>
                 <div><strong>Use BEP20</strong><small>Send and receive only on the BEP20 network</small></div>
                 <div><strong>Track every request</strong><small>Tx hash appears in Withdrawal Report after payout</small></div>

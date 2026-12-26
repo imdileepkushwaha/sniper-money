@@ -138,6 +138,7 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <?php csrf_boot(); ?>
     <script>(function(){try{if(localStorage.getItem('mlm-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+    <style>html[data-theme="dark"]{color-scheme:dark;background:#000}html[data-theme="dark"] body{background:#000;color:#fff}</style>
     <title><?= e($pageTitle ?? 'Admin') ?> | <?= e($company) ?></title>
     <?php if ($favUrl): ?><link rel="icon" href="<?= e($favUrl) ?>"><?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">

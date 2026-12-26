@@ -407,7 +407,7 @@ body.up-body {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
 }
 .inm-switch {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 
 /* Quick Navigation — compact mobile app grid */
