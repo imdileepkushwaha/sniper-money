@@ -66,9 +66,14 @@ $allowedMethods = array_keys(wd_usdt_networks());
 $form = [
     'amount' => $_POST['amount'] ?? '',
     'payment_method' => 'BEP20',
-    'account_details' => wd_normalize_usdt_address((string) ($_POST['wallet_address'] ?? ($lastPayout['address'] ?? ''))),
+    'account_details' => wd_normalize_usdt_address((string) ($_POST['wallet_address'] ?? '')),
+    'address_scanned' => (string) ($_POST['address_scanned'] ?? '') === '1',
     'wallet_type' => $selectedWallet,
 ];
+if (!$form['address_scanned'] || wd_usdt_address_error('BEP20', $form['account_details']) !== '') {
+    $form['account_details'] = '';
+    $form['address_scanned'] = false;
+}
 if (!in_array($form['payment_method'], $allowedMethods, true)) {
     $form['payment_method'] = 'BEP20';
 }
@@ -131,6 +136,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors && $amount > $available + 0.00001) {
             $errors[] = 'Amount exceeds available balance (wallet minus pending requests).';
         }
+        $addressScanned = (string) ($_POST['address_scanned'] ?? '') === '1';
+        if (!$addressScanned) {
+            $errors[] = 'Scan your receiving wallet QR before submitting.';
+        }
         $addressError = wd_usdt_address_error($method, $details);
         if ($addressError !== '') {
             $errors[] = $addressError;
@@ -184,8 +193,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'amount' => (string) ($_POST['amount'] ?? ''),
             'payment_method' => 'BEP20',
             'account_details' => $details,
+            'address_scanned' => ((string) ($_POST['address_scanned'] ?? '') === '1') && wd_usdt_address_error('BEP20', $details) === '',
             'wallet_type' => $selectedWallet,
         ];
+        if (!$form['address_scanned']) {
+            $form['account_details'] = '';
+        }
     }
 }
 
@@ -333,14 +346,37 @@ require_once __DIR__ . '/includes/header.php';
 
                 <div class="wdf-field">
                     <label class="wdf-label" for="wallet_address">
-                        <span>USDT wallet address</span>
-                        <?php if ($lastPayout): ?><small>Last used address</small><?php endif; ?>
+                        <span>Receiving USDT address</span>
+                        <small>Scan QR</small>
                     </label>
-                    <input class="wdf-address" type="text" id="wallet_address" name="wallet_address"
-                           value="<?= e($form['account_details']) ?>"
-                           placeholder="0x…"
-                           autocomplete="off" spellcheck="false" required <?= $formLocked ? 'disabled' : '' ?>>
-                    <small class="wdf-hint" id="wdAddrHint">BEP20 address starts with 0x.</small>
+                    <input type="hidden" name="address_scanned" id="wdScanned" value="<?= !empty($form['address_scanned']) ? '1' : '0' ?>">
+                    <div class="wdf-scan" id="wdScanBox">
+                        <button type="button" class="wdf-scan-btn" id="wdScanBtn" <?= $formLocked ? 'disabled' : '' ?>>Scan receiving QR</button>
+                        <label class="wdf-scan-file">
+                            <input type="file" id="wdScanFile" accept="image/*" <?= $formLocked ? 'disabled' : '' ?>>
+                            <span>Scan QR image</span>
+                        </label>
+                    </div>
+                    <div class="wdf-addr-row">
+                        <input class="wdf-address" type="text" id="wallet_address" name="wallet_address"
+                               value="<?= e($form['account_details']) ?>"
+                               placeholder="Scan your receiving wallet QR"
+                               autocomplete="off" spellcheck="false" readonly required <?= $formLocked ? 'disabled' : '' ?>>
+                        <button type="button" class="wdf-copy" id="wdCopyBtn" data-copy="#wallet_address" <?= $form['account_details'] === '' ? 'disabled' : '' ?>><span>Copy</span></button>
+                    </div>
+                    <small class="wdf-hint" id="wdAddrHint"><?= !empty($form['address_scanned']) ? 'Receiving address scanned. Copy it if you want to check it.' : 'Scan your BEP20 receiving wallet QR. Typing the address is not allowed.' ?></small>
+                    <?php if ($lastPayout && !empty($lastPayout['address'])): ?>
+                        <div class="wdf-last">
+                            <small>Last used address</small>
+                            <strong><?= e((string) $lastPayout['address']) ?></strong>
+                            <button type="button" class="wdf-copy" data-copy-text="<?= e((string) $lastPayout['address']) ?>"><span>Copy</span></button>
+                        </div>
+                    <?php endif; ?>
+                    <div class="wdf-scan-stage" id="wdScanStage" hidden>
+                        <video id="wdScanVideo" playsinline muted></video>
+                        <canvas id="wdScanCanvas" hidden></canvas>
+                        <button type="button" class="wdf-scan-close" id="wdScanClose">Close scanner</button>
+                    </div>
                 </div>
 
                 <div class="wdf-break" id="wdBreak">
@@ -353,7 +389,7 @@ require_once __DIR__ . '/includes/header.php';
 
                 <div class="wdf-actions">
                     <a href="withdrawal-report.php">Cancel</a>
-                    <button type="submit" <?= ($formLocked) ? 'disabled' : '' ?>>Submit request</button>
+                    <button type="submit" <?= $formLocked ? 'disabled data-locked="1"' : (empty($form['address_scanned']) ? 'disabled' : '') ?>>Submit request</button>
                 </div>
             </form>
         </div>
@@ -363,7 +399,7 @@ require_once __DIR__ . '/includes/header.php';
         <?php user_panel_head('blue', 'Process', 'How it works', 'clock'); ?>
         <div class="up-panel-body">
             <ol class="wdf-steps">
-                <li><b>1</b><div><strong>Submit request</strong><small>Enter amount, network, and USDT address</small></div></li>
+                <li><b>1</b><div><strong>Submit request</strong><small>Enter amount, then scan your receiving USDT QR</small></div></li>
                 <li><b>2</b><div><strong>Pending review</strong><small>Request waits for admin approval</small></div></li>
                 <li><b>3</b><div><strong>Admin approves</strong><small>Selected wallet is deducted on approval</small></div></li>
                 <li><b>4</b><div><strong>USDT sent</strong><small>Net amount is received within 24 hours of the request</small></div></li>
@@ -425,8 +461,10 @@ require_once __DIR__ . '/includes/header.php';
     }
     var address = document.getElementById('wallet_address');
     if (address && !address.disabled) {
-        address.placeholder = '0x…';
+        address.placeholder = 'Scan your receiving wallet QR';
     }
 })();
 </script>
+<script src="../assets/js/jsQR.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/jsQR.js') ?>"></script>
+<script src="../assets/js/usdt-receive-scan.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/usdt-receive-scan.js') ?>"></script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

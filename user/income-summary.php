@@ -33,6 +33,7 @@ try {
         FROM commissions c
         LEFT JOIN members fm ON fm.id = c.from_member_id
         WHERE c.member_id = ?
+          AND " . income_hide_reversed_direct_sql('c') . "
         ORDER BY c.id DESC
         LIMIT 10
     ");

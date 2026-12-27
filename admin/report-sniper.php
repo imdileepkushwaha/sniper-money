@@ -84,7 +84,7 @@ if ($tab === 'sponsor') {
         if (strtolower((string) $row['status']) === 'active') {
             $active++;
             $daily += (float) $row['daily_amount'];
-            if ((string) $row['next_pay_date'] !== '' && (string) $row['next_pay_date'] <= $today) {
+            if (sniper_plan_direct_income_enabled() && (string) $row['next_pay_date'] !== '' && (string) $row['next_pay_date'] <= sniper_plan_direct_through_date($today)) {
                 $dueToday++;
             }
         }
@@ -93,7 +93,7 @@ if ($tab === 'sponsor') {
         ['Sponsor schedules', (string) count($sponsorRows), 'Matching rows', 'g-blue', 'users'],
         ['Active', (string) $active, 'Still paying', 'g-green', 'check'],
         ['Daily payout', currency($daily), 'Active schedules', 'g-orange', 'cash'],
-        ['Due today', (string) $dueToday, 'Next pay date reached', 'g-navy', 'clock'],
+        ['Due today', (string) $dueToday, sniper_plan_direct_income_enabled() ? 'Pays on the next morning closing' : 'Direct income is off', 'g-navy', 'clock'],
     ];
 } elseif ($tab === 'salary') {
     $active = 0;
@@ -143,7 +143,7 @@ $icons = [
 ];
 
 $tabMeta = [
-    'sponsor' => ['Sponsor schedule', 'Daily sponsor income from each joining', 'is-blue'],
+    'sponsor' => ['Sponsor schedule', sniper_plan_direct_income_enabled() ? 'Direct income for a day is credited on the next morning closing' : 'Direct income is off. Pending days stay unpaid until it is turned on', 'is-blue'],
     'salary' => ['Salary awards', 'Weekly salary slabs and remaining weeks', 'is-gold'],
     'repurchase' => ['Retopup window', 'Last invest, principal, and Daily ROI progress', 'is-coral'],
 ];

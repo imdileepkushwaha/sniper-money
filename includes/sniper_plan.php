@@ -24,6 +24,7 @@ function sniper_plan_defaults(): array
         'sniper_working_cap_multiple' => '2',
         'sniper_sponsor_daily_percent' => '0.50',
         'sniper_sponsor_days' => '40',
+        'sniper_direct_income_enabled' => '1',
         'sniper_level_upgrade_percent' => '0.25',
         'sniper_level_base_max' => '10',
         'sniper_level_max' => '20',
@@ -833,6 +834,41 @@ function sniper_plan_wallet_invest(PDO $pdo, array $user, float $amount): array
     }
 }
 
+/**
+ * Direct income for a calendar day is credited on the next morning closing.
+ * A 05:00 run on $earnDate pays schedule dates through the previous day.
+ */
+function sniper_plan_direct_through_date(string $earnDate): string
+{
+    $ts = strtotime($earnDate . ' -1 day');
+    return $ts ? date('Y-m-d', $ts) : $earnDate;
+}
+
+/** Direct income stays payable until admin turns this off. Missing setting means on. */
+function sniper_plan_direct_income_enabled(): bool
+{
+    return setting('sniper_direct_income_enabled', '1') !== '0';
+}
+
+function sniper_plan_set_direct_income_enabled(PDO $pdo, bool $enabled): void
+{
+    feature_save($pdo, 'sniper_direct_income_enabled', $enabled ? '1' : '0');
+    feature_save($pdo, 'sniper_direct_income_changed_at', date('Y-m-d H:i:s'));
+}
+
+/** Active sponsor schedules whose next day is payable on this closing date. */
+function sniper_plan_direct_due_count(PDO $pdo, string $earnDate): int
+{
+    $through = sniper_plan_direct_through_date($earnDate);
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM sniper_sponsor_schedule
+        WHERE status = 'active' AND days_paid < days_total AND next_pay_date <= ?
+    ");
+    $stmt->execute([$through]);
+    return (int) $stmt->fetchColumn();
+}
+
 function sniper_plan_schedule_sponsor(PDO $pdo, int $sponsorId, int $fromMemberId, float $principal, string $startDate): void
 {
     $days = max(1, sniper_plan_int('sniper_sponsor_days', 40));
@@ -1610,36 +1646,42 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         }
     }
 
-    // Sponsor schedules (catch up missed days up to earnDate)
-    $sched = $pdo->prepare("
-        SELECT * FROM sniper_sponsor_schedule
-        WHERE status = 'active' AND next_pay_date <= ?
-        ORDER BY id ASC
-    ");
-    $sched->execute([$earnDate]);
-    foreach ($sched->fetchAll(PDO::FETCH_ASSOC) as $s) {
-        $sid = (int) $s['sponsor_id'];
-        $fromId = (int) $s['from_member_id'];
-        $daily = (float) $s['daily_amount'];
-        $paidDays = (int) $s['days_paid'];
-        $totalDays = (int) $s['days_total'];
-        $nextDate = (string) $s['next_pay_date'];
-        $schedId = (int) $s['id'];
-        $sponsorExists = $pdo->prepare('SELECT 1 FROM members WHERE id = ? LIMIT 1');
-        $sponsorExists->execute([$sid]);
-        if (!$sponsorExists->fetchColumn()) {
-            $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'cancelled' WHERE id = ?")->execute([$schedId]);
-            continue;
-        }
-        if ($paidDays >= $totalDays || $daily <= 0) {
-            $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'completed' WHERE id = ?")->execute([$schedId]);
-            continue;
-        }
-        $fromCodeStmt = $pdo->prepare('SELECT member_id FROM members WHERE id = ? LIMIT 1');
-        $fromCodeStmt->execute([$fromId]);
-        $fromCode = (string) ($fromCodeStmt->fetchColumn() ?: ('#' . $fromId));
+    // Direct income for a day is paid on the next morning.
+    // While Direct income is off, schedules stay pending and this closing pays none.
+    // When it is on, each schedule receives only the next pending day.
+    if (sniper_plan_direct_income_enabled()) {
+        $directThrough = sniper_plan_direct_through_date($earnDate);
+        $sched = $pdo->prepare("
+            SELECT * FROM sniper_sponsor_schedule
+            WHERE status = 'active' AND next_pay_date <= ?
+            ORDER BY id ASC
+        ");
+        $sched->execute([$directThrough]);
+        foreach ($sched->fetchAll(PDO::FETCH_ASSOC) as $s) {
+            $sid = (int) $s['sponsor_id'];
+            $fromId = (int) $s['from_member_id'];
+            $daily = (float) $s['daily_amount'];
+            $paidDays = (int) $s['days_paid'];
+            $totalDays = (int) $s['days_total'];
+            $nextDate = (string) $s['next_pay_date'];
+            $schedId = (int) $s['id'];
+            $sponsorExists = $pdo->prepare('SELECT 1 FROM members WHERE id = ? LIMIT 1');
+            $sponsorExists->execute([$sid]);
+            if (!$sponsorExists->fetchColumn()) {
+                $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'cancelled' WHERE id = ?")->execute([$schedId]);
+                continue;
+            }
+            if ($paidDays >= $totalDays || $daily <= 0) {
+                $pdo->prepare("UPDATE sniper_sponsor_schedule SET status = 'completed' WHERE id = ?")->execute([$schedId]);
+                continue;
+            }
+            if ($nextDate > $directThrough) {
+                continue;
+            }
+            $fromCodeStmt = $pdo->prepare('SELECT member_id FROM members WHERE id = ? LIMIT 1');
+            $fromCodeStmt->execute([$fromId]);
+            $fromCode = (string) ($fromCodeStmt->fetchColumn() ?: ('#' . $fromId));
 
-        while ($paidDays < $totalDays && $nextDate <= $earnDate) {
             $paid = sniper_plan_credit(
                 $pdo,
                 $sid,
@@ -1907,4 +1949,259 @@ function sniper_plan_withdraw_fee_percent(string $walletKey): float
 function sniper_plan_withdraw_multiple(): float
 {
     return max(0.0, sniper_plan_float('sniper_withdraw_multiple', 10));
+}
+
+function sniper_plan_direct_day_from_desc(string $desc): int
+{
+    if (preg_match('/^Direct income day ([12]) from /', $desc, $m)) {
+        return (int) $m[1];
+    }
+    return 0;
+}
+
+/**
+ * Paid Direct income day 1 and day 2 credited on one date.
+ * @return array{paid_date:string,rows:list<array<string,mixed>>,summary:array<string,int|float>}
+ */
+function sniper_plan_preview_direct_reverse(PDO $pdo, string $paidDate): array
+{
+    sniper_plan_ensure_schema($pdo);
+    require_once __DIR__ . '/withdrawal.php';
+    $empty = [
+        'paid_date' => $paidDate,
+        'rows' => [],
+        'summary' => ['members' => 0, 'rows' => 0, 'amount' => 0.0, 'ready' => 0, 'blocked' => 0],
+    ];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $paidDate)) {
+        return $empty;
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT c.id, c.member_id, c.from_member_id, c.amount, c.description, c.created_at,
+               m.member_id AS member_code, m.full_name,
+               fm.member_id AS from_code, fm.full_name AS from_name
+        FROM commissions c
+        INNER JOIN members m ON m.id = c.member_id
+        LEFT JOIN members fm ON fm.id = c.from_member_id
+        WHERE c.type = 'referral'
+          AND c.status = 'paid'
+          AND DATE(c.created_at) = ?
+          AND (c.description LIKE 'Direct income day 1 from %' OR c.description LIKE 'Direct income day 2 from %')
+        ORDER BY m.member_id ASC, c.from_member_id ASC, c.id ASC
+    ");
+    $stmt->execute([$paidDate]);
+    $found = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $schedStmt = $pdo->prepare('SELECT * FROM sniper_sponsor_schedule WHERE sponsor_id = ? AND from_member_id = ? LIMIT 1');
+    $paidDaysStmt = $pdo->prepare("
+        SELECT description FROM commissions
+        WHERE member_id = ? AND from_member_id = ? AND type = 'referral' AND status = 'paid'
+          AND (description LIKE 'Direct income day 1 from %' OR description LIKE 'Direct income day 2 from %')
+    ");
+
+    $groups = [];
+    foreach ($found as $row) {
+        $day = sniper_plan_direct_day_from_desc((string) $row['description']);
+        if ($day < 1) {
+            continue;
+        }
+        $key = (int) $row['member_id'] . ':' . (int) $row['from_member_id'];
+        $groups[$key][] = $row + ['day' => $day];
+    }
+
+    $walletKey = sniper_plan_working_wallet();
+    $memberNeed = [];
+    $rows = [];
+    foreach ($groups as $items) {
+        $first = $items[0];
+        $sponsorId = (int) $first['member_id'];
+        $fromId = (int) $first['from_member_id'];
+        $schedStmt->execute([$sponsorId, $fromId]);
+        $sched = $schedStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        $paidDaysStmt->execute([$sponsorId, $fromId]);
+        $paidDayNos = [];
+        foreach ($paidDaysStmt->fetchAll(PDO::FETCH_COLUMN) as $desc) {
+            $paidDayNos[] = sniper_plan_direct_day_from_desc((string) $desc);
+        }
+        $paidDayNos = array_values(array_unique(array_filter($paidDayNos)));
+        sort($paidDayNos);
+        $daysInPreview = [];
+        foreach ($items as $item) {
+            $daysInPreview[] = (int) $item['day'];
+        }
+        $daysInPreview = array_values(array_unique($daysInPreview));
+        sort($daysInPreview);
+
+        $reason = '';
+        $ready = true;
+        $daysPaid = (int) ($sched['days_paid'] ?? 0);
+        if (!$sched) {
+            $ready = false;
+            $reason = 'Sponsor schedule not found';
+        } elseif ($daysPaid > 2) {
+            $ready = false;
+            $reason = 'Later Direct income days are already paid';
+        } elseif ($daysPaid < 1 || $paidDayNos === [] || max($paidDayNos) !== $daysPaid) {
+            $ready = false;
+            $reason = 'Schedule does not match paid day 1 or day 2';
+        } elseif ($daysInPreview !== $paidDayNos) {
+            $ready = false;
+            $reason = 'Day 1 and day 2 were not both credited on this date';
+        }
+
+        foreach ($items as $item) {
+            $amount = round((float) $item['amount'], 2);
+            $memberNeed[$sponsorId] = round(($memberNeed[$sponsorId] ?? 0) + $amount, 2);
+            $rows[] = [
+                'commission_id' => (int) $item['id'],
+                'member_id' => $sponsorId,
+                'member_code' => (string) $item['member_code'],
+                'full_name' => (string) $item['full_name'],
+                'from_member_id' => $fromId,
+                'from_code' => (string) ($item['from_code'] ?? ''),
+                'from_name' => (string) ($item['from_name'] ?? ''),
+                'day' => (int) $item['day'],
+                'amount' => $amount,
+                'credited_at' => (string) $item['created_at'],
+                'days_paid' => $daysPaid,
+                'ready' => $ready,
+                'reason' => $ready ? 'Ready to reverse' : $reason,
+            ];
+        }
+    }
+
+    $blockedMembers = [];
+    foreach ($memberNeed as $memberId => $need) {
+        $wallet = round(wallet_balance($pdo, (int) $memberId, $walletKey), 2);
+        $pending = round(wd_pending_sum($pdo, (int) $memberId, $walletKey), 2);
+        $free = round($wallet - $pending, 2);
+        if ($free + 0.00001 < $need) {
+            $blockedMembers[(int) $memberId] = 'Income Wallet free balance is less than the reverse amount';
+        }
+    }
+    foreach ($rows as &$row) {
+        if (!empty($blockedMembers[$row['member_id']])) {
+            $row['ready'] = false;
+            $row['reason'] = $blockedMembers[$row['member_id']];
+        }
+    }
+    unset($row);
+
+    $members = [];
+    $amount = 0.0;
+    $readyCount = 0;
+    $blockedCount = 0;
+    foreach ($rows as $row) {
+        $members[$row['member_id']] = true;
+        $amount = round($amount + (float) $row['amount'], 2);
+        if (!empty($row['ready'])) {
+            $readyCount++;
+        } else {
+            $blockedCount++;
+        }
+    }
+
+    return [
+        'paid_date' => $paidDate,
+        'rows' => $rows,
+        'summary' => [
+            'members' => count($members),
+            'rows' => count($rows),
+            'amount' => $amount,
+            'ready' => $readyCount,
+            'blocked' => $blockedCount,
+        ],
+    ];
+}
+
+/**
+ * Reverse paid Direct income day 1 and day 2 credited on one date.
+ * @return array{ok:bool,error:?string,reversed:int,amount:float,members:int}
+ */
+function sniper_plan_reverse_direct_days(PDO $pdo, string $paidDate, int $adminId = 0): array
+{
+    $preview = sniper_plan_preview_direct_reverse($pdo, $paidDate);
+    if (($preview['summary']['rows'] ?? 0) < 1) {
+        return ['ok' => false, 'error' => 'No paid Direct income day 1 or day 2 found for this date.', 'reversed' => 0, 'amount' => 0.0, 'members' => 0];
+    }
+    if (($preview['summary']['blocked'] ?? 0) > 0) {
+        return ['ok' => false, 'error' => 'Some rows are blocked. Fix those before reversing.', 'reversed' => 0, 'amount' => 0.0, 'members' => 0];
+    }
+
+    $walletKey = sniper_plan_working_wallet();
+    $bySchedule = [];
+    foreach ($preview['rows'] as $row) {
+        $key = (int) $row['member_id'] . ':' . (int) $row['from_member_id'];
+        $bySchedule[$key][] = $row;
+    }
+
+    $reversed = 0;
+    $amount = 0.0;
+    $members = [];
+    try {
+        $pdo->beginTransaction();
+        foreach ($bySchedule as $items) {
+            usort($items, static fn (array $a, array $b): int => (int) $b['day'] <=> (int) $a['day']);
+            $sponsorId = (int) $items[0]['member_id'];
+            $fromId = (int) $items[0]['from_member_id'];
+            $schedStmt = $pdo->prepare('SELECT * FROM sniper_sponsor_schedule WHERE sponsor_id = ? AND from_member_id = ? LIMIT 1 FOR UPDATE');
+            $schedStmt->execute([$sponsorId, $fromId]);
+            $sched = $schedStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$sched) {
+                throw new RuntimeException('Sponsor schedule not found.');
+            }
+            $startDate = (string) $sched['start_date'];
+            foreach ($items as $item) {
+                $commissionId = (int) $item['commission_id'];
+                $day = (int) $item['day'];
+                $pay = round((float) $item['amount'], 2);
+                $lock = $pdo->prepare("SELECT id, status, amount FROM commissions WHERE id = ? AND member_id = ? AND status = 'paid' LIMIT 1 FOR UPDATE");
+                $lock->execute([$commissionId, $sponsorId]);
+                $commission = $lock->fetch(PDO::FETCH_ASSOC);
+                if (!$commission || round((float) $commission['amount'], 2) !== $pay) {
+                    throw new RuntimeException('Direct income row changed before reverse.');
+                }
+                $note = 'Direct income day ' . $day . ' reversed from ' . (string) $item['from_code'];
+                $debit = wallet_debit($pdo, $sponsorId, $walletKey, $pay, 'direct_reverse', $commissionId, $note, $adminId > 0 ? $adminId : null);
+                if (empty($debit['ok'])) {
+                    throw new RuntimeException((string) ($debit['error'] ?? 'Could not debit Income Wallet.'));
+                }
+                if ($walletKey === 'income') {
+                    try {
+                        $pdo->prepare('UPDATE members SET total_earnings = GREATEST(0, ROUND(total_earnings - ?, 2)) WHERE id = ?')
+                            ->execute([$pay, $sponsorId]);
+                    } catch (Throwable $e) {
+                        // earnings column may be absent
+                    }
+                }
+                $pdo->prepare("UPDATE commissions SET status = 'cancelled' WHERE id = ? AND status = 'paid'")->execute([$commissionId]);
+                $earnDate = date('Y-m-d', strtotime($startDate . ' +' . ($day - 1) . ' day'));
+                $pdo->prepare("
+                    DELETE FROM sniper_daily_log
+                    WHERE member_id = ? AND earn_date = ? AND income_type = 'referral' AND from_member_id = ?
+                ")->execute([$sponsorId, $earnDate, $fromId]);
+                $pdo->prepare('UPDATE sniper_member_plan SET working_earned = GREATEST(0, ROUND(working_earned - ?, 2)) WHERE member_id = ?')
+                    ->execute([$pay, $sponsorId]);
+
+                $daysPaid = max(0, (int) $sched['days_paid'] - 1);
+                $nextPay = date('Y-m-d', strtotime((string) $sched['next_pay_date'] . ' -1 day'));
+                $pdo->prepare("UPDATE sniper_sponsor_schedule SET days_paid = ?, next_pay_date = ?, status = 'active' WHERE id = ?")
+                    ->execute([$daysPaid, $nextPay, (int) $sched['id']]);
+                $sched['days_paid'] = $daysPaid;
+                $sched['next_pay_date'] = $nextPay;
+
+                $reversed++;
+                $amount = round($amount + $pay, 2);
+                $members[$sponsorId] = true;
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => $e->getMessage(), 'reversed' => 0, 'amount' => 0.0, 'members' => 0];
+    }
+
+    return ['ok' => true, 'error' => null, 'reversed' => $reversed, 'amount' => $amount, 'members' => count($members)];
 }

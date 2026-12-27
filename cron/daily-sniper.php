@@ -1,6 +1,7 @@
 <?php
 /**
  * Daily Sniper plan payouts (trade margin, sponsor, level ROI, salary).
+ * Direct income for a calendar day is credited on the next morning run.
  *
  * HTTP:  POST /cron/daily-sniper.php with header X-Cron-Token
  * CLI:   php cron/daily-sniper.php
@@ -70,6 +71,7 @@ try {
         . ' level=' . $stats['level']
         . ' salary=' . $stats['salary']
         . ' members=' . $stats['members']
+        . ' direct=' . (sniper_plan_direct_income_enabled() ? 'on' : 'off')
     );
     echo 'OK date=' . $earnDate
         . ' trade=' . $stats['trade']
@@ -77,6 +79,7 @@ try {
         . ' level=' . $stats['level']
         . ' salary=' . $stats['salary']
         . ' members=' . $stats['members']
+        . ' direct=' . (sniper_plan_direct_income_enabled() ? 'on' : 'off')
         . "\n";
     exit(0);
 } catch (Throwable $e) {

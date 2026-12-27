@@ -34,6 +34,7 @@ function admin_access_aliases(): array
         'product-status' => ['product-details'],
         'kyc-file' => ['approve-kyc', 'member-view'],
         'wallet-topup-file' => ['wallet-topup-requests'],
+        'direct-income-reverse' => ['direct-income-reverse', 'sniper-daily'],
     ];
 }
 
@@ -73,6 +74,7 @@ function admin_access_modules(): array
         'income' => ['label' => 'Income & Closing', 'icon' => '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>', 'pages' => [
             'commissions' => 'Commissions',
             'sniper-daily' => 'Daily Payout',
+            'direct-income-reverse' => 'Reverse Direct Income',
             'lapsed-income' => 'Lapsed Income',
             'binary-closing' => 'Binary Closing',
         ]],

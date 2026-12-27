@@ -2,6 +2,7 @@
 /**
  * Unified transaction report helpers (income credits + withdrawals).
  */
+require_once __DIR__ . '/income.php';
 
 function txn_type_label(string $source, string $type): string
 {
@@ -46,7 +47,7 @@ function txn_fetch(PDO $pdo, int $memberId, string $kind = '', string $status = 
     $params = [];
 
     if ($kind === '' || $kind === 'income') {
-        $cWhere = ['member_id = ?'];
+        $cWhere = ['member_id = ?', income_hide_reversed_direct_sql()];
         $cParams = [$memberId];
         if ($status !== '') {
             // Map approved → paid for commissions; rejected → cancelled

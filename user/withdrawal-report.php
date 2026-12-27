@@ -160,7 +160,10 @@ $emptyTitle = $statusFilter === ''
                             <span>Net <?= currency(wd_net_display($r)) ?></span>
                         </div>
                         <?php if ($payoutAddress !== ''): ?>
-                            <small class="wdr-addr"><?= e($payoutAddress) ?></small>
+                            <div class="wdr-addr-row">
+                                <small class="wdr-addr"><?= e($payoutAddress) ?></small>
+                                <button type="button" class="wdf-copy" data-copy-text="<?= e($payoutAddress) ?>"><span>Copy</span></button>
+                            </div>
                         <?php endif; ?>
                         <div class="wdr-row-foot">
                             <time><?= e(app_datetime($r['requested_at'], 'd M Y, h:i A')) ?></time>

@@ -271,8 +271,11 @@ require_once __DIR__ . '/../includes/header.php';
                     </td>
                     <td><strong class="rpt-amt"><?= currency(wd_net_display($r)) ?></strong></td>
                     <td><?= e($r['payment_method'] ?? '—') ?></td>
-                    <td style="max-width:180px;font-size:0.78rem;word-break:break-all">
+                    <td style="max-width:220px;font-size:0.78rem;word-break:break-all">
                         <?= e($r['account_details'] ?? '—') ?>
+                        <?php if (trim((string) ($r['account_details'] ?? '')) !== ''): ?>
+                            <br><button type="button" class="btn btn-outline btn-sm" data-wd-copy="<?= e((string) $r['account_details']) ?>">Copy address</button>
+                        <?php endif; ?>
                         <?php if (!empty($r['payout_ref'])): ?>
                             <br><small>Tx <?= e((string) $r['payout_ref']) ?></small>
                         <?php endif; ?>
@@ -353,4 +356,34 @@ $payoutLogs = wd_payout_logs_recent($pdo, 40);
     </div>
 </div>
 
+<script>
+document.querySelectorAll('[data-wd-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-wd-copy') || '';
+        if (!text) return;
+        var done = function () {
+            var old = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(function () { btn.textContent = old; }, 1400);
+        };
+        var fallback = function () {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            done();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else {
+            fallback();
+        }
+    });
+});
+</script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

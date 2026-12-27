@@ -722,13 +722,33 @@ function wallet_transfer(PDO $pdo, int $memberId, string $from, string $to, floa
     }
 }
 
+/** Member wallet screens hide reversed Direct income credits and their reversal debits. */
+function wallet_member_ledger_visible_sql(): string
+{
+    return "NOT (
+        COALESCE(ref_type, '') = 'direct_reverse'
+        OR (
+            COALESCE(ref_type, '') = 'commission'
+            AND ref_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM commissions c_rev
+                WHERE c_rev.id = wallet_ledger.ref_id
+                  AND c_rev.member_id = wallet_ledger.member_id
+                  AND c_rev.status = 'cancelled'
+                  AND c_rev.type = 'referral'
+                  AND c_rev.description LIKE 'Direct income day %'
+            )
+        )
+    )";
+}
+
 /**
  * @return list<array>
  */
 function wallet_ledger_rows(PDO $pdo, int $memberId, ?string $type = null, int $limit = 50, int $offset = 0): array
 {
     wallet_ensure_schema($pdo);
-    $sql = 'SELECT * FROM wallet_ledger WHERE member_id = ?';
+    $sql = 'SELECT * FROM wallet_ledger WHERE member_id = ? AND ' . wallet_member_ledger_visible_sql();
     $params = [$memberId];
     if ($type && isset(wallet_types()[$type])) {
         $sql .= ' AND wallet_type = ?';
@@ -743,7 +763,7 @@ function wallet_ledger_rows(PDO $pdo, int $memberId, ?string $type = null, int $
 function wallet_ledger_count(PDO $pdo, int $memberId, ?string $type = null): int
 {
     wallet_ensure_schema($pdo);
-    $sql = 'SELECT COUNT(*) FROM wallet_ledger WHERE member_id = ?';
+    $sql = 'SELECT COUNT(*) FROM wallet_ledger WHERE member_id = ? AND ' . wallet_member_ledger_visible_sql();
     $params = [$memberId];
     if ($type && isset(wallet_types()[$type])) {
         $sql .= ' AND wallet_type = ?';
@@ -1074,6 +1094,7 @@ function wallet_ref_label(string $refType): string
 {
     return match ($refType) {
         'commission' => 'Commission',
+        'direct_reverse' => 'Direct Income Reversal',
         'withdrawal' => 'Withdrawal',
         'transfer_in' => 'Transfer In',
         'transfer_out' => 'Transfer Out',

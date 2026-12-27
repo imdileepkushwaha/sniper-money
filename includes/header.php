@@ -365,6 +365,15 @@ $chevronDown = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke=
                 </a>
                 <?php endif; ?>
 
+                <?php if ($sniperAdminOn && $can('direct-income-reverse')): ?>
+                <a href="direct-income-reverse.php" class="nav-link <?= $currentPage === 'direct-income-reverse' ? 'active' : '' ?>">
+                    <span class="nav-link-left">
+                        <?= nav_ico($icoMoney) ?>
+                        <span class="nav-label">Reverse Direct Income</span>
+                    </span>
+                </a>
+                <?php endif; ?>
+
                 <?php if (feature_enabled('feature_referral_income') && $can('lapsed-income')): ?>
                 <a href="lapsed-income.php" class="nav-link <?= $currentPage === 'lapsed-income' ? 'active' : '' ?>">
                     <span class="nav-link-left">

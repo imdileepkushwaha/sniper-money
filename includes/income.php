@@ -5,6 +5,13 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/sniper_plan.php';
 
+/** Reversed Direct income stays in admin, and stays off member income lists. */
+function income_hide_reversed_direct_sql(string $alias = ''): string
+{
+    $p = $alias !== '' ? $alias . '.' : '';
+    return "NOT ({$p}status = 'cancelled' AND {$p}type = 'referral' AND {$p}description LIKE 'Direct income day %')";
+}
+
 /** Full catalog of income types (for historical filters / meta lookup). */
 function income_types_catalog(): array
 {
@@ -161,6 +168,7 @@ function income_sum(PDO $pdo, int $memberId, ?string $type = null, ?string $stat
         $where[] = 'status = ?';
         $params[] = $status;
     }
+    $where[] = income_hide_reversed_direct_sql();
     $sql = 'SELECT COALESCE(SUM(amount), 0) FROM commissions WHERE ' . implode(' AND ', $where);
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
@@ -179,6 +187,7 @@ function income_count(PDO $pdo, int $memberId, ?string $type = null, ?string $st
         $where[] = 'status = ?';
         $params[] = $status;
     }
+    $where[] = income_hide_reversed_direct_sql();
     $sql = 'SELECT COUNT(*) FROM commissions WHERE ' . implode(' AND ', $where);
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
@@ -201,6 +210,7 @@ function income_fetch_rows(PDO $pdo, int $memberId, string $type, string $status
         $where[] = 'c.status = ?';
         $params[] = $statusFilter;
     }
+    $where[] = income_hide_reversed_direct_sql('c');
     $whereSql = implode(' AND ', $where);
 
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM commissions c WHERE $whereSql");
@@ -305,6 +315,7 @@ function income_fetch_rows_types(PDO $pdo, int $memberId, array $types, string $
         $where[] = 'c.status = ?';
         $params[] = $statusFilter;
     }
+    $where[] = income_hide_reversed_direct_sql('c');
     $whereSql = implode(' AND ', $where);
 
     $countStmt = $pdo->prepare("SELECT COUNT(*) FROM commissions c WHERE $whereSql");

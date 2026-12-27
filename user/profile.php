@@ -2,6 +2,7 @@
 $pageTitle = 'My Profile';
 require_once __DIR__ . '/../includes/closing.php';
 require_once __DIR__ . '/../includes/sniper_plan.php';
+require_once __DIR__ . '/../includes/income.php';
 require_once __DIR__ . '/includes/header.php';
 
 $showWithdrawUi = feature_module_allowed('withdrawals');
@@ -69,6 +70,7 @@ try {
         SELECT id, type, amount, description, status, created_at AS txn_at, 'commission' AS source
         FROM commissions
         WHERE member_id = ?
+          AND " . income_hide_reversed_direct_sql() . "
         ORDER BY created_at DESC
         LIMIT 6
     ");
