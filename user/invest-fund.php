@@ -350,7 +350,7 @@ $flash = get_flash();
             <li>Other Income Capping → 2X.</li>
             <li>Bep20  USDT.</li>
             <li>Withdrawal only from Income Wallet.</li>
-            <li>Income Wallet Withdrawal → Every Day.</li>
+            <li>Income Wallet Withdrawal → <?= e(sniper_plan_withdraw_days_label(sniper_plan_working_wallet())) ?>.</li>
             <li>Withdrawal Multiple of 10$.</li>
             <li>One Time – One Salary.</li>
             <li>ROI to ROI (Level, Aff Downline &amp; Base Principal Amount).</li>

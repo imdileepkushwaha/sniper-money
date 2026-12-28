@@ -32,6 +32,7 @@ $statusLabel = static function (string $status): string {
         'running' => 'Running',
         'next' => 'Next rank',
         'stopped' => 'Stopped',
+        'locked' => 'Locked',
         default => 'Upcoming',
     };
 };
@@ -48,7 +49,7 @@ if ($active) {
 } elseif ($next && !empty($next['qualified']) && !empty($progress['has_plan']) && empty($progress['income_paused'])) {
     $heroKicker = 'Ready to achieve';
     $heroTitle = 'Rank ' . (int) $next['rank'];
-    $heroText = 'Rank conditions are complete. Salary starts when your plan is updated.';
+    $heroText = 'Rank conditions are complete. Salary starts on the next daily closing.';
 } elseif ($next) {
     $heroKicker = 'Next rank';
     $heroTitle = 'Rank ' . (int) $next['rank'];
@@ -103,6 +104,26 @@ if (empty($progress['has_plan'])) {
                 <a href="invest-fund.php" class="up-btn up-btn-primary">Invest Fund</a>
             </div>
         </section>
+    <?php elseif ($active): ?>
+        <section class="srk-card">
+            <div class="srk-card-head">
+                <div>
+                    <small>Progress</small>
+                    <h2>Rank <?= (int) $active['rank'] ?></h2>
+                </div>
+                <span class="srk-pill is-running">Running</span>
+            </div>
+            <div class="srk-meters">
+                <div>
+                    <div class="srk-meter-top">
+                        <span>Weeks paid</span>
+                        <b><?= (int) $active['weeks_paid'] ?> / <?= (int) $active['weeks_total'] ?></b>
+                    </div>
+                    <div class="srk-bar"><span style="width: <?= $pct((float) $active['weeks_paid'], (float) $active['weeks_total']) ?>%"></span></div>
+                </div>
+            </div>
+            <p class="srk-note">One salary rank runs at a time.<?php if ($next): ?> Rank <?= (int) $next['rank'] ?> unlocks after Rank <?= (int) $active['rank'] ?> completes.<?php endif; ?></p>
+        </section>
     <?php elseif ($next): ?>
         <section class="srk-card">
             <div class="srk-card-head">
@@ -128,7 +149,7 @@ if (empty($progress['has_plan'])) {
                     <div class="srk-bar"><span style="width: <?= $pct((float) $next['countable'], (float) $next['business']) ?>%"></span></div>
                 </div>
             </div>
-            <p class="srk-note">Each direct leg counts up to <?= e($legCap) ?>% of the required business. One salary rank runs at a time.<?php if ($active && !empty($next['qualified'])): ?> Rank <?= (int) $next['rank'] ?> starts after Rank <?= (int) $active['rank'] ?> weeks finish.<?php endif; ?></p>
+            <p class="srk-note">Each direct leg counts up to <?= e($legCap) ?>% of the required business. One salary rank runs at a time.</p>
         </section>
     <?php endif; ?>
 
@@ -144,7 +165,13 @@ if (empty($progress['has_plan'])) {
             <?php foreach ($progress['slabs'] as $row): ?>
                 <?php
                 $status = (string) $row['status'];
-                $showBars = in_array($status, ['next', 'upcoming'], true) || ($status === 'running' && empty($row['qualified']));
+                if ($status === 'upcoming' || ($status === 'next' && ($active || empty($progress['has_plan'])))) {
+                    $status = 'locked';
+                }
+                $unlockAfter = (int) $row['rank'] - 1;
+                if ($active && (int) $row['rank'] < (int) $active['rank']) {
+                    $unlockAfter = (int) $active['rank'];
+                }
                 ?>
                 <article class="srk-rank is-<?= e($status) ?>">
                     <div class="srk-rank-top">
@@ -164,7 +191,12 @@ if (empty($progress['has_plan'])) {
                             <b><?= (int) $row['weeks_paid'] ?> / <?= (int) $row['weeks_total'] ?></b>
                         </div>
                         <div class="srk-bar"><span style="width: <?= $pct((float) $row['weeks_paid'], (float) $row['weeks_total']) ?>%"></span></div>
-                    <?php elseif ($showBars): ?>
+                    <?php elseif ($status === 'locked'): ?>
+                        <p class="srk-lock">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+                            <?= $unlockAfter > 0 ? 'Unlocks after Rank ' . $unlockAfter . ' completes' : 'Unlocks after you invest' ?>
+                        </p>
+                    <?php elseif ($status === 'next'): ?>
                         <div class="srk-meter-top">
                             <span><?= e($teamLabel($row)) ?></span>
                             <b><?= (int) $row['have_count'] ?> / <?= (int) $row['team'] ?></b>

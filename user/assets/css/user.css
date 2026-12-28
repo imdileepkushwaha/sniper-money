@@ -20519,6 +20519,16 @@ html[data-theme="dark"] .stg-switch::after { transform: translateX(18px); }
 .srk-pill.is-running, .srk-pill.is-achieved { background: #dcfce7; color: #166534; }
 .srk-pill.is-next { background: #dbeafe; color: #1d4ed8; }
 .srk-pill.is-stopped { background: #ffe4e6; color: #9f1239; }
+.srk-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+.srk-lock svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .srk-empty { text-align: center; padding: 0.35rem 0.2rem 0.15rem; }
 .srk-empty strong { display: block; color: #0f172a; font-size: 0.95rem; }
 .srk-empty p { margin: 0.3rem 0 0.8rem; color: #64748b; font-size: 0.78rem; }

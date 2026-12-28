@@ -32,7 +32,7 @@ function sniper_plan_defaults(): array
         'sniper_level_upgrade_window_days' => '7',
         'sniper_working_withdraw_fee_percent' => '10',
         'sniper_trade_withdraw_days' => '6,0', // Sat=6, Sun=0 (PHP date('w'))
-        'sniper_working_withdraw_days' => '0,1,2,3,4,5,6',
+        'sniper_working_withdraw_days' => '6,0',
         'sniper_withdraw_multiple' => '10',
         'sniper_repurchase_amount' => '20',
         'sniper_repurchase_days' => '30',
@@ -187,6 +187,18 @@ function sniper_plan_ensure_defaults(PDO $pdo): void
         } catch (Throwable $e) {
             // ignore
         }
+    }
+
+    // One-time switch of existing installs to weekend withdrawals.
+    try {
+        $flag = $pdo->prepare('SELECT 1 FROM settings WHERE setting_key = ? LIMIT 1');
+        $flag->execute(['sniper_withdraw_days_weekend_v1']);
+        if (!$flag->fetchColumn()) {
+            feature_save($pdo, 'sniper_working_withdraw_days', '6,0');
+            feature_save($pdo, 'sniper_withdraw_days_weekend_v1', '1');
+        }
+    } catch (Throwable $e) {
+        // ignore
     }
 }
 
@@ -1151,7 +1163,7 @@ function sniper_plan_refresh_member_state(PDO $pdo, int $memberId): void
     ]);
 }
 
-function sniper_plan_try_award_salary(PDO $pdo, int $memberId): void
+function sniper_plan_try_award_salary(PDO $pdo, int $memberId, ?string $startDate = null): void
 {
     $plan = sniper_plan_load($pdo, $memberId);
     if (!$plan || (int) ($plan['income_paused'] ?? 0) === 1) {
@@ -1167,7 +1179,14 @@ function sniper_plan_try_award_salary(PDO $pdo, int $memberId): void
 
     $directs = sniper_plan_count_directs($pdo, $memberId);
     $teamCount = sniper_plan_team_count($pdo, $memberId);
-    $today = date('Y-m-d');
+    $today = $startDate ?? date('Y-m-d');
+    // The next rank starts one week after the previous rank's last payment.
+    $prev = $pdo->prepare("SELECT MAX(next_pay_date) FROM sniper_salary_awards WHERE member_id = ? AND status = 'completed'");
+    $prev->execute([$memberId]);
+    $prevNext = (string) ($prev->fetchColumn() ?: '');
+    if ($prevNext !== '' && $prevNext > $today) {
+        $today = $prevNext;
+    }
 
     foreach (sniper_plan_salary_slabs() as $slab) {
         $key = $slab['key'];
@@ -1706,6 +1725,16 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         }
     }
 
+    // Award any qualified salary rank that has not started yet.
+    $awardStart = max($earnDate, date('Y-m-d'));
+    $awarded = array_flip(array_map('intval', $pdo->query("SELECT member_id FROM sniper_salary_awards WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN)));
+    foreach ($rows as $row) {
+        $mid = (int) $row['member_id'];
+        if (!isset($awarded[$mid])) {
+            sniper_plan_try_award_salary($pdo, $mid, $awardStart);
+        }
+    }
+
     // Salary weekly (catch up)
     $sal = $pdo->prepare("
         SELECT * FROM sniper_salary_awards
@@ -1744,6 +1773,7 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
             if ($weeksPaid >= $weeksTotal) {
                 $pdo->prepare("UPDATE sniper_salary_awards SET weeks_paid = ?, next_pay_date = ?, status = 'completed' WHERE id = ?")
                     ->execute([$weeksPaid, $nextDate, $awId]);
+                sniper_plan_try_award_salary($pdo, $mid, max($awardStart, $nextDate));
             } else {
                 $pdo->prepare("UPDATE sniper_salary_awards SET weeks_paid = ?, next_pay_date = ? WHERE id = ?")
                     ->execute([$weeksPaid, $nextDate, $awId]);
@@ -1927,15 +1957,48 @@ function sniper_plan_parse_days(string $csv): array
     return array_values(array_unique($out));
 }
 
+/** @return array<int,string> Monday-first weekday names keyed by PHP date('w'). */
+function sniper_plan_weekdays(): array
+{
+    return [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'];
+}
+
+/** @return list<int> */
+function sniper_plan_withdraw_days(?string $walletKey = null): array
+{
+    if ($walletKey !== null && $walletKey === sniper_plan_trade_wallet()) {
+        return sniper_plan_parse_days(sniper_plan_setting('sniper_trade_withdraw_days', '6,0'));
+    }
+    if (setting('sniper_withdraw_days_weekend_v1', '') !== '1') {
+        return [6, 0];
+    }
+    $days = sniper_plan_parse_days(sniper_plan_setting('sniper_working_withdraw_days', '6,0'));
+    return $days === [] ? [6, 0] : $days;
+}
+
+function sniper_plan_withdraw_days_label(?string $walletKey = null): string
+{
+    $days = sniper_plan_withdraw_days($walletKey);
+    if (count($days) === 7) {
+        return 'Every day';
+    }
+    $names = [];
+    foreach (sniper_plan_weekdays() as $d => $name) {
+        if (in_array($d, $days, true)) {
+            $names[] = $name;
+        }
+    }
+    if (count($names) <= 1) {
+        return implode('', $names);
+    }
+    $last = array_pop($names);
+    return implode(', ', $names) . ' and ' . $last;
+}
+
 function sniper_plan_withdraw_day_ok(string $walletKey, ?int $dow = null): bool
 {
     $dow = $dow ?? (int) date('w');
-    if ($walletKey === sniper_plan_trade_wallet()) {
-        $days = sniper_plan_parse_days(sniper_plan_setting('sniper_trade_withdraw_days', '6,0'));
-        return in_array($dow, $days, true);
-    }
-    $days = sniper_plan_parse_days(sniper_plan_setting('sniper_working_withdraw_days', '0,1,2,3,4,5,6'));
-    return $days === [] ? true : in_array($dow, $days, true);
+    return in_array($dow, sniper_plan_withdraw_days($walletKey), true);
 }
 
 function sniper_plan_withdraw_fee_percent(string $walletKey): float

@@ -673,7 +673,7 @@ if ($salActive) {
 } elseif ($salNext && !empty($salNext['qualified']) && $salHasPlan && !$salPaused) {
     $salHeroRank = 'Rank ' . (int) $salNext['rank'];
     $salHeroState = 'Ready to achieve';
-    $salHeroPay = 'Salary starts on plan update';
+    $salHeroPay = 'Salary starts on next closing';
 } elseif ($salNext) {
     $salHeroRank = 'Rank ' . (int) $salNext['rank'];
     $salHeroState = 'Next target';
@@ -722,7 +722,13 @@ $salBizPct = $salNext ? $dashSalaryPct((float) $salNext['countable'], (float) $s
             <?php endif; ?>
         </div>
         <div class="up-sr-body">
-            <?php if ($salNext && $salHasPlan): ?>
+            <?php if ($salActive && $salNext && $salHasPlan): ?>
+            <div class="up-sr-next">
+                <span>Next rank</span>
+                <b>Rank <?= (int) $salNext['rank'] ?> · locked</b>
+            </div>
+            <p class="up-sr-note">Unlocks after Rank <?= (int) $salActive['rank'] ?> completes.</p>
+            <?php elseif ($salNext && $salHasPlan): ?>
             <div class="up-sr-next">
                 <span>Next rank</span>
                 <b>Rank <?= (int) $salNext['rank'] ?><?= !empty($salNext['qualified']) ? ' · ready' : '' ?></b>

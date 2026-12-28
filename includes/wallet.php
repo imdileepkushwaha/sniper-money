@@ -205,7 +205,9 @@ function wallet_types(): array
     unset($meta);
 
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
-        $base['income']['desc'] = 'Daily ROI, direct, level and salary income. Withdraw any day.';
+        $withdrawDaysLabel = sniper_plan_withdraw_days_label(sniper_plan_working_wallet());
+        $base['income']['desc'] = 'Daily ROI, direct, level and salary income. '
+            . ($withdrawDaysLabel === 'Every day' ? 'Withdraw every day.' : 'Withdraw on ' . $withdrawDaysLabel . '.');
         $incomeName = trim((string) setting('wallet_name_income', ''));
         if ($incomeName === '' || strcasecmp($incomeName, 'Working Wallet') === 0) {
             $base['income']['label'] = 'Income Wallet';

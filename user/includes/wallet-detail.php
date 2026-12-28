@@ -149,7 +149,7 @@ $heroTitle = (string) $meta['label'];
     </div>
 
     <?php if ($canWithdraw && !$withdrawDayOk): ?>
-        <p class="wm-note"><?= e($meta['label']) ?> cannot be withdrawn today.</p>
+        <p class="wm-note"><?= e($meta['label']) ?> withdrawals can be requested only on <?= e(sniper_plan_withdraw_days_label($walletKey)) ?>.</p>
     <?php endif; ?>
 
     <div class="wm-actions">

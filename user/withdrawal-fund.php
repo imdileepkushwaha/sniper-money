@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$dayOk) {
-            $errors[] = 'This wallet cannot be withdrawn today.';
+            $errors[] = 'Withdrawal requests can be submitted only on ' . sniper_plan_withdraw_days_label($selectedWallet) . '.';
         }
         if ($amount <= 0) {
             $errors[] = 'Enter a valid withdrawal amount.';
@@ -228,7 +228,7 @@ require_once __DIR__ . '/includes/header.php';
             <div class="wdf-hero-copy">
                 <small>Available to withdraw</small>
                 <strong><?= currency($available) ?></strong>
-                <p><?= e($walletChoices[$selectedWallet] ?? 'Wallet') ?> · Every day, <?= e($feeLabel) ?>% fee</p>
+                <p><?= e($walletChoices[$selectedWallet] ?? 'Wallet') ?> · <?= e($sniperOn ? sniper_plan_withdraw_days_label($selectedWallet) : 'Every day') ?>, <?= e($feeLabel) ?>% fee</p>
             </div>
         </div>
         <div class="wdf-hero-meta">
@@ -278,7 +278,7 @@ require_once __DIR__ . '/includes/header.php';
 
     <?php if (!$dayOk): ?>
         <div class="up-alert up-alert-err">
-            This wallet cannot be withdrawn today.
+            Withdrawal requests can be submitted only on <?= e(sniper_plan_withdraw_days_label($selectedWallet)) ?>.
         </div>
     <?php elseif ($maxPayable + 0.00001 < $minAmt): ?>
         <div class="up-alert up-alert-info">Available balance is below the minimum withdrawal of <?= currency($minAmt) ?>.</div>
@@ -309,7 +309,7 @@ require_once __DIR__ . '/includes/header.php';
                             </span>
                             <span class="wdf-wallet-copy">
                                 <strong><?= e($wLabel) ?></strong>
-                                <small><?= $wKey === $tradeKey ? 'Sat–Sun, no fee' : ('Every day, ' . e($workingFeeLabel) . '% fee') ?></small>
+                                <small><?= $wKey === $tradeKey ? 'Sat–Sun, no fee' : (e($sniperOn ? sniper_plan_withdraw_days_label((string) $wKey) : 'Every day') . ', ' . e($workingFeeLabel) . '% fee') ?></small>
                             </span>
                             <b><?= currency($bal) ?></b>
                         </a>

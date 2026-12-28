@@ -3010,6 +3010,38 @@
     font-weight: 700;
     color: #94a3b8;
 }
+.sa-cm-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 0.55rem;
+}
+.sa-cm-day {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 12px;
+    border: 1px solid var(--sa-line);
+    background: #f8fafc;
+    color: var(--sa-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sa-cm-day input {
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    flex: 0 0 auto;
+    accent-color: #e11d48;
+}
+.sa-cm-day:has(input:checked) {
+    background: #fff1f2;
+    border-color: #fb7185;
+    color: #be123c;
+}
 .sa-cm-salary {
     display: grid;
     gap: 0.55rem;

@@ -33,6 +33,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($postSub === 'sniper') {
         sniper_plan_ensure_schema($pdo);
 
+        $withdrawDays = [];
+        if (isset($_POST['withdraw_days_form'])) {
+            $postedDays = is_array($_POST['withdraw_days'] ?? null) ? $_POST['withdraw_days'] : [];
+            $withdrawDays = sniper_plan_parse_days(implode(',', array_map('strval', array_filter($postedDays, 'is_scalar'))));
+            if (!$withdrawDays) {
+                flash('error', 'Select at least one withdrawal day.');
+                header('Location: commission.php?sub=sniper#cm-withdraw');
+                exit;
+            }
+            $saveSetting($pdo, 'sniper_working_withdraw_days', implode(',', $withdrawDays));
+        }
+
         $enabled = isset($_POST['sniper_plan_enabled']) ? '1' : '0';
         $saveSetting($pdo, 'sniper_plan_enabled', $enabled);
 
@@ -56,8 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'sniper_level_open_all_directs',
             'sniper_level_upgrade_window_days',
             'sniper_working_withdraw_fee_percent',
-            'sniper_trade_withdraw_days',
-            'sniper_working_withdraw_days',
             'sniper_withdraw_multiple',
             'sniper_salary_leg_cap_percent',
         ];
@@ -134,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $auditKeys = array_merge(
-            ['sniper_plan_enabled', 'sniper_salary_slabs', 'plan_mode', 'currency', 'currency_symbol'],
+            ['sniper_plan_enabled', 'sniper_salary_slabs', 'sniper_working_withdraw_days', 'plan_mode', 'currency', 'currency_symbol'],
             $keys
         );
         for ($i = 1; $i <= $maxLevel; $i++) {
@@ -474,19 +484,25 @@ $joinMultiple = $s('sniper_joining_multiple', '100');
                     <input id="sniper_withdraw_multiple" type="number" step="0.01" min="0" name="sniper_withdraw_multiple" value="<?= e($s('sniper_withdraw_multiple', '10')) ?>">
                 </div>
                 <div class="form-group">
-                    <label for="sniper_trade_withdraw_days">Trade withdraw weekdays</label>
-                    <input id="sniper_trade_withdraw_days" type="text" name="sniper_trade_withdraw_days" value="<?= e($s('sniper_trade_withdraw_days', '6,0')) ?>">
-                    <span class="sa-field-hint">PHP weekday: 0=Sun … 6=Sat</span>
-                </div>
-                <div class="form-group">
-                    <label for="sniper_working_withdraw_days">Working withdraw weekdays</label>
-                    <input id="sniper_working_withdraw_days" type="text" name="sniper_working_withdraw_days" value="<?= e($s('sniper_working_withdraw_days', '0,1,2,3,4,5,6')) ?>">
-                </div>
-                <div class="form-group">
                     <label for="sniper_salary_leg_cap_percent">Salary leg cap %</label>
                     <input id="sniper_salary_leg_cap_percent" type="number" step="0.01" min="1" max="100" name="sniper_salary_leg_cap_percent" value="<?= e($s('sniper_salary_leg_cap_percent', '50')) ?>">
                     <span class="sa-field-hint">50 = 50%–50% count</span>
                 </div>
+            </div>
+
+            <?php $savedWithdrawDays = sniper_plan_withdraw_days(sniper_plan_working_wallet()); ?>
+            <div class="sa-cm-level-head">
+                <strong>Withdrawal days</strong>
+                <span>Members can request a withdrawal only on the selected days.</span>
+            </div>
+            <input type="hidden" name="withdraw_days_form" value="1">
+            <div class="sa-cm-days" role="group" aria-label="Withdrawal days">
+                <?php foreach (sniper_plan_weekdays() as $dayNum => $dayName): ?>
+                <label class="sa-cm-day">
+                    <input type="checkbox" name="withdraw_days[]" value="<?= (int) $dayNum ?>" <?= in_array($dayNum, $savedWithdrawDays, true) ? 'checked' : '' ?>>
+                    <span><?= e($dayName) ?></span>
+                </label>
+                <?php endforeach; ?>
             </div>
         </div>
     </section>
