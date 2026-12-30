@@ -77,7 +77,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($wd && $wd['status'] === 'pending') {
         if ($action === 'approve') {
-            $sp = sp_call_approve_withdrawal($pdo, $id, $note);
+            $wdType = trim((string) ($wd['wallet_type'] ?? 'income'));
+            $sp = ($wdType === '' || $wdType === 'income')
+                ? sp_call_approve_withdrawal($pdo, $id, $note)
+                : ['ok' => false, 'message' => 'Procedure unavailable'];
             if ($sp['message'] !== 'Procedure unavailable' && $sp['ok']) {
                 wd_payout_log_append($pdo, wd_payout_log_from_row($wd, 'approve', $note));
                 log_activity('withdrawal_approve', "Approved withdrawal #$id");
@@ -261,7 +264,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <td>#<?= (int)$r['id'] ?></td>
                     <td>
                         <?= e($r['full_name']) ?><br>
-                        <small><?= e($r['mid']) ?> · Wallet: <?= currency((float)$r['wallet_balance']) ?></small>
+                        <?php $rowWallet = trim((string) ($r['wallet_type'] ?? '')) ?: 'income'; ?>
+                        <small><?= e($r['mid']) ?> · <?= e(wallet_label($rowWallet)) ?>: <?= currency((float) wallet_balance($pdo, (int) $r['member_id'], $rowWallet)) ?></small>
                     </td>
                     <td><strong><?= currency((float)$r['amount']) ?></strong></td>
                     <td>

@@ -58,7 +58,7 @@ function income_types_catalog(): array
             'short' => 'Daily ROI',
             'file' => 'income-trade.php',
             'kicker' => 'Daily ROI',
-            'desc' => 'Daily ROI credited to your Income Wallet.',
+            'desc' => 'Daily ROI credited to your Daily ROI Wallet.',
             'tone' => 'blue',
         ],
         'salary' => [

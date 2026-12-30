@@ -26,12 +26,23 @@ $walletChoices = [];
 if (wallet_enabled($workingKey)) {
     $walletChoices[$workingKey] = 'Income Wallet';
 }
+if ($tradeKey !== '' && $tradeKey !== $workingKey && wallet_enabled($tradeKey)) {
+    $walletChoices[$tradeKey] = wallet_label($tradeKey);
+}
 if (!$walletChoices) {
     flash('error', 'No wallet is available for withdrawal.');
     header('Location: wallet.php');
     exit;
 }
 $defaultWallet = (string) array_key_first($walletChoices);
+if ($sniperOn && count($walletChoices) > 1 && !sniper_plan_withdraw_day_ok($defaultWallet)) {
+    foreach (array_keys($walletChoices) as $choiceKey) {
+        if (sniper_plan_withdraw_day_ok((string) $choiceKey)) {
+            $defaultWallet = (string) $choiceKey;
+            break;
+        }
+    }
+}
 $selectedWallet = (string) ($_POST['wallet_type'] ?? $_GET['wallet'] ?? $defaultWallet);
 if (!isset($walletChoices[$selectedWallet])) {
     $selectedWallet = $defaultWallet;
@@ -204,9 +215,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $formLocked = $kycBlocked || !$dayOk || $maxPayable + 0.00001 < $minAmt;
 $feeLabel = rtrim(rtrim(number_format((float) $feePct, 2, '.', ''), '0'), '.');
-$workingFeeLabel = $sniperOn
-    ? rtrim(rtrim(number_format((float) sniper_plan_withdraw_fee_percent($workingKey), 2, '.', ''), '0'), '.')
-    : '0';
 $sym = currency_symbol();
 
 require_once __DIR__ . '/includes/header.php';
@@ -309,7 +317,7 @@ require_once __DIR__ . '/includes/header.php';
                             </span>
                             <span class="wdf-wallet-copy">
                                 <strong><?= e($wLabel) ?></strong>
-                                <small><?= $wKey === $tradeKey ? 'Sat–Sun, no fee' : (e($sniperOn ? sniper_plan_withdraw_days_label((string) $wKey) : 'Every day') . ', ' . e($workingFeeLabel) . '% fee') ?></small>
+                                <small><?= e($sniperOn ? sniper_plan_withdraw_days_label((string) $wKey) : 'Every day') ?>, <?= e(sniper_plan_withdraw_fee_label((string) $wKey)) ?>% fee</small>
                             </span>
                             <b><?= currency($bal) ?></b>
                         </a>

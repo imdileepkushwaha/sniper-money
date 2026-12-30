@@ -44,6 +44,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $saveSetting($pdo, 'sniper_working_withdraw_days', implode(',', $withdrawDays));
         }
+        if (isset($_POST['trade_withdraw_days_form'])) {
+            $postedTradeDays = is_array($_POST['trade_withdraw_days'] ?? null) ? $_POST['trade_withdraw_days'] : [];
+            $tradeWithdrawDays = sniper_plan_parse_days(implode(',', array_map('strval', array_filter($postedTradeDays, 'is_scalar'))));
+            if (!$tradeWithdrawDays) {
+                flash('error', 'Select at least one Daily ROI withdrawal day.');
+                header('Location: commission.php?sub=sniper#cm-withdraw');
+                exit;
+            }
+            $saveSetting($pdo, 'sniper_trade_withdraw_days', implode(',', $tradeWithdrawDays));
+        }
 
         $enabled = isset($_POST['sniper_plan_enabled']) ? '1' : '0';
         $saveSetting($pdo, 'sniper_plan_enabled', $enabled);
@@ -68,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'sniper_level_open_all_directs',
             'sniper_level_upgrade_window_days',
             'sniper_working_withdraw_fee_percent',
+            'sniper_trade_withdraw_fee_percent',
             'sniper_withdraw_multiple',
             'sniper_salary_leg_cap_percent',
         ];
@@ -144,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $auditKeys = array_merge(
-            ['sniper_plan_enabled', 'sniper_salary_slabs', 'sniper_working_withdraw_days', 'plan_mode', 'currency', 'currency_symbol'],
+            ['sniper_plan_enabled', 'sniper_salary_slabs', 'sniper_working_withdraw_days', 'sniper_trade_withdraw_days', 'plan_mode', 'currency', 'currency_symbol'],
             $keys
         );
         for ($i = 1; $i <= $maxLevel; $i++) {
@@ -476,6 +487,10 @@ $joinMultiple = $s('sniper_joining_multiple', '100');
         <div class="sa-cm-card-body">
             <div class="sa-form-grid">
                 <div class="form-group">
+                    <label for="sniper_trade_withdraw_fee_percent">Daily ROI withdraw fee %</label>
+                    <input id="sniper_trade_withdraw_fee_percent" type="number" step="0.01" min="0" name="sniper_trade_withdraw_fee_percent" value="<?= e($s('sniper_trade_withdraw_fee_percent', '0')) ?>">
+                </div>
+                <div class="form-group">
                     <label for="sniper_working_withdraw_fee_percent">Working withdraw fee %</label>
                     <input id="sniper_working_withdraw_fee_percent" type="number" step="0.01" min="0" name="sniper_working_withdraw_fee_percent" value="<?= e($s('sniper_working_withdraw_fee_percent', '10')) ?>">
                 </div>
@@ -492,14 +507,29 @@ $joinMultiple = $s('sniper_joining_multiple', '100');
 
             <?php $savedWithdrawDays = sniper_plan_withdraw_days(sniper_plan_working_wallet()); ?>
             <div class="sa-cm-level-head">
-                <strong>Withdrawal days</strong>
-                <span>Members can request a withdrawal only on the selected days.</span>
+                <strong>Income Wallet withdrawal days</strong>
+                <span>Members can request an Income Wallet withdrawal only on the selected days.</span>
             </div>
             <input type="hidden" name="withdraw_days_form" value="1">
-            <div class="sa-cm-days" role="group" aria-label="Withdrawal days">
+            <div class="sa-cm-days" role="group" aria-label="Income Wallet withdrawal days">
                 <?php foreach (sniper_plan_weekdays() as $dayNum => $dayName): ?>
                 <label class="sa-cm-day">
                     <input type="checkbox" name="withdraw_days[]" value="<?= (int) $dayNum ?>" <?= in_array($dayNum, $savedWithdrawDays, true) ? 'checked' : '' ?>>
+                    <span><?= e($dayName) ?></span>
+                </label>
+                <?php endforeach; ?>
+            </div>
+
+            <?php $savedTradeWithdrawDays = sniper_plan_withdraw_days(sniper_plan_trade_wallet()); ?>
+            <div class="sa-cm-level-head">
+                <strong>Daily ROI Wallet withdrawal days</strong>
+                <span>Members can request a Daily ROI Wallet withdrawal only on the selected days.</span>
+            </div>
+            <input type="hidden" name="trade_withdraw_days_form" value="1">
+            <div class="sa-cm-days" role="group" aria-label="Daily ROI Wallet withdrawal days">
+                <?php foreach (sniper_plan_weekdays() as $dayNum => $dayName): ?>
+                <label class="sa-cm-day">
+                    <input type="checkbox" name="trade_withdraw_days[]" value="<?= (int) $dayNum ?>" <?= in_array($dayNum, $savedTradeWithdrawDays, true) ? 'checked' : '' ?>>
                     <span><?= e($dayName) ?></span>
                 </label>
                 <?php endforeach; ?>

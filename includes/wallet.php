@@ -206,7 +206,7 @@ function wallet_types(): array
 
     if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
         $withdrawDaysLabel = sniper_plan_withdraw_days_label(sniper_plan_working_wallet());
-        $base['income']['desc'] = 'Daily ROI, direct, level and salary income. '
+        $base['income']['desc'] = 'Direct, level and salary income. '
             . ($withdrawDaysLabel === 'Every day' ? 'Withdraw every day.' : 'Withdraw on ' . $withdrawDaysLabel . '.');
         $incomeName = trim((string) setting('wallet_name_income', ''));
         if ($incomeName === '' || strcasecmp($incomeName, 'Working Wallet') === 0) {
@@ -223,13 +223,21 @@ function wallet_types(): array
     foreach (wallet_custom_list() as $row) {
         $key = $row['key'];
         $label = $row['label'];
+        $desc = $row['desc'];
+        if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()
+            && function_exists('sniper_plan_trade_wallet')
+            && $key === sniper_plan_trade_wallet()
+        ) {
+            $tradeDays = sniper_plan_withdraw_days_label($key);
+            $desc = 'Daily ROI income. ' . ($tradeDays === 'Every day' ? 'Withdraw every day.' : 'Withdraw on ' . $tradeDays . '.');
+        }
         $base[$key] = [
             'key' => $key,
             'label' => $label,
             'short' => mb_strlen($label) > 18 ? (mb_substr($label, 0, 16) . '…') : $label,
             'column' => null,
             'page' => 'wallet-view.php?type=' . rawurlencode($key),
-            'desc' => $row['desc'],
+            'desc' => $desc,
             'tone' => $row['tone'],
             'feature' => '',
             'core' => false,
@@ -283,16 +291,6 @@ function wallet_enabled(string $type): bool
             }
         }
         return $on;
-    }
-    $sniperFile = __DIR__ . '/sniper_plan.php';
-    if (!function_exists('sniper_plan_enabled') && is_file($sniperFile)) {
-        require_once $sniperFile;
-    }
-    if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()
-        && function_exists('sniper_plan_trade_wallet')
-        && $type === sniper_plan_trade_wallet()
-    ) {
-        return false;
     }
     return ($types[$type]['custom_enabled'] ?? '0') === '1';
 }
@@ -571,6 +569,13 @@ function wallet_credit(PDO $pdo, int $memberId, string $type, float $amount, str
                 VALUES (?, ?, ?)
                 ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)
             ')->execute([$memberId, $type, $amount]);
+            if ($countAsEarning && $refType === 'commission' && function_exists('sniper_plan_trade_wallet') && $type === sniper_plan_trade_wallet()) {
+                try {
+                    $pdo->prepare('UPDATE members SET total_earnings = total_earnings + ? WHERE id = ?')->execute([$amount, $memberId]);
+                } catch (Throwable $e) {
+                    // ignore if column missing
+                }
+            }
         }
         $bal = wallet_balance($pdo, $memberId, $type);
         $pdo->prepare('INSERT INTO wallet_ledger (member_id, wallet_type, direction, amount, balance_after, ref_type, ref_id, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -1110,6 +1115,8 @@ function wallet_ref_label(string $refType): string
         'admin_shift_out' => 'Moved from Income',
         'trade_merge_out' => 'Moved to Income',
         'trade_merge_in' => 'Daily ROI moved in',
+        'trade_split_out' => 'Moved to Daily ROI Wallet',
+        'trade_split_in' => 'Daily ROI moved in',
         'activation' => 'Activation',
         'activation_refund' => 'Activation Refund',
         'topup_request' => 'Topup Request',

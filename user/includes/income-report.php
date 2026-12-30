@@ -94,7 +94,7 @@ $reportKicker = $meta['kicker'];
                 </span>
                 <span class="inm-stat-label">Wallet</span>
             </div>
-            <strong><?= currency((float) $user['wallet_balance']) ?></strong>
+            <strong><?= currency(function_exists('sniper_plan_enabled') && sniper_plan_enabled() ? wallet_balance($pdo, (int) $user['id'], sniper_plan_working_wallet()) + wallet_balance($pdo, (int) $user['id'], sniper_plan_trade_wallet()) : (float) $user['wallet_balance']) ?></strong>
             <small>Available</small>
         </article>
     </div>

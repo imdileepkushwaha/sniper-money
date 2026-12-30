@@ -34,16 +34,17 @@ if (isset($_GET['pay'])) {
     $c = $stmt->fetch();
     if ($c) {
         $pdo->prepare("UPDATE commissions SET status = 'paid' WHERE id = ?")->execute([$id]);
+        $payWallet = (sniper_plan_enabled() && ($c['type'] ?? '') === 'trade_margin') ? sniper_plan_trade_wallet() : 'income';
         wallet_credit(
             $pdo,
             (int) $c['member_id'],
-            'income',
+            $payWallet,
             (float) $c['amount'],
             'commission',
             $id,
             (string) ($c['description'] ?? 'Commission paid')
         );
-        flash('success', 'Commission marked as paid and credited to Income Wallet.');
+        flash('success', 'Commission marked as paid and credited to ' . wallet_label($payWallet) . '.');
     }
     header('Location: commissions.php');
     exit;

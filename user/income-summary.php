@@ -117,7 +117,8 @@ unset($incomeLink);
                 $incomeWalletShow = (float) $user['wallet_balance'];
                 if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
                     require_once __DIR__ . '/../includes/wallet.php';
-                    $incomeWalletShow = wallet_balance($pdo, $uid, sniper_plan_working_wallet());
+                    $incomeWalletShow = wallet_balance($pdo, $uid, sniper_plan_working_wallet())
+                        + wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
                 }
                 echo currency($incomeWalletShow);
             ?></strong>

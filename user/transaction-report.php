@@ -77,7 +77,7 @@ $showWithdrawUi = feature_module_allowed('withdrawals');
                 </span>
                 <span class="txm-stat-label">Wallet now</span>
             </div>
-            <strong><?= currency((float) $user['wallet_balance']) ?></strong>
+            <strong><?= currency(function_exists('sniper_plan_enabled') && sniper_plan_enabled() ? wallet_balance($pdo, (int) $user['id'], sniper_plan_working_wallet()) + wallet_balance($pdo, (int) $user['id'], sniper_plan_trade_wallet()) : (float) $user['wallet_balance']) ?></strong>
             <small>Available balance</small>
         </article>
     </div>

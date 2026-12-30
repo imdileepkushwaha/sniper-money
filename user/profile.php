@@ -58,7 +58,8 @@ if ($packageAmount <= 0 && !empty($user['package_id'])) {
 
 $wallet = (float) ($user['wallet_balance'] ?? 0);
 if (function_exists('sniper_plan_enabled') && sniper_plan_enabled()) {
-    $wallet = (float) wallet_balance($pdo, $uid, sniper_plan_working_wallet());
+    $wallet = (float) wallet_balance($pdo, $uid, sniper_plan_working_wallet())
+        + (float) wallet_balance($pdo, $uid, sniper_plan_trade_wallet());
 }
 $earnings = (float) ($user['total_earnings'] ?? 0);
 $sponsorInitials = $sponsor ? 'ID' : '—';

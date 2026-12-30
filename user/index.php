@@ -55,6 +55,10 @@ if ($sniperDash) {
     }
     $workKey = sniper_plan_working_wallet();
     $dashAvailable = (float) wallet_balance($pdo, $uidDash, $workKey);
+    $dashTradeKey = sniper_plan_trade_wallet();
+    if ($dashTradeKey !== $workKey && wallet_enabled($dashTradeKey)) {
+        $dashAvailable += (float) wallet_balance($pdo, $uidDash, $dashTradeKey);
+    }
     $dashDeposit = (float) wallet_balance($pdo, $uidDash, 'topup');
     $dashDailyReturn = (float) ($planDash['trade_earned'] ?? 0);
     if ($dashDailyReturn <= 0) {

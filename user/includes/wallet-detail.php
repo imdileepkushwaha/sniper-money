@@ -42,7 +42,7 @@ $rows = wallet_ledger_rows($pdo, $uid, $walletKey, $perPage, $offset);
 $sniperOn = function_exists('sniper_plan_enabled') && sniper_plan_enabled();
 $incomeLabels = [];
 $commissionTypes = [];
-if ($sniperOn && $walletKey === 'income') {
+if ($sniperOn && ($walletKey === 'income' || $walletKey === sniper_plan_trade_wallet())) {
     require_once __DIR__ . '/../../includes/income.php';
     foreach (income_types() as $typeKey => $typeMeta) {
         $incomeLabels[$typeKey] = (string) ($typeMeta['label'] ?? $typeKey);
@@ -65,6 +65,7 @@ if ($sniperOn && $walletKey === 'income') {
 $withdrawKeys = ['income'];
 if ($sniperOn) {
     $withdrawKeys[] = sniper_plan_working_wallet();
+    $withdrawKeys[] = sniper_plan_trade_wallet();
 }
 $canWithdraw = $showWithdrawUi && in_array($walletKey, $withdrawKeys, true);
 $withdrawAvail = null;
@@ -163,10 +164,11 @@ $heroTitle = (string) $meta['label'];
         <a href="transaction-report.php">Transactions</a>
     </div>
 
-    <?php if ($sniperOn && $walletKey === 'income'):
+    <?php if ($sniperOn && in_array($walletKey, $withdrawKeys, true)):
         $incomeRows = [];
         try {
-            $incomeStmt = $pdo->prepare("SELECT type, amount, description, created_at FROM commissions WHERE member_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 12");
+            $incomeFilter = $walletKey === sniper_plan_trade_wallet() ? " AND type = 'trade_margin'" : " AND type != 'trade_margin'";
+            $incomeStmt = $pdo->prepare("SELECT type, amount, description, created_at FROM commissions WHERE member_id = ? AND status = 'paid'" . $incomeFilter . " ORDER BY id DESC LIMIT 12");
             $incomeStmt->execute([$uid]);
             $incomeRows = $incomeStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
@@ -197,7 +199,7 @@ $heroTitle = (string) $meta['label'];
                         </div>
                         <div class="wm-row-foot">
                             <time><?= e(app_datetime($incomeRow['created_at'], 'd M Y, h:i A')) ?></time>
-                            <span>Income Wallet</span>
+                            <span><?= e($meta['label']) ?></span>
                         </div>
                     </article>
                 <?php endforeach; ?>

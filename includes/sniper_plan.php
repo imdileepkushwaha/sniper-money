@@ -31,8 +31,9 @@ function sniper_plan_defaults(): array
         'sniper_level_open_all_directs' => '5',
         'sniper_level_upgrade_window_days' => '7',
         'sniper_working_withdraw_fee_percent' => '10',
+        'sniper_trade_withdraw_fee_percent' => '0',
         'sniper_trade_withdraw_days' => '6,0', // Sat=6, Sun=0 (PHP date('w'))
-        'sniper_working_withdraw_days' => '6,0',
+        'sniper_working_withdraw_days' => '0,1,2,3,4,5,6',
         'sniper_withdraw_multiple' => '10',
         'sniper_repurchase_amount' => '20',
         'sniper_repurchase_days' => '30',
@@ -339,23 +340,39 @@ function sniper_plan_ensure_schema(PDO $pdo): void
         // ignore
     }
 
-    // Ensure trade margin custom wallet exists
+    // Ensure Daily ROI custom wallet exists
     try {
         $tradeKey = sniper_plan_trade_wallet();
         $list = wallet_custom_list();
         $found = false;
-        foreach ($list as $row) {
+        $changed = false;
+        foreach ($list as $i => $row) {
             if (($row['key'] ?? '') === $tradeKey) {
                 $found = true;
+                if (strcasecmp((string) ($row['label'] ?? ''), 'Trade Margin Wallet') === 0) {
+                    $list[$i]['label'] = 'Daily ROI Wallet';
+                    $changed = true;
+                }
+                if (($row['desc'] ?? '') === 'Daily trade margin. Withdraw Sat–Sun only.') {
+                    $list[$i]['desc'] = 'Daily ROI income. Withdraw on the selected days.';
+                    $changed = true;
+                }
+                if (($row['enabled'] ?? '1') !== '1') {
+                    $list[$i]['enabled'] = '1';
+                    $changed = true;
+                }
                 break;
             }
+        }
+        if ($changed) {
+            wallet_custom_list_save($pdo, $list);
         }
         if (!$found && $tradeKey !== 'income' && $tradeKey !== 'topup' && $tradeKey !== 'shopping') {
             wallet_custom_add(
                 $pdo,
                 $tradeKey,
-                'Trade Margin Wallet',
-                'Daily trade margin. Withdraw Sat–Sun only.',
+                'Daily ROI Wallet',
+                'Daily ROI income. Withdraw on the selected days.',
                 'orange'
             );
         }
@@ -384,7 +401,7 @@ function sniper_plan_ensure_schema(PDO $pdo): void
                 feature_save($pdo, 'wallet_name_topup', 'Topup Wallet');
             }
             sniper_plan_shift_admin_fund_to_deposit($pdo);
-            sniper_plan_merge_trade_into_income($pdo);
+            sniper_plan_split_trade_from_income($pdo);
             sniper_plan_ensure_retopup_columns($pdo);
         }
     } catch (Throwable $e) {
@@ -485,26 +502,37 @@ function sniper_plan_shift_admin_fund_to_deposit(PDO $pdo): void
 }
 
 /**
- * Move leftover Trade Margin balances into Income Wallet.
- * Daily ROI now credits Income Wallet, and withdraw uses Income Wallet only.
+ * Split Daily ROI out of Income Wallet into the Daily ROI Wallet once.
+ * Daily ROI credits the Daily ROI Wallet and working income credits the Income Wallet.
  */
-function sniper_plan_merge_trade_into_income(PDO $pdo): void
+function sniper_plan_split_trade_from_income(PDO $pdo): void
 {
-    if (setting('sniper_trade_merged_into_income', '0') === '1') {
+    if (setting('sniper_trade_split_v1', '0') === '1') {
         return;
     }
 
     $trade = sniper_plan_trade_wallet();
     $income = sniper_plan_working_wallet();
     if ($trade === '' || $income === '' || $trade === $income) {
-        feature_save($pdo, 'sniper_trade_merged_into_income', '1');
+        feature_save($pdo, 'sniper_trade_split_v1', '1');
         return;
     }
 
+    require_once __DIR__ . '/withdrawal.php';
     $failed = false;
     try {
-        $rows = $pdo->prepare('SELECT member_id, balance FROM member_wallet_balances WHERE wallet_key = ? AND balance > 0');
-        $rows->execute([$trade]);
+        $rows = $pdo->prepare("
+            SELECT l.member_id,
+                   SUM(CASE WHEN l.direction = 'credit' AND (l.ref_type = 'trade_merge_in' OR (l.ref_type = 'commission' AND c.type = 'trade_margin')) THEN l.amount ELSE 0 END) AS roi_in,
+                   SUM(CASE WHEN l.direction = 'credit' AND COALESCE(l.ref_type, '') NOT IN ('admin_credit', 'trade_merge_in') AND NOT (COALESCE(l.ref_type, '') = 'commission' AND COALESCE(c.type, '') = 'trade_margin') THEN l.amount ELSE 0 END) AS other_in
+            FROM wallet_ledger l
+            LEFT JOIN commissions c ON l.ref_type = 'commission' AND c.id = l.ref_id
+            WHERE l.wallet_type = ?
+              AND NOT EXISTS (SELECT 1 FROM wallet_ledger d WHERE d.member_id = l.member_id AND d.ref_type = 'trade_split_out')
+            GROUP BY l.member_id
+            HAVING roi_in > 0
+        ");
+        $rows->execute([$income]);
         $holders = $rows->fetchAll(PDO::FETCH_ASSOC) ?: [];
     } catch (Throwable $e) {
         return;
@@ -512,41 +540,25 @@ function sniper_plan_merge_trade_into_income(PDO $pdo): void
 
     foreach ($holders as $row) {
         $memberId = (int) ($row['member_id'] ?? 0);
-        $move = round((float) ($row['balance'] ?? 0), 2);
-        if ($memberId <= 0 || $move <= 0) {
+        $roiIn = round((float) ($row['roi_in'] ?? 0), 2);
+        $otherIn = round((float) ($row['other_in'] ?? 0), 2);
+        if ($memberId <= 0 || $roiIn <= 0) {
             continue;
         }
         try {
             $pdo->beginTransaction();
             wallet_lock_members($pdo, [$memberId]);
-            $live = round(wallet_balance($pdo, $memberId, $trade), 2);
-            $move = min($move, $live);
+            $free = max(0, round(wallet_balance($pdo, $memberId, $income) - wd_pending_sum($pdo, $memberId, $income), 2));
+            $share = $otherIn > 0 ? $roiIn / ($roiIn + $otherIn) : 1.0;
+            $move = min($roiIn, round($free * $share, 2));
             if ($move > 0) {
-                $debit = wallet_debit(
-                    $pdo,
-                    $memberId,
-                    $trade,
-                    $move,
-                    'trade_merge_out',
-                    null,
-                    'Daily ROI moved to Income Wallet'
-                );
+                $debit = wallet_debit($pdo, $memberId, $income, $move, 'trade_split_out', null, 'Daily ROI moved to Daily ROI Wallet');
                 if (!$debit['ok']) {
                     $pdo->rollBack();
                     $failed = true;
                     continue;
                 }
-                $credit = wallet_credit(
-                    $pdo,
-                    $memberId,
-                    $income,
-                    $move,
-                    'trade_merge_in',
-                    null,
-                    'Daily ROI moved from Trade Margin Wallet',
-                    null,
-                    false
-                );
+                $credit = wallet_credit($pdo, $memberId, $trade, $move, 'trade_split_in', null, 'Daily ROI moved from Income Wallet', null, false);
                 if (!$credit['ok']) {
                     $pdo->rollBack();
                     $failed = true;
@@ -562,15 +574,10 @@ function sniper_plan_merge_trade_into_income(PDO $pdo): void
         }
     }
 
-    try {
-        $pdo->prepare("UPDATE withdrawals SET wallet_type = ? WHERE wallet_type = ? AND status = 'pending'")
-            ->execute([$income, $trade]);
-    } catch (Throwable $e) {
-        $failed = true;
-    }
-
     if (!$failed) {
-        feature_save($pdo, 'sniper_trade_merged_into_income', '1');
+        feature_save($pdo, 'sniper_working_withdraw_days', '0,1,2,3,4,5,6');
+        feature_save($pdo, 'sniper_withdraw_days_weekend_v1', '1');
+        feature_save($pdo, 'sniper_trade_split_v1', '1');
     }
 }
 
@@ -1371,6 +1378,9 @@ function sniper_plan_credit(
 
     $isTradeIncome = ($incomeType === 'trade_margin');
     if ($isTradeIncome) {
+        $walletKey = sniper_plan_trade_wallet();
+    }
+    if ($isTradeIncome) {
         $earned = (float) ($plan['trade_earned'] ?? 0);
         $room = max(0, round($tradeCap - $earned, 2));
         if ($room <= 0) {
@@ -1452,13 +1462,24 @@ function sniper_plan_pay_level_roi(PDO $pdo, int $fromMemberId, string $memberCo
     $stmt->execute([$fromMemberId]);
     $sponsorId = (int) ($stmt->fetchColumn() ?: 0);
     $maxLevels = max(1, sniper_plan_int('sniper_level_max', 20));
+    $load = $pdo->prepare('SELECT sponsor_id, status, package_id FROM members WHERE id = ? LIMIT 1');
+    $seen = [$fromMemberId => true];
 
     for ($level = 1; $level <= $maxLevels && $sponsorId > 0; $level++) {
+        if (isset($seen[$sponsorId])) {
+            break;
+        }
+        $seen[$sponsorId] = true;
+        $load->execute([$sponsorId]);
+        $upline = $load->fetch(PDO::FETCH_ASSOC);
+        if (!$upline) {
+            break;
+        }
+        $nextId = (int) ($upline['sponsor_id'] ?? 0);
         $upPlan = sniper_plan_load($pdo, $sponsorId);
-        if (!$upPlan) {
-            $load = $pdo->prepare('SELECT sponsor_id FROM members WHERE id = ? LIMIT 1');
-            $load->execute([$sponsorId]);
-            $sponsorId = (int) ($load->fetchColumn() ?: 0);
+        $upActive = strtolower(trim((string) ($upline['status'] ?? ''))) === 'active' && !empty($upline['package_id']);
+        if (!$upPlan || !$upActive || (int) ($upPlan['income_paused'] ?? 0) === 1) {
+            $sponsorId = $nextId;
             continue;
         }
         $open = (int) ($upPlan['levels_open'] ?? 0);
@@ -1479,9 +1500,7 @@ function sniper_plan_pay_level_roi(PDO $pdo, int $fromMemberId, string $memberCo
                 );
             }
         }
-        $load = $pdo->prepare('SELECT sponsor_id FROM members WHERE id = ? LIMIT 1');
-        $load->execute([$sponsorId]);
-        $sponsorId = (int) ($load->fetchColumn() ?: 0);
+        $sponsorId = $nextId;
     }
 
     return round($credited, 2);
@@ -1633,9 +1652,13 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         WHERE m.status = 'active' AND m.package_id IS NOT NULL
     ")->fetchAll(PDO::FETCH_ASSOC);
 
+    // Refresh every member first so uplines have current open levels before level income is paid.
+    foreach ($rows as $row) {
+        sniper_plan_refresh_member_state($pdo, (int) $row['member_id']);
+    }
+
     foreach ($rows as $row) {
         $mid = (int) $row['member_id'];
-        sniper_plan_refresh_member_state($pdo, $mid);
         $plan = sniper_plan_load($pdo, $mid);
         if (!$plan || (int) ($plan['income_paused'] ?? 0) === 1) {
             continue;
@@ -1647,21 +1670,35 @@ function sniper_plan_run_daily(PDO $pdo, ?string $earnDate = null): array
         $code = (string) ($row['member_code'] ?? ('#' . $mid));
         $margin = round($principal * $rate / 100, 2);
         if ($margin > 0) {
-            $paid = sniper_plan_credit(
-                $pdo,
-                $mid,
-                sniper_plan_working_wallet(),
-                'trade_margin',
-                $margin,
-                null,
-                'Daily ROI ' . rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.') . '%',
-                $earnDate,
-                false
-            );
-            $stats['trade'] = round($stats['trade'] + $paid, 2);
-            if ($paid > 0) {
-                $stats['level'] = round($stats['level'] + sniper_plan_pay_level_roi($pdo, $mid, $code, $paid, $earnDate), 2);
+            // Daily ROI and its level income are saved together.
+            $ownTx = !$pdo->inTransaction();
+            if ($ownTx) {
+                $pdo->beginTransaction();
             }
+            try {
+                $paid = sniper_plan_credit(
+                    $pdo,
+                    $mid,
+                    sniper_plan_trade_wallet(),
+                    'trade_margin',
+                    $margin,
+                    null,
+                    'Daily ROI ' . rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.') . '%',
+                    $earnDate,
+                    false
+                );
+                $levelPaid = $paid > 0 ? sniper_plan_pay_level_roi($pdo, $mid, $code, $paid, $earnDate) : 0.0;
+                if ($ownTx) {
+                    $pdo->commit();
+                }
+            } catch (Throwable $e) {
+                if ($ownTx && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+            $stats['trade'] = round($stats['trade'] + $paid, 2);
+            $stats['level'] = round($stats['level'] + $levelPaid, 2);
         }
     }
 
@@ -1969,11 +2006,11 @@ function sniper_plan_withdraw_days(?string $walletKey = null): array
     if ($walletKey !== null && $walletKey === sniper_plan_trade_wallet()) {
         return sniper_plan_parse_days(sniper_plan_setting('sniper_trade_withdraw_days', '6,0'));
     }
-    if (setting('sniper_withdraw_days_weekend_v1', '') !== '1') {
-        return [6, 0];
+    if (setting('sniper_trade_split_v1', '') !== '1') {
+        return [0, 1, 2, 3, 4, 5, 6];
     }
-    $days = sniper_plan_parse_days(sniper_plan_setting('sniper_working_withdraw_days', '6,0'));
-    return $days === [] ? [6, 0] : $days;
+    $days = sniper_plan_parse_days(sniper_plan_setting('sniper_working_withdraw_days', '0,1,2,3,4,5,6'));
+    return $days === [] ? [0, 1, 2, 3, 4, 5, 6] : $days;
 }
 
 function sniper_plan_withdraw_days_label(?string $walletKey = null): string
@@ -2006,7 +2043,15 @@ function sniper_plan_withdraw_fee_percent(string $walletKey): float
     if ($walletKey === sniper_plan_working_wallet()) {
         return max(0.0, sniper_plan_float('sniper_working_withdraw_fee_percent', 10));
     }
+    if ($walletKey === sniper_plan_trade_wallet()) {
+        return max(0.0, sniper_plan_float('sniper_trade_withdraw_fee_percent', 0));
+    }
     return 0.0;
+}
+
+function sniper_plan_withdraw_fee_label(string $walletKey): string
+{
+    return rtrim(rtrim(number_format(sniper_plan_withdraw_fee_percent($walletKey), 2, '.', ''), '0'), '.');
 }
 
 function sniper_plan_withdraw_multiple(): float

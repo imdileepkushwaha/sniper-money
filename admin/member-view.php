@@ -236,6 +236,10 @@ $effectiveStatus = member_effective_status($member);
         <strong><?= currency($sniperOn ? $workingBal : (float)$member['wallet_balance']) ?></strong>
     </div>
     <?php if ($sniperOn): ?>
+    <div class="mv-kpi g-orange">
+        <span class="mv-kpi-label"><?= e(wallet_label(sniper_plan_trade_wallet())) ?></span>
+        <strong><?= currency($tradeBal) ?></strong>
+    </div>
     <div class="mv-kpi g-blue">
         <span class="mv-kpi-label">Topup Wallet</span>
         <strong><?= currency($depositBal) ?></strong>

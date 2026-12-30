@@ -20,6 +20,9 @@ if (sniper_plan_enabled()) {
     if (wallet_enabled(sniper_plan_working_wallet())) {
         $walletTotal += wallet_sum_all($pdo, sniper_plan_working_wallet());
     }
+    if (wallet_enabled(sniper_plan_trade_wallet())) {
+        $walletTotal += wallet_sum_all($pdo, sniper_plan_trade_wallet());
+    }
     if (wallet_enabled('topup')) {
         $walletTotal += wallet_sum_all($pdo, 'topup');
     }

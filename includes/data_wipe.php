@@ -13,6 +13,7 @@ function data_wipe_truncate_tables(): array
         'product_orders',
         'member_shipping_addresses',
         'wallet_ledger',
+        'member_wallet_balances',
         'wallet_p2p',
         'login_attempts',
         'lapsed_income',

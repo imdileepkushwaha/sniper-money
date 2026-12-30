@@ -47,6 +47,13 @@ if ($showWithdrawUi && wallet_enabled('income')) {
 $canWithdraw = $withdrawWalletKey !== '';
 $withdrawAvail = $canWithdraw ? wd_available_balance($pdo, $user, $withdrawWalletKey) : 0.0;
 $withdrawWalletLabel = $canWithdraw ? wallet_short($withdrawWalletKey) : '';
+if ($canWithdraw && $sniperWalletOn) {
+    $tradeKey = sniper_plan_trade_wallet();
+    if ($tradeKey !== $withdrawWalletKey && wallet_enabled($tradeKey)) {
+        $withdrawAvail += wd_available_balance($pdo, $user, $tradeKey);
+        $withdrawWalletLabel = 'Income and Daily ROI';
+    }
+}
 $canP2p = feature_module_allowed('p2p') && wallet_p2p_source_types();
 
 $cardIco = [
@@ -112,7 +119,7 @@ $walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 
     <div class="wm-actions">
         <?php if ($canWithdraw): ?>
-        <a href="withdrawal-fund.php?wallet=<?= e(rawurlencode($withdrawWalletKey)) ?>" class="is-primary">Withdraw</a>
+        <a href="withdrawal-fund.php" class="is-primary">Withdraw</a>
         <?php endif; ?>
         <?php if ($canTransfer): ?>
         <a href="wallet-transfer.php">Transfer</a>
